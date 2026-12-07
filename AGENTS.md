@@ -4,10 +4,10 @@ Implementation of the SoC-FPGA agent of AEO (`aeo-core/architecture/system-archi
 
 ## State
 
-- `.claude/skills/syr/`: the `syr` skill, derived from the first `SYR` run (`../soc-fpga-engineering/records/syr-run-1.md`): how a session runs the five steps on a project workspace, with the type test, the cases the run settled and the form of a requirement. Tried once in a fresh session, on chapter 7 of the SFU document (run record §5).
+- `.claude/skills/syr/`: the `syr` skill, derived from the first `SYR` run (`../soc-fpga-engineering/records/syr-run-1.md`): how a session runs the five steps on a project workspace, with the type test, the cases the run settled and the form of a requirement. Run on the whole SFU document in two runs (`../soc-fpga-engineering/records/syr-run-1.md`, `syr-run-2-handoff.md`); the findings of the second run decided by the architect are in the skill.
 - `tools/statements/settypes.py`: writes Type and Reason into a chapter table (`SYR` step 2); `tools/statements/coverage.py`: checks a requirements file against its statements (`SYR` step 5). Tests: `python3 tests/statements/test_settypes_coverage.py`.
 - `tools/statements/compare.py`: candidate lists for the Compare step (`SYR` step 4): values of the requirement tables not found in the sections they cite; parameter names and their statements. Tests: `python3 tests/statements/test_compare.py`.
-- `tools/statements/statements.py`: lists the statements of an HTML source document (`SYR` step 1 of `../soc-fpga-engineering/methodology/syr/process.md`). Tests: `python3 tests/statements/test_statements.py`.
+- `tools/statements/statements.py`: lists the statements of an HTML source document (`SYR` step 1 of `../soc-fpga-engineering/system-requirements-analysis/process.md`). Tests: `python3 tests/statements/test_statements.py`.
 - No dedicated agent is implemented: a session that loads the `syr` skill runs the process, directed by the architect (`../soc-fpga-engineering/foundation.md` §8).
 
 ## Constraints

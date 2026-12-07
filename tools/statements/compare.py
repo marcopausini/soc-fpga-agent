@@ -7,7 +7,8 @@ Writes two files, deterministic, never edited by hand:
   values.md  for each table row of the chapter that cites body sections (a cell with "§"): the values of the row
              (numbers of two digits or more, decimals, hex) that occur in no statement of the cited sections,
              and where else in the body they occur. A candidate to read, not a finding.
-  names.md   for each parameter-like name (CAPS_WITH_UNDERSCORE) the statements that hold it, by chapter.
+  names.md   for each parameter-like name (CAPS_WITH_UNDERSCORE, CAPS-WITH-HYPHEN, PREFIX-*) the statements that hold it,
+             by chapter. Hyphenated names bring some that are not parameters (DL-UL); the reader skips them.
 The tool finds where to look. Whether two statements contradict each other is judged by the reader.
 """
 import re
@@ -17,6 +18,8 @@ from pathlib import Path
 ROW = re.compile(r"^\| ([A-Z]+-[\w.]+-\d+(?:\.\d+)?) \| (.*) \| [^|]* \| [^|]* \|$")
 NUM = re.compile(r"(?<![\w.§#-])(0x[0-9A-Fa-f]+|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d{2,})(?![\w]|\.\d)")
 NAME = re.compile(r"\b[A-Z0-9][A-Z0-9]+(?:_[A-Z0-9]+)+\b")
+HYPHEN = re.compile(r"(?<![-\w])[A-Z0-9]{2,}(?:-[A-Z0-9]{2,})+(?:-\*)?(?![-\w*])")
+NOT_NAME = re.compile(r"[A-Z]*\d+[A-Z]?")  # a part that is a number or an identifier tail: 32, S15, 8440A
 SEC = re.compile(r"§\s?(\d+(?:\.\d+)*)")
 
 
@@ -28,6 +31,17 @@ def load(d):
             if m:
                 rows.append((m.group(1), re.sub(r"\\(.)", r"\1", m.group(2))))
     return rows
+
+
+def names_of(text):
+    """Underscore names, and hyphenated all-caps names whose every part holds letters (EPOCH-STATUS, 1PPS-OFFSET,
+    SFU-BG-*); identifiers and part numbers (SFU-SIG-02, OI-S15, CRC-32) are left out."""
+    found = set(NAME.findall(text))
+    for m in HYPHEN.finditer(text):
+        parts = m.group(0).removesuffix("-*").split("-")
+        if not any(NOT_NAME.fullmatch(part) for part in parts):
+            found.add(m.group(0))
+    return found
 
 
 def section(sid):
@@ -74,7 +88,7 @@ def main(argv):
     (out / "values.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     names = {}
     for i, t in rows:
-        for nm in set(NAME.findall(t)):
+        for nm in names_of(t):
             names.setdefault(nm, []).append(i)
     lines = ["# Compare: parameter names and the statements that hold them", "", "Written by `compare.py`.", "",
              "| Name | Statements | Chapters |", "|---|---|---|"]

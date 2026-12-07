@@ -7,7 +7,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "tools" / "statements"))
 import compare  # noqa: E402
 
-BODY = "| ID | Text | Type | Reason |\n|---|---|---|---|\n| X-6.1-1 | Rate is 19.6608 Gbps on 4 lanes, TRACKER_CH set, 1PPS_SEQ_ERR raised. |  |  |\n| X-6.2-1 | Frame of 5,760 bins. |  |  |\n"
+BODY = "| ID | Text | Type | Reason |\n|---|---|---|---|\n| X-6.1-1 | Rate is 19.6608 Gbps on 4 lanes, TRACKER_CH set, 1PPS_SEQ_ERR raised, EPOCH-STATUS read, see SFU-SIG-02, OI-S15, CRC-32 and SFU-BG-* rows. |  |  |\n| X-6.2-1 | Frame of 5,760 bins. |  |  |\n"
 TAB = "| ID | Text | Type | Reason |\n|---|---|---|---|\n| X-18.1-1 | R-01 \\| Rate 19.6608 Gbps, 5,760 bins, 76 slots \\| §6.1 |  |  |\n| X-18.1-2 | R-02 \\| 5,760 bins \\| §6.2 |  |  |\n"
 
 
@@ -25,6 +25,10 @@ class T(unittest.TestCase):
             n = (Path(d) / "o" / "names.md").read_text()
             self.assertIn("| TRACKER_CH | X-6.1-1 | 6 |", n)
             self.assertIn("| 1PPS_SEQ_ERR | X-6.1-1 | 6 |", n)
+            self.assertIn("| EPOCH-STATUS | X-6.1-1 | 6 |", n)
+            self.assertIn("| SFU-BG-* | X-6.1-1 | 6 |", n)
+            for no in ("SFU-SIG", "OI-S15", "CRC-32"):
+                self.assertNotIn("| " + no, n)
 
 
 if __name__ == "__main__":

@@ -48,6 +48,19 @@ class T(unittest.TestCase):
             rc, out = run(coverage.main, ["x", str(d / "s"), str(req), "--sections", "6.1"])
             self.assertIn("unknown statement: X-REQ-001: X-7-1", out)
             self.assertIn("not a requirement statement: X-REQ-001: X-6.1-2.1 (decision)", out)
+            # an author row of another file accounts for a statement of the slice
+            req.write_text(REQ)
+            (d / "other.md").write_text(REQ.replace("X-REQ-001", "X-REQ-002").replace("| — |", "| X-A-01 (X-6.2-1) |"))
+            rc, out = run(coverage.main, ["x", str(d / "s"), str(req), "--sections", "6.1,6.2"])
+            self.assertEqual(rc, 0)
+            self.assertIn("2 of 2 requirement statements cited (1 as author row)", out)
+            # an escaped quote is refused and nothing is written
+            tsv.write_text('X-6.1-1\trequirement\t\\"19 Gbps\\"\n')
+            before = ch.read_text()
+            rc, out = run(settypes.main, ["x", str(ch), str(tsv)])
+            self.assertEqual(rc, 1)
+            self.assertIn("escaped quote", out)
+            self.assertEqual(ch.read_text(), before)
 
 
 if __name__ == "__main__":

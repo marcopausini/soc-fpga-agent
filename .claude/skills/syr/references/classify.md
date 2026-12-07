@@ -23,9 +23,9 @@ First yes wins. A "shall" in a source decides nothing.
 - A type the project authority ruled: `ruled: <what was ruled> (<issue>, project authority, <date>)`.
 - No `|` in a reason. Information rows need no reason.
 
-## Cases the first run settled
+## Cases the runs settled
 
-Examples, from the SFU run; the pattern is what carries over.
+Examples, from the two SFU runs; the pattern is what carries over.
 
 | Pattern | Type | Example and why |
 |---|---|---|
@@ -39,6 +39,14 @@ Examples, from the SFU run; the pattern is what carries over.
 | An internal numbering that is the only way the source gives a boundary property | requirement, by ruling | The channel → slot rule and the slot frequency range: the frequency of a channel is seen outside. Raise the issue; do not rule it yourself |
 | A limit on a group of systems | context when the system of interest is one unit | "Maximum 3 SFUs per polarisation": ruled "does not affect us" |
 | A row of the source's own open-issues or history tables | information, unless it states a value found nowhere else: then an issue | |
+| An internal mechanism whose output is seen outside | requirement | The internal 1PPS counter tick (SFU-11.3-3.1): what it times is seen on the links. The mechanism row above holds only while nothing of it shows at the boundary |
+| A debug tap, test point or injection point, even when named by internal blocks | requirement | SFU-15.2-7, SFU-15.8-4: the tap is an access the user of the card has |
+| A row of an overview table that restates a whole section | the type of the section's statements; cited together with them | SFU-15-5 to SFU-15-17; a difference between row and section is an issue |
+| A row of a parameters index | information, "parameters index row"; an issue where a value differs or is found nowhere else | SFU-18.10.3-5 |
+| A "shall" in the source's requirement table on what the text types decision | decision for that part, following the text | SFU-SIG-01 (filter-bank architecture, native bandwidth), SFU-IF-01 (DUC ×4) |
+| The physical arrangement of a given card (connector order, positions) | requirement | SFU-10.3-2.2: follows the ruling that the card's ports are imposed |
 | A stub or "pending" section | information, with an issue for the source authority | |
+
+Not settled yet, each with an open issue of the SFU run: a condition set by a host outside the boundary that the system must still meet (operating temperature of the chassis); an "expected accuracy" column; a board that is neither the system nor a host. Until ruled, type by the test, give the close type, and raise or extend the issue.
 
 When a case is not here and the test does not decide: `open` and an issue. A ruling becomes a new row of this table through the architect, not during a run.

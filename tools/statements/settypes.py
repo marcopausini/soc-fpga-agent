@@ -3,7 +3,8 @@
 
 Usage: settypes.py <chapter.md> <classes.tsv>
 
-classes.tsv: one line per statement, <ID><TAB><type><TAB><reason>; the reason may be empty and holds no "|".
+classes.tsv: one line per statement, <ID><TAB><type><TAB><reason>; the reason may be empty and holds no "|" and no escape
+(a quote is written as it is, never as \\").
 Only the Type and Reason cells of the IDs given change; ID and Text are never touched. Refuses, writing nothing,
 when an ID is not in the table or a line is malformed. Prints the IDs of the table that still have no type.
 """
@@ -26,6 +27,9 @@ def main(argv):
             parts.append("")
         if len(parts) != 3 or "|" in parts[1] + parts[2] or not parts[1].strip():
             print(f"refused: {tsv}:{n}: expected ID<TAB>type<TAB>reason, without '|'")
+            return 1
+        if '\\"' in parts[2]:
+            print(f"refused: {tsv}:{n}: escaped quote in the reason; write quotes as they are, nothing is escaped")
             return 1
         classes[parts[0].strip()] = (parts[1].strip(), parts[2].strip())
     out, seen, missing = [], set(), []

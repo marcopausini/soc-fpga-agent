@@ -38,14 +38,16 @@ Then do what the project authority asked, or propose the next step. The steps ne
 | # | Step | Do | Done when |
 |---|---|---|---|
 | 1 | List | `python3 $T/statements.py sources/<file>.html syr/statements --prefix <PREFIX>`. A rerun keeps Type and Reason of unchanged rows. | every chapter has a table; no refusal |
-| 2 | Classify | One chapter or slice at a time, the one that states the system boundary first. Read `references/classify.md`. Write the types to a TSV file in the scratchpad (`ID<TAB>type<TAB>reason`), then `python3 $T/settypes.py syr/statements/<chapter>.md <file>.tsv`. | every row of the slice has a type and, except information, a reason |
+| 2 | Classify | One chapter or slice at a time, the one that states the system boundary first. Read `references/classify.md`. Write the types to a TSV file in the scratchpad (`ID<TAB>type<TAB>reason`; quotes as they are, nothing escaped, each quoted part on its own: `"SMA", "front panel"`), then `python3 $T/settypes.py syr/statements/<chapter>.md <file>.tsv`. | every row of the slice has a type and, except information, a reason |
 | 3 | Review | Put the open issues of the slice to the project authority as questions (below). A ruling on a type is written with `settypes.py`, its reason starting `ruled:`, and is an example for what follows. | the project authority has answered, or says the slice is approved |
 | 4 | Compare | `python3 $T/compare.py syr/statements syr/compare --tables <chapter of the requirement tables>`. Read every row of `values.md` against the sections it cites, and every name of `names.md` with all its statements side by side: whole statements, not excerpts. | every candidate and every name is read; each finding is an issue |
-| 5 | Write requirements | Read `references/requirements.md`. One file per slice, `syr/requirements/<nn>-<subject>.md`. Then `python3 $T/coverage.py syr/statements <file> --sections <s1,s2,…>`. | coverage exits 0; each requirement touched by an open issue is held |
+| 5 | Write requirements | Read `references/requirements.md`. One file per slice, `syr/requirements/<nn>-<subject>.md`. Then `python3 $T/coverage.py syr/statements <file> --sections <s1,s2,…>`. | coverage exits 0 (it reads every file of `syr/requirements/`: a statement is cited by a From cell of the slice or by an Author row cell of any file); each requirement touched by an open issue is held |
 
 What the tools do not see, and the reader must look for:
 
 - `values.md` finds a table value with nothing behind it. It does not find two different values of one parameter that both exist (a default of `0` against `0xFF`): those come from `names.md` and from writing the requirements.
+- `names.md` lists names written with underscores or hyphens. A name in another form (a word in a sentence, a column heading) is found only by reading; hyphenated names bring some that are not parameters. The same name under two spellings is listed twice: look for the pair.
+- No tool reads a table column against the vocabulary the source defines for it (an "Apply" column that says "Static" beside "Per configuration"). Read such columns against their definition.
 - Content carried only by a figure is not listed. A requirement that depends on a figure says so.
 - Writing a requirement is a third reading: a contradiction met while writing is an issue like any other.
 
@@ -57,6 +59,9 @@ What the tools do not see, and the reader must look for:
 - Owner: `project authority` for what the project decides (which statement counts, a type, the boundary); `source authority` for what only the author of the document can supply (a missing value, a stub section).
 - An answer is written in the project authority's own words, quoted, with where and when it was given. Then apply it: types, requirements, held notes. A consequence the answer does not decide is written into the Answer cell, not assumed.
 - An issue left open on purpose stays open and says so.
+- A finding that continues an open issue into a new chapter extends that issue: add the statements and one sentence. A new issue is for a new question.
+- A consequence that a closed issue left undecided, met again later, is a new issue that names the closed one. A closed issue is not reopened.
+- A new issue that touches a requirement of an approved file: the file is not changed. The issue names the requirement; the hold is applied when the project authority next reviews the file.
 
 ## Taking a slice to the project authority
 
@@ -69,7 +74,7 @@ What the tools do not see, and the reader must look for:
 When the project authority asks to run to the end, or names several chapters:
 
 - One chapter at a time, in the order of the source, steps 2 and 5 on each; then commit. Never two chapters at once: the issue numbers and the requirement numbers continue from one to the next, and a ruling in one chapter applies to the following ones.
-- The chapter that holds the source's own requirement tables goes last. By then each of its rows is either the author row of requirements already written, or states a property the text does not: that row gives a requirement noted `table only`, with an issue for the source authority.
+- The chapter that holds the source's own requirement tables goes last. By then each of its rows is one of two things. Its properties are already written from the text: the row gives no requirement; name it in the Author row column of those requirements (in a candidate file; an approved file stays as it is), and list row and requirements in a table at the end of the chapter's file. Or it states a property the text does not: that part gives a requirement noted `table only`, held by an issue for the source authority. A row can be both.
 - An issue does not stop the run: type the statement `open`, or hold the requirement, record the issue, and go on. Stop only when the system boundary is not stated, a tool refuses, or the same question would otherwise be guessed again and again in the chapters that follow.
 - Do not ask for approval between chapters. At the end, give the project authority one report: per chapter the file, the counts of `coverage.py`, the held requirements; then the open issues grouped by owner, the ones that hold the most requirements first.
 - A long run loses its early context. Before each chapter read again `references/classify.md`, the rulings in `syr/issues.md` (closed issues with an answer), and the reading notes at the top of the last requirements file. When subagents are available, giving each chapter to a fresh one, one after the other, with this skill and the chapter named, keeps every chapter at full attention; the session that started the run then only checks coverage, commits and collects the report.
@@ -80,4 +85,4 @@ Commit in the workspace after each step of a slice, on a branch when the reposit
 
 ## When the method falls short
 
-A gap or defect in this skill, in a tool or in the process (a case the type test does not decide, a tool that misses a pattern) is told to the architect as found, with the statement that showed it. The methodology lives in `soc-fpga-engineering` (`methodology/syr/process.md`); it is not changed from a project run without the architect's word.
+A gap or defect in this skill, in a tool or in the process (a case the type test does not decide, a tool that misses a pattern) is told to the architect as found, with the statement that showed it. The methodology lives in `soc-fpga-engineering` (`system-requirements-analysis/process.md`); it is not changed from a project run without the architect's word.
