@@ -36,7 +36,7 @@ NUMBERED = re.compile(r"^(?:Appendix\s+([A-Z])|([A-Z](?:\.\d+)+)|(\d+(?:\.\d+)*)
 
 
 PROSE = {"p", "li", "text", "dl"}
-NO_END = ("e.g.", "i.e.", "vs.", "etc.", "Fig.", "No.", "Rev.", "Ref.", "Sec.", "approx.", "max.", "min.", "cf.")
+NO_END = ("e.g.", "i.e.", "vs.", "etc.", "Fig.", "No.", "Rev.", "Ref.", "Sec.", "approx.", "max.", "min.", "cf.", "incl.", "excl.")
 _SENT = re.compile(r"(?<=[.!?])[\")\]\u201d]*\s+(?=[\"(\[\u201c]?[A-Z0-9])")
 
 
