@@ -21,9 +21,14 @@ DOC = b"""<html><head><title>x</title></head><body>
 class T(unittest.TestCase):
     def test_rows_and_locations(self):
         self.assertEqual(st.parse_html(DOC), [
-            ("0", 1, "Doc title here"), ("1", 1, "1. Intro"), ("1", 2, "First para."), ("1", 3, "Note. Bare text."),
-            ("1", 4, "Outer"), ("1", 5, "Inner"), ("1.1", 1, "1.1 Sub"), ("1.1", 2, "A | B"), ("1.1", 3, "1 | x | y"),
-            ("2", 1, "2. Next"), ("2", 2, "T: D")])
+            ("0", "1", "Doc title here"), ("1", "1", "1. Intro"), ("1", "2", "First para."), ("1", "3.1", "Note."),
+            ("1", "3.2", "Bare text."), ("1", "4", "Outer"), ("1", "5", "Inner"), ("1.1", "1", "1.1 Sub"),
+            ("1.1", "2", "A | B"), ("1.1", "3", "1 | x | y"), ("2", "1", "2. Next"), ("2", "2", "T: D")])
+
+    def test_sentences(self):
+        t = "Rate is 19.6 Gbps (see Fig. 4.1). It uses e.g. Aurora. Done (§6.2)."
+        self.assertEqual(st.sentences(t), ["Rate is 19.6 Gbps (see Fig. 4.1).", "It uses e.g. Aurora.", "Done (§6.2)."])
+        self.assertEqual(st.sentences("No split here"), ["No split here"])
 
     def test_refuses_unclosed_row(self):
         with self.assertRaises(st.Refused):

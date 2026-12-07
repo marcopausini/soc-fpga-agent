@@ -7,8 +7,12 @@ One row per paragraph, list item, table row, definition pair, heading, caption, 
 of text that sits directly in a block outside those (a call-out, a title block). Text verbatim, whitespace
 collapsed; table cells joined with " | "; a nested item is its own row and the outer row keeps its own text.
 Skipped: head, script, style, inline SVG, navigation, form controls, deleted text.
+A prose row (paragraph, list item, standalone text, definition) that holds several sentences is split into one
+row per sentence, each a verbatim span; the sentences, joined by one space, are the original text. Table rows,
+headings, captions and preformatted blocks stay whole.
 Location `§<section> #<n>`: <section> is the number of the nearest numbered heading above ("0" before the first),
-<n> the row count in that section. Identifier `<prefix>-<section>-<n>`.
+<n> the row count in that section. Identifier `<prefix>-<section>-<n>`, a sentence of a split row
+`<prefix>-<section>-<n>.<k>`.
 Output: <out-dir>/<chapter>.md, one table per chapter (first number of the section), columns
 ID | Text | Type | Reason. ID and Text are written by this tool only. Type and Reason are kept on a rerun for
 every row whose ID and Text are unchanged. Deterministic: the same input gives the same bytes.
@@ -29,6 +33,24 @@ HEADINGS = {"h1", "h2", "h3", "h4", "h5", "h6"}
 VOID = {"br", "img", "input", "meta", "link", "hr", "col", "source", "wbr", "area", "base", "embed", "param", "track"}
 INLINE = {"a", "abbr", "b", "code", "em", "i", "kbd", "mark", "small", "span", "strong", "sub", "sup", "u", "var"}
 NUMBERED = re.compile(r"^(?:Appendix\s+([A-Z])|([A-Z](?:\.\d+)+)|(\d+(?:\.\d+)*))\.?(?=\s|$)")
+
+
+PROSE = {"p", "li", "text", "dl"}
+NO_END = ("e.g.", "i.e.", "vs.", "etc.", "Fig.", "No.", "Rev.", "Ref.", "Sec.", "approx.", "max.", "min.", "cf.")
+_SENT = re.compile(r"(?<=[.!?])[\")\]\u201d]*\s+(?=[\"(\[\u201c]?[A-Z0-9])")
+
+
+def sentences(text):
+    """Verbatim sentences of a prose text; ' '.join(result) == text."""
+    out, start = [], 0
+    for m in _SENT.finditer(text):
+        head = text[start:m.start() + len(m.group().rstrip())].rstrip()
+        if head.endswith(NO_END) or re.search(r"(?:^|\s)\d+\.$", head):
+            continue
+        out.append(head)
+        start = m.end()
+    out.append(text[start:])
+    return out
 
 
 class Refused(Exception):
@@ -108,7 +130,7 @@ class _Parser(html.parser.HTMLParser):
 
 
 def parse_html(raw):
-    """bytes -> [(section, n, text)] in document order."""
+    """bytes -> [(section, 'n' or 'n.k', text)] in document order."""
     p = _Parser()
     p.feed(raw.decode("utf-8"))
     p.close()
@@ -130,7 +152,10 @@ def parse_html(raw):
             if m:
                 section = next(g for g in m.groups() if g)
         count[section] = count.get(section, 0) + 1
-        items.append((section, count[section], text))
+        parts = sentences(text) if tag in PROSE else [text]
+        assert " ".join(parts) == text
+        for k, part in enumerate(parts, 1):
+            items.append((section, f"{count[section]}.{k}" if len(parts) > 1 else str(count[section]), part))
     return items
 
 
@@ -148,7 +173,7 @@ def _read_kept(path):
     if path.is_file():
         for line in path.read_text(encoding="utf-8").splitlines():
             cells = [c.strip() for c in re.split(r"(?<!\\)\|", line)]
-            if len(cells) == 6 and re.fullmatch(r"[A-Z]+-[\w.]+-\d+", cells[1]):
+            if len(cells) == 6 and re.fullmatch(r"[A-Z]+-[\w.]+-\d+(?:\.\d+)?", cells[1]):
                 kept[cells[1]] = (_uncell(cells[2]), cells[3], cells[4])
     return kept
 
