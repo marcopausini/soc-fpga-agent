@@ -16,7 +16,7 @@ from pathlib import Path
 
 ROW = re.compile(r"^\| ([A-Z]+-[\w.]+-\d+(?:\.\d+)?) \| (.*) \| [^|]* \| [^|]* \|$")
 NUM = re.compile(r"(?<![\w.§#-])(0x[0-9A-Fa-f]+|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+\.\d+|\d{2,})(?![\w]|\.\d)")
-NAME = re.compile(r"\b[A-Z][A-Z0-9]+(?:_[A-Z0-9]+)+\b")
+NAME = re.compile(r"\b[A-Z0-9][A-Z0-9]+(?:_[A-Z0-9]+)+\b")
 SEC = re.compile(r"§\s?(\d+(?:\.\d+)*)")
 
 
