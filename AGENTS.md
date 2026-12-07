@@ -4,6 +4,7 @@ Implementation of the SoC-FPGA agent of AEO (`aeo-core/architecture/system-archi
 
 ## State
 
+- `tools/statements/compare.py`: candidate lists for the Compare step (`SYR` step 4): values of the requirement tables not found in the sections they cite; parameter names and their statements. Tests: `python3 tests/statements/test_compare.py`.
 - `tools/statements/statements.py`: lists the statements of an HTML source document (`SYR` step 1 of `../soc-fpga-engineering/methodology/syr/process.md`). Tests: `python3 tests/statements/test_statements.py`.
 - No agent is implemented: until a run shows that a dedicated agent is needed, a process is run in an architect-directed session that follows its process specification (`../soc-fpga-engineering/foundation.md` §8).
 
