@@ -64,6 +64,16 @@ What the tools do not see, and the reader must look for:
 - A requirements file to review or approve, or issues that need the disagreeing statements shown: use the `human-projection` skill when the session offers it. Open the requirements file with the approval gate, and a decision page with one question block per issue: the statements quoted in a table, the options, what each option makes wrong, and a recommendation only where the document itself supports one.
 - Only an explicit approval of the file approves it. Record the outcome in the Status line of the requirements file.
 
+## Running several chapters without stopping
+
+When the project authority asks to run to the end, or names several chapters:
+
+- One chapter at a time, in the order of the source, steps 2 and 5 on each; then commit. Never two chapters at once: the issue numbers and the requirement numbers continue from one to the next, and a ruling in one chapter applies to the following ones.
+- The chapter that holds the source's own requirement tables goes last. By then each of its rows is either the author row of requirements already written, or states a property the text does not: that row gives a requirement noted `table only`, with an issue for the source authority.
+- An issue does not stop the run: type the statement `open`, or hold the requirement, record the issue, and go on. Stop only when the system boundary is not stated, a tool refuses, or the same question would otherwise be guessed again and again in the chapters that follow.
+- Do not ask for approval between chapters. At the end, give the project authority one report: per chapter the file, the counts of `coverage.py`, the held requirements; then the open issues grouped by owner, the ones that hold the most requirements first.
+- A long run loses its early context. Before each chapter read again `references/classify.md`, the rulings in `syr/issues.md` (closed issues with an answer), and the reading notes at the top of the last requirements file. When subagents are available, giving each chapter to a fresh one, one after the other, with this skill and the chapter named, keeps every chapter at full attention; the session that started the run then only checks coverage, commits and collects the report.
+
 ## Commits
 
 Commit in the workspace after each step of a slice, on a branch when the repository has a remote or the project authority asks for one; subject `[<PROJECT>] <what>`. Never merge or push without the project authority's word.
