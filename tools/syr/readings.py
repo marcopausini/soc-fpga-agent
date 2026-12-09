@@ -339,8 +339,18 @@ def compare(ws, R, rd):
             if not a or not b:
                 diffs.append({"item": n if a else b["item"], "difference": "row in one draft only", "settle": "an issue on the row, put on V1"})
                 continue
+            part = a.get("part") or b.get("part")
+
+            def norm(x, f):
+                v = x.get(f) or None
+                if f == "side":
+                    # §4.2 gives a side to edge parts; an outside element is outside without one (L4, F-a351)
+                    return "outside" if v is None and part == "outside" else v
+                # a far end given as one name or as a list of names is the same far end (L4, F-a351)
+                v = [v] if isinstance(v, str) else v
+                return tuple(sorted(canon(e) for e in v)) if v else None
             for f in ("side", "far_end"):
-                if canon(a.get(f) or None) != canon(b.get(f) or None):
+                if norm(a, f) != norm(b, f):
                     diffs.append({"item": n, "difference": f"different {f}", "settle": "an issue on the row, put on V1"})
             da = {e.get("direction") for e in a.get("entries") or []}
             db = {e.get("direction") for e in b.get("entries") or []}

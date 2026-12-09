@@ -272,6 +272,21 @@ class ParallelWriters(unittest.TestCase):
         self.assertEqual(store.git(par, "status", "--porcelain", "--", store.REC).strip(), "")
 
 
+class ContextCompare(unittest.TestCase):
+    def test_outside_element_side_and_far_end_form(self):
+        """L4, F-a351: an outside element without a side is outside; a far end as a name or a list is the same."""
+        R = {"context": [{"name": "DCU", "part": "outside", "side": None, "far_end": None},
+                         {"name": "Mgmt", "part": "interface", "side": None, "far_end": "Manager SW"},
+                         {"name": "Manager SW", "part": "outside"}]}
+        rd = {"header": {"kind": "context"}, "results": [
+            {"item": "DCU", "part": "outside", "side": "outside", "far_end": None},
+            {"item": "Mgmt", "part": "interface", "far_end": ["Manager SW"]},
+            {"item": "Manager SW", "part": "outside", "side": "outside"}]}
+        self.assertEqual(RD.compare(None, R, rd), [])
+        rd["results"][0]["side"] = "inside"
+        self.assertEqual([d["difference"] for d in RD.compare(None, R, rd)], ["different side"])
+
+
 class Packets(unittest.TestCase):
     """B4: a distinct marker in every field the reading is not shown; the packet holds the shown fields and no marker."""
 
