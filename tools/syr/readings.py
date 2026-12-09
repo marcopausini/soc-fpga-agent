@@ -376,7 +376,8 @@ def _sig_figure(R, fid):
 
 
 def _sig_context(R, _):
-    return M.jdump({"sources": [(s.get("id"), s.get("sha256")) for s in R["sources"]],
+    # §7.3: the version of each analysed source; a source kept for reference is not read (§7.1), so its record is no input
+    return M.jdump({"sources": [(s.get("id"), s.get("sha256")) for s in R["sources"] if s.get("analysed", True)],
                     "start": [(x.get("field"), x.get("words")) for x in R["start"] if x.get("field") != "methodology"]})
 
 

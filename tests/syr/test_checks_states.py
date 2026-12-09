@@ -296,6 +296,12 @@ class EC03States(unittest.TestCase):
     def test_context_draft_source_version_changed(self):
         self.assertIn(("context", "REF input"), self.currency_after(lambda X, w: X["sources"][0].update(sha256="0" * 64)))
 
+    def test_context_draft_not_ended_by_writer_fields_or_a_held_source(self):
+        """L3 run: marks on the analysed source and a record of a source kept for reference leave the context draft current."""
+        stale = self.currency_after(lambda X, w: (X["sources"][0].update(marks=[]),
+                                                  X["sources"].append({"id": "SRC-HELD", "analysed": False, "by": build.W})))
+        self.assertNotIn(("context", "REF input"), stale)
+
     def test_a10_selection_changed(self):
         ws = clean_ws()
         rev = build.git(ws, "rev-parse", "HEAD")
