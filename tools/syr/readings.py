@@ -1,0 +1,449 @@
+"""Second and third readings (process.md §7.3): packets (selection 8), submission once, comparison, currency, audit."""
+import json
+import re
+from pathlib import Path
+
+import model as M
+import store
+from store import words_of
+
+KINDS = ("context", "figure", "source", "requirement", "third")
+
+SHOWN = {
+    "context": ("the whole listing, the start conditions", "the first draft of the stated part, every writer field",
+                "the stated part, again: rows of system of interest, edge parts, external interfaces, outside elements"),
+    "figure": ("the figure statement and its geometry", "the body, the first reading",
+               "the items of the elements read (§5.4), each with its labels, relation, direction, graphic basis, sure or unsure"),
+    "source": ("every statement of the scope with its header row, caption and headings; the confirmed context and lists, each row "
+               "with its confirmed fields only; the start conditions",
+               "the writer's parts, reasons, why_not of rows, unconfirmed rows, issues",
+               "the words the system itself has to make true, with the entity or evidence where one can be named"),
+    "requirement": ("per requirement: the text, the cited words by role, the header, caption and headings they stand under, the parts of "
+                    "the cited statements (words, type, kind, ground), each answer it cites (question, answer verbatim)",
+                    "the method, the hold, issues not closed, every analysis, reasons, the other readings",
+                    "added, changed, lost; not single; usable alone; each requirement part of a cited statement carried; the observation; the method"),
+    "third": ("the requirements of the sample with their cited words, and the statements of the sample",
+              "every writer field beyond text and cited words; the earlier readings; the hold; issues not closed",
+              "what is wrong, missing or unusable"),
+}
+ROLE = {"context": "context-reader", "figure": "figure-reader", "source": "source-reader",
+        "requirement": "requirement-reader", "third": "third-reader"}
+RESULT = {
+    "context": '{"item": "<row name>", "part": "edge|interface|outside", "side": ..., "far_end": ..., "entries": [{"what": ..., "direction": ...}], "basis": [...]}',
+    "figure": '{"item": "<figure id>", "fact": ..., "labels": [...], "relation": ..., "direction": ..., "basis": ..., "sure": "yes" or "unsure: <why>"}',
+    "source": '{"item": "<statement id>", "required": [{"words": "<verbatim>", "entity": "<row or evidence>"}], "undecided": ["<verbatim>"]}',
+    "requirement": '{"item": "<requirement id>", "findings": [{"what": "added|changed|lost|not single|not usable alone|part not carried|contradicts", "words": "..."}], "observation": ..., "method": "test|demonstration|inspection|analysis"}',
+    "third": '{"item": "<id>", "findings": [{"what": "wrong|missing|unusable", "words": "..."}]}',
+}
+
+STRIP_ROW = ("why_not", "issue", "by", "reason", "basis_note", "status")
+
+
+def _stmt(s):
+    return {k: s.get(k) for k in ("id", "kind", "section", "text", "cells", "table", "header_row", "headings",
+                                  "labels", "alt", "geometry", "caption", "covered") if s.get(k) is not None}
+
+
+def _confirmed_row(row, keyfield):
+    out = {}
+    for k, v in row.items():
+        if k in STRIP_ROW:
+            continue
+        out[k] = v
+    return out
+
+
+def packet_content(R, kind, scope):
+    S = R["S"]
+    if kind == "context":
+        return {"statements": [_stmt(s) for s in R["statements"]],
+                "start": [{k: x.get(k) for k in ("field", "words")} for x in R["start"] if x.get("field") != "methodology"]}
+    if kind == "figure":
+        figs = [s for s in M.scope_stmts(R, scope) if s.get("kind") == "figure"]
+        return {"figures": [_stmt(s) for s in figs]}
+    if kind == "source":
+        sts = M.scope_stmts(R, scope)
+        under = sorted({h for s in sts for h in (s.get("headings") or []) + [s.get("header_row"), s.get("caption")] if h and h in S}
+                       - {s["id"] for s in sts})
+        ctx = [_confirmed_row(c, "name") for c in R["context"] if c.get("status") == "confirmed"]
+        conds = [_confirmed_row(c, "dimension") for c in R["conditions"] if c.get("status") == "confirmed"]
+        return {"statements": [_stmt(s) for s in sts], "standing_under": [_stmt(S[h]) for h in under],
+                "context": ctx, "conditions": conds,
+                "start": [{k: x.get(k) for k in ("field", "words")} for x in R["start"] if x.get("field") != "methodology"]}
+    if kind in ("requirement", "third"):
+        reqs = M.scope_reqs(R, scope)
+        out = []
+        for r in reqs:
+            cited, seen = [], set()
+            for c in r.get("citations") or []:
+                e = {"role": c.get("role"), "words": words_of(c)}
+                if c.get("statement") in S:
+                    s = S[c["statement"]]
+                    e["statement"] = _stmt(s)
+                    e["under"] = [_stmt(S[h]) for h in (s.get("headings") or []) + [s.get("header_row"), s.get("caption")] if h and h in S]
+                    if kind == "requirement" and s["id"] not in seen:
+                        e["parts"] = [{k: p.get(k) for k in ("words", "type", "kind", "ground")} for p in R["PARTS"].get(s["id"], [])]
+                    seen.add(s["id"])
+                elif c.get("item"):
+                    it = next((i for i in R["items"] if M.item_key(i) == c["item"]), {})
+                    e["item"] = {k: it.get(k) for k in ("figure", "fact", "labels", "relation", "direction")}
+                cited.append(e)
+            answers = [{"issue": a, "question": R["ISS"].get(a, {}).get("question"),
+                        "answer": (R["ISS"].get(a, {}).get("answer") or {}).get("words")} for a in r.get("answers") or []]
+            x = {"id": r["id"], "text": r.get("text"), "cited": cited, "answers": answers}
+            if r.get("object"):
+                x["object"] = r["object"]
+            out.append(x)
+        body = {"requirements": out}
+        if kind == "third":
+            body["statements"] = [_stmt(s) for s in M.scope_stmts(R, scope) if not scope or scope.startswith(("ids:", "section:"))]
+        return body
+    raise store.Refused(f"unknown reading kind {kind}")
+
+
+def items_of(kind, content):
+    if kind == "context":
+        return ["stated part"]
+    if kind == "figure":
+        return [f["id"] for f in content["figures"]]
+    if kind == "source":
+        return [s["id"] for s in content["statements"]]
+    ids = [r["id"] for r in content["requirements"]]
+    if kind == "third":
+        ids += [s["id"] for s in content.get("statements") or []]
+    return ids
+
+
+def make_packet(ws, R, kind, scope, tag, rules_text):
+    if kind not in KINDS:
+        raise store.Refused(f"reading kind must be one of {', '.join(KINDS)}")
+    pk = Path(ws) / "syr" / "packets"
+    pk.mkdir(parents=True, exist_ok=True)
+    n = 1 + sum(1 for d in pk.iterdir() if d.name.startswith(kind + "-"))
+    n = max(n, 1 + sum(1 for rd in R["readings"] if rd["header"].get("kind") == kind))
+    rid = f"{kind}-{n}"
+    while (pk / rid).exists() or (Path(ws) / store.REC / "readings" / f"{rid}.jsonl").exists():
+        n += 1
+        rid = f"{kind}-{n}"
+    content = packet_content(R, kind, scope)
+    items = items_of(kind, content)
+    if not items:
+        raise store.Refused(f"the scope {scope!r} gives no item for a {kind} reading")
+    d = pk / rid
+    d.mkdir()
+    body = json.dumps(content, ensure_ascii=False, sort_keys=True, indent=1) + "\n"
+    (d / "packet.json").write_text(body, encoding="utf-8")
+    meta = {"reading": rid, "kind": kind, "scope": scope, "tag": tag, "revision": R["rev"], "items": items,
+            "packet_sha256": store.sha256(body.encode("utf-8"))}
+    (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, sort_keys=True, indent=1) + "\n", encoding="utf-8")
+    shown, withheld, asked = SHOWN[kind]
+    readme = f"""# Reading {rid}
+
+Kind: {kind} reading (process.md §7.3). Revision read: tag `{tag}` ({R['rev']}). Scope: {scope or 'all'}. Items: {len(items)}.
+
+## What you are shown
+
+{shown}. All of it is in `packet.json` in this directory; read nothing else.
+
+## What is withheld from you
+
+{withheld}. This packet omits them on purpose (selection 8 of process.md §9.1).
+
+## What you are asked
+
+{asked}.
+
+## Result format
+
+One JSON object per line, one line per item read, every item of `meta.json` "items" once:
+
+    {RESULT[kind]}
+
+Quote source words verbatim.
+
+## Submit
+
+Pipe the lines to the tool, once (a second submit is refused):
+
+    python3 <soc-fpga-agent>/tools/syr/syr.py reading submit {rid} - --instance <your instance> --model <your model> < results
+
+## The methodology sections you apply (process.md at the pinned revision)
+
+{rules_text}
+"""
+    (d / "README.md").write_text(readme, encoding="utf-8")
+    return rid, d, items
+
+
+def submit(ws, rid, lines, by):
+    d = Path(ws) / "syr" / "packets" / rid
+    out = Path(ws) / store.REC / "readings" / f"{rid}.jsonl"
+    if out.exists():
+        raise store.Refused(f"reading {rid} is already recorded: a reading is written once")
+    if not (d / "meta.json").is_file():
+        raise store.Refused(f"no packet {rid}")
+    meta = json.loads((d / "meta.json").read_text(encoding="utf-8"))
+    body = (d / "packet.json").read_bytes()
+    if store.sha256(body) != meta["packet_sha256"]:
+        raise store.Refused(f"packet {rid} changed since it was built")
+    rows = [json.loads(x) for x in lines if x.strip()]
+    if not rows:
+        raise store.Refused("no result lines")
+    unknown = [r.get("item") for r in rows if r.get("item") not in meta["items"]]
+    if unknown:
+        raise store.Refused(f"items not in the packet: {unknown[:5]}")
+    for k in ("role", "instance", "model"):
+        if not by.get(k):
+            raise store.Refused(f"reader {k} missing")
+    header = {"reading": rid, "kind": meta["kind"], "scope": meta["scope"], "tag": meta["tag"], "revision": meta["revision"],
+              "packet_sha256": meta["packet_sha256"], "by": by, "items": meta["items"]}
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(store.dump([header] + rows), encoding="utf-8")
+    return out
+
+
+# ---- comparison
+
+def _tokens(text):
+    return [(m.start(), m.end()) for m in re.finditer(r"\S+", text)]
+
+
+def _cover(text, toks, words):
+    idx = set()
+    for w in words:
+        i = text.find(w)
+        if i < 0:
+            continue
+        j = i + len(w)
+        idx |= {k for k, (a, b) in enumerate(toks) if a < j and i < b}
+    return idx
+
+
+def _runs(text, toks, idx):
+    out, cur = [], []
+    for k in sorted(idx):
+        if cur and k != cur[-1] + 1:
+            out.append(cur)
+            cur = []
+        cur.append(k)
+    if cur:
+        out.append(cur)
+    return [text[toks[r[0]][0]:toks[r[-1]][1]] for r in out]
+
+
+def compare(ws, R, rd):
+    h = rd["header"]
+    kind = h.get("kind")
+    diffs = []
+    if kind == "source":
+        for x in rd["results"]:
+            s = R["S"].get(x["item"])
+            if not s:
+                continue
+            t, toks = s["text"], _tokens(s["text"])
+            reader = _cover(t, toks, [q["words"] if isinstance(q, dict) else q for q in x.get("required") or []])
+            undecided = _cover(t, toks, x.get("undecided") or [])
+            writer = _cover(t, toks, [w for p in R["PARTS"].get(s["id"], []) if p.get("type") == "requirement" for w in words_of(p)])
+            closed = set()
+            for i in M.issues_on(R, s["id"]):
+                if i.get("status") == "closed":
+                    for it in i.get("items") or []:
+                        if it.get("ref") == s["id"] and it.get("as") == "question":
+                            closed |= _cover(t, toks, words_of(it) or [t])
+            for words in _runs(t, toks, (reader - writer) & closed) + _runs(t, toks, (writer - reader) & closed):
+                diffs.append({"item": s["id"], "difference": "words a closed issue has in question", "words": words,
+                              "settle": "by its answer, by lookup; counted"})
+            for words in _runs(t, toks, reader - writer - closed):
+                diffs.append({"item": s["id"], "difference": "required by the reader only", "words": words,
+                              "settle": "part added, marked as added by the reading; the writer's part of another type on these words cut"})
+            for words in _runs(t, toks, writer - reader - closed - undecided):
+                diffs.append({"item": s["id"], "difference": "required by the writer only", "words": words,
+                              "settle": "kept, counted; removed only by an answer"})
+            for words in _runs(t, toks, undecided - writer - closed):
+                diffs.append({"item": s["id"], "difference": "the reader's undecided", "words": words,
+                              "settle": "`open` part with an issue"})
+    elif kind in ("requirement", "third"):
+        for x in rd["results"]:
+            for f in x.get("findings") or []:
+                diffs.append({"item": x["item"], "difference": f.get("what"), "words": f.get("words"),
+                              "settle": "corrected once and read again, or an issue of its family" if kind == "requirement"
+                              else "corrected or raised; counted as yield"})
+            r = R["REQ"].get(x["item"])
+            if r and x.get("method") and x["method"] != r.get("method"):
+                diffs.append({"item": x["item"], "difference": f"method: writer {r.get('method')}, reader {x['method']}",
+                              "settle": "the reader applies the four questions again; that result stands"})
+    elif kind == "figure":
+        def key(i):
+            return (i.get("figure") or i.get("item"), tuple(i.get("labels") or []), i.get("relation"), i.get("direction"))
+        first = {key(i): i for i in R["items"]}
+        second = {key({**x, "figure": x["item"]}): x for x in rd["results"]}
+        for k in sorted(set(first) | set(second), key=str):
+            a, b = first.get(k), second.get(k)
+            if a and b and a.get("sure") == "yes" and b.get("sure") == "yes":
+                continue
+            why = "one reading only" if not (a and b) else "unsure in a reading"
+            diffs.append({"item": k[0], "difference": why, "fact": (a or b).get("fact"), "settle": "the item is `unsure`"})
+    elif kind == "context":
+        draft2 = {x["item"]: x for x in rd["results"]}
+        rows = {c["name"]: c for c in R["context"]}
+        for n in sorted(set(draft2) | set(rows)):
+            a, b = rows.get(n), draft2.get(n)
+            if not a or not b:
+                diffs.append({"item": n, "difference": "row in one draft only", "settle": "an issue on the row, put on V1"})
+                continue
+            for f in ("side", "far_end"):
+                if (a.get(f) or None) != (b.get(f) or None):
+                    diffs.append({"item": n, "difference": f"different {f}", "settle": "an issue on the row, put on V1"})
+            da = {e.get("direction") for e in a.get("entries") or []}
+            db = {e.get("direction") for e in b.get("entries") or []}
+            if da != db:
+                diffs.append({"item": n, "difference": "different direction", "settle": "an issue on the row, put on V1"})
+    return diffs
+
+
+# ---- currency (§7.3 table)
+
+def _sig_source(R, sid):
+    s = R["S"].get(sid)
+    if not s:
+        return None
+    under = [R["S"][h].get("text") for h in (s.get("headings") or []) + [s.get("header_row"), s.get("caption")] if h and h in R["S"]]
+    rows = {}
+    for c in R["context"]:
+        if any(store.holds_name(M.stmt_all(s), n) for n in M.row_names(R, c["name"])) or any(
+                c["name"] in (p.get("names") or []) for p in R["PARTS"].get(sid, [])):
+            rows[c["name"]] = c
+    for d in R["conditions"]:
+        if store.holds_name(M.stmt_all(s), d["dimension"]):
+            rows[d["dimension"]] = d
+    start = [(x.get("field"), x.get("words")) for x in R["start"] if x.get("field") != "methodology"]
+    return M.jdump({"text": s.get("text"), "cells": s.get("cells"), "under": under, "rows": rows, "start": start})
+
+
+def _sig_req(R, rid):
+    r = R["REQ"].get(rid)
+    if not r:
+        return None
+    cited = sorted({c["statement"] for c in r.get("citations") or [] if c.get("statement")})
+    parts = {}
+    for c in r.get("citations") or []:
+        sid = c.get("statement")
+        if sid:
+            parts.setdefault(sid, sorted(M.jdump({k: p.get(k) for k in ("words", "type", "kind", "ground")})
+                                         for p in R["PARTS"].get(sid, []) if store.overlaps(R["S"].get(sid), words_of(p), words_of(c))))
+    answers = {a: (R["ISS"].get(a, {}).get("answer") or {}).get("words") for a in r.get("answers") or []}
+    conds = {d: R["COND"].get(d) for d in M.where_dims(r.get("text"))}
+    return M.jdump({"text": r.get("text"), "object": r.get("object"), "citations": r.get("citations"),
+                    "statements": {s: R["S"].get(s, {}).get("text") for s in cited}, "parts": parts,
+                    "answers": answers, "conditions": conds})
+
+
+def _sig_figure(R, fid):
+    s = R["S"].get(fid)
+    return M.jdump(s) if s else None
+
+
+def _sig_context(R, _):
+    return M.jdump({"sources": [(s.get("id"), s.get("sha256")) for s in R["sources"]],
+                    "start": [(x.get("field"), x.get("words")) for x in R["start"] if x.get("field") != "methodology"]})
+
+
+def _sig_a10(R, name):
+    sel = M.sel_name(R, name)
+    f = {}
+    for sid in sel["statements"]:
+        f[sid] = sorted(w for p in R["PARTS"].get(sid, []) if p.get("type") == "requirement" for w in words_of(p))
+    for rid in sel["requirements"]:
+        f[rid] = [R["REQ"][rid].get("text"), M.where_dims(R["REQ"][rid].get("text"))]
+    return M.jdump(f)
+
+
+SIG = {"source": _sig_source, "requirement": _sig_req, "figure": _sig_figure, "context": _sig_context, "a10": _sig_a10}
+
+
+def currency(ws, R, cache=None):
+    """Per (kind, item) the latest reading, and whether it is current; withdrawn requirements need none."""
+    cache = cache if cache is not None else {}
+    latest = {}
+    for rd in R["readings"]:
+        kind = rd["header"].get("kind")
+        for x in rd["results"]:
+            latest[(kind, x.get("item"))] = rd
+    out = []
+    for (kind, item), rd in sorted(latest.items(), key=lambda kv: (kv[0][0] or "", str(kv[0][1]))):
+        if kind == "third":
+            continue
+        if kind == "requirement" and item in R["REQ"] and not M.live(R["REQ"][item]):
+            continue
+        fn = SIG.get(kind)
+        if not fn:
+            continue
+        rev = rd["header"].get("revision")
+        if rev not in cache:
+            cache[rev] = store.load(ws, rev)
+        then, now = fn(cache[rev], item), fn(R, item)
+        out.append({"kind": kind, "item": item, "reading": rd["file"], "current": then == now and now is not None})
+    return out
+
+
+def not_read(R):
+    """Statements with parts and live requirements with no reading of their kind."""
+    read = {(rd["header"].get("kind"), x.get("item")) for rd in R["readings"] for x in rd["results"]}
+    out = [("source", s) for s in sorted(R["PARTS"]) if ("source", s) not in read]
+    out += [("requirement", r["id"]) for r in R["requirements"] if M.live(r) and ("requirement", r["id"]) not in read]
+    return out
+
+
+# ---- audit of a transcript
+
+def tool_calls(path):
+    calls = []
+
+    def walk(x):
+        if isinstance(x, dict):
+            if x.get("type") == "tool_use" and "name" in x:
+                calls.append((x["name"], x.get("input") or {}))
+            for v in x.values():
+                walk(v)
+        elif isinstance(x, list):
+            for v in x:
+                walk(v)
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if line.strip():
+            try:
+                walk(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    return calls
+
+
+def audit(path, role, packet=None, ws=None):
+    """Files read or written per tool call, and breaches: reader outside its packet; writer writing records not through the tool."""
+    files, breaches, selections = [], [], []
+    pk = str(Path(packet).resolve()) if packet else None
+    for name, inp in tool_calls(path):
+        p = inp.get("file_path") or inp.get("path") or inp.get("notebook_path")
+        cmd = inp.get("command")
+        if p:
+            files.append((name, p))
+        if cmd:
+            files.append((name, cmd))
+            if "syr.py sel" in cmd or re.search(r"syr\.py\s+sel\b", cmd):
+                selections.append(cmd)
+        if role == "reader":
+            if p:
+                rp = str(Path(p).resolve())
+                if not ((pk and rp.startswith(pk + "/")) or rp == pk or Path(p).name == "process.md"):
+                    breaches.append(f"{name} {p}: outside the packet")
+            if name in ("Write", "Edit", "NotebookEdit", "MultiEdit"):
+                breaches.append(f"{name} {p}: a reader writes only through `reading submit`")
+            if cmd and not re.search(r"syr\.py\s+(reading\s+submit|rules)\b", cmd):
+                toks = [t for t in re.findall(r"[^\s'\"<>|;&]+", cmd) if "/" in t]
+                if not toks or any(not (pk and str(Path(t).resolve()).startswith(pk)) and Path(t).name != "process.md" for t in toks):
+                    breaches.append(f"Bash {cmd[:80]}: not the submit, outside the packet")
+        elif role == "writer":
+            if name in ("Write", "Edit", "NotebookEdit", "MultiEdit") and p and "syr/records" in p:
+                breaches.append(f"{name} {p}: a write to the records not through `put`")
+            if cmd and re.search(r"(>>?|\btee\b|\bsed\s+-i\b|\bmv\b|\bcp\b|\brm\b)[^|;&]*syr/records", cmd):
+                breaches.append(f"Bash {cmd[:80]}: a shell write to the records")
+    return {"files": files, "breaches": breaches, "selections": selections}
