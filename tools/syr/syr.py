@@ -2,7 +2,7 @@
 """syr: the procedure of SYR (process.md) over the records of a project workspace.
 
 Run from the workspace root (it holds syr/records/). Every verb prints a count line for what it selects and exits
-non-zero on refusal, with the reason. Verbs: init, list, sel, put, answer, confirm, approve, check, status, units,
+non-zero on refusal, with the reason. Verbs: init, list, get, find, new-id, claim, sel, put, answer, confirm, approve, check, status, units,
 rules, reading {packet,submit,compare}, currency, view, sample, tag, audit. `syr.py <verb> -h` for each.
 """
 import argparse
@@ -135,6 +135,152 @@ def cmd_list(a):
 # ---------------------------------------------------------------- selections
 
 SEL = {"1": "stmt", "2": "section", "3": "req", "4": "issue", "5": "reverse", "6": "name", "7": "remains"}
+
+
+def _scope_ids(R, scope):
+    return {x["id"] for x in M.scope_stmts(R, scope)} if scope else None
+
+
+# kinds a `get` refuses to return whole: a whole kind in the context is what SYR.R38 selections exist to avoid
+GET_NEEDS_FILTER = {"statements", "parts", "requirements"}
+
+
+def _where(spec):
+    """field=value (equal; a list field holds an element equal to it, or a dict element with a value equal to it),
+    field^=value (begins with), field~=value (contains, case-insensitive, over the field as JSON)."""
+    m = re.fullmatch(r"([\w.]+)(\^=|~=|=)(.*)", spec, flags=re.S)
+    if not m:
+        raise Refused(f"--where {spec!r}: field=value, field^=value or field~=value")
+    k, op, v = m.groups()
+
+    def test(x):
+        val = x.get(k)
+        if op == "~=":
+            return v.lower() in json.dumps(val, ensure_ascii=False).lower()
+        if op == "^=":
+            return isinstance(val, str) and val.startswith(v)
+        if isinstance(val, list):
+            return any(str(e) == v or (isinstance(e, dict) and any(str(y) == v for y in e.values())) for e in val)
+        return ("null" if val is None else str(val).lower() if isinstance(val, bool) else str(val)) == v
+    return test
+
+
+def cmd_get(a):
+    """Records of one kind as JSON Lines, filtered (CA-1). A named selection: its count line is what the audit lists."""
+    R = records()
+    kind = {"statement": "statements", "reading": "readings"}.get(a.kind, SINGULAR.get(a.kind, a.kind))
+    rows = R["statements"] if kind == "statements" else R.get(kind) if kind in FIELDS or kind in ("approvals", "readings") else None
+    if rows is None:
+        raise Refused(f"no record kind {a.kind!r}; kinds: statements, {', '.join(FIELDS)}, approvals, readings")
+    if kind in GET_NEEDS_FILTER and not (a.where or a.scope):
+        raise Refused(f"get {kind} needs --scope or --where: a whole kind is not a selection (SYR.R38); "
+                      f"for the listing use `find`, for one statement `sel stmt`")
+    if kind == "readings":
+        rows = [{**r["header"], "file": r["file"], "results": r["results"]} for r in rows]
+    ids = _scope_ids(R, a.scope)
+    tests = [_where(w) for w in a.where or []]
+
+    def touches(x):
+        if ids is None:
+            return True
+        if kind == "statements":
+            return x["id"] in ids
+        if kind == "parts":
+            return x.get("statement") in ids
+        blob = json.dumps(x, ensure_ascii=False)
+        return any(re.search(re.escape(i) + r"(?![\d.])", blob) for i in ids)
+    res = [x for x in rows if touches(x) and all(t(x) for t in tests)]
+    keep = a.fields.split(",") if a.fields else None
+    filt = " ".join([f"--scope {a.scope}"] * bool(a.scope) + [f"--where {w}" for w in a.where or []])
+    out(f"selection get {kind} {filt}: {len(res)} records")
+    for x in res:
+        if kind not in ("readings", "statements", "approvals") and "by" in x and not a.by:
+            x = {k: v for k, v in x.items() if k != "by"}
+        if kind == "statements" and not a.fields:
+            x = {k: v for k, v in x.items() if k != "geometry"}
+        print(json.dumps({k: x.get(k) for k in keep} if keep else x, ensure_ascii=False, sort_keys=True))
+
+
+def cmd_find(a):
+    """Statements of the whole listing whose text, cells, caption or figure labels match a regular expression."""
+    R = records()
+    try:
+        rx = re.compile(a.pattern, re.I)
+    except re.error as e:
+        raise Refused(f"find: not a regular expression ({e})")
+    ids = _scope_ids(R, a.scope)
+
+    def texts(s):
+        yield s.get("text") or ""
+        yield s.get("caption") or ""
+        for c in s.get("cells") or []:
+            yield c if isinstance(c, str) else json.dumps(c, ensure_ascii=False)
+        for lab in s.get("labels") or []:
+            yield lab if isinstance(lab, str) else json.dumps(lab, ensure_ascii=False)
+    hits = [s for s in R["statements"] if (ids is None or s["id"] in ids) and any(rx.search(t) for t in texts(s))]
+    out(f"selection find {a.pattern!r}{' --scope ' + a.scope if a.scope else ''}: {len(hits)} statements"
+        + (f" (first {a.limit} shown)" if len(hits) > a.limit else ""))
+    for s in hits[: a.limit]:
+        cls = "classified" if s["id"] in R["PARTS"] else "not classified"
+        t = next((t for t in texts(s) if rx.search(t)), "")
+        print(f"{s['id']} [{cls}] {t[:a.width]}")
+
+
+def _drawn_path():
+    return Path(WS) / ".git" / "syr-ids-drawn"
+
+
+def cmd_new_id(a):
+    """Unused identifiers for requirements (R), issues (I) or findings (F): not in the records, not in their history, not
+    drawn before in this clone (held in .git/syr-ids-drawn, under the exclusive lock, so parallel sessions never share one)."""
+    import secrets
+    R = records()
+    blob = json.dumps({k: R.get(k) for k in ("requirements", "issues", "findings", "settlements", "parts", "items")})
+    hist = C.history_ids(WS)
+    dp = _drawn_path()
+    drawn = set(dp.read_text().split()) if dp.is_file() else set()
+    got = []
+    for _ in range(100000):
+        if len(got) >= a.n:
+            break
+        i = f"{a.prefix}-{secrets.token_hex(2)}"
+        if i not in blob and i not in hist and i not in drawn and i not in got:
+            got.append(i)
+    if len(got) < a.n:
+        raise Refused(f"new-id: only {len(got)} unused {a.prefix} identifiers found")
+    if dp.parent.is_dir():
+        with open(dp, "a") as f:
+            f.write("\n".join(got) + "\n")
+    out(f"new-id {a.prefix}: {len(got)} identifiers")
+    print(" ".join(got))
+
+
+def _claims_path():
+    return Path(WS) / ".git" / "syr-claims.json"
+
+
+def cmd_claim(a):
+    """A unit or whole-source act claimed by one lead session (R6, CA-1): local to the clone, not a record."""
+    cp = _claims_path()
+    claims = json.loads(cp.read_text()) if cp.is_file() else {}
+    if a.list or not a.what:
+        out(f"claims: {len(claims)}")
+        for k, v in sorted(claims.items()):
+            out(f"  {k}: {v}")
+        return 0
+    if not a.instance:
+        raise Refused("claim needs --instance (the claiming session)")
+    holder = claims.get(a.what)
+    if a.release:
+        if holder != a.instance:
+            raise Refused(f"{a.what} is claimed by {holder!r}, not {a.instance!r}")
+        del claims[a.what]
+    elif holder and holder != a.instance:
+        raise Refused(f"{a.what} is claimed by {holder}; take another unit or act")
+    else:
+        claims[a.what] = a.instance
+    cp.write_text(json.dumps(claims, indent=1, sort_keys=True) + "\n")
+    out(f"claim {a.what}: {'released' if a.release else a.instance}")
 
 
 def cmd_sel(a):
@@ -344,6 +490,17 @@ def cmd_put(a):
         i = R["ISS"].get(a.issue)
         if not i:
             raise Refused(f"no issue {a.issue}")
+    if getattr(a, "merge", False):
+        if a.kind not in KEY:
+            raise Refused(f"--merge needs a keyed kind ({', '.join(KEY)})")
+        base = {r.get(KEY[a.kind]): r for r in R[a.kind]}
+        merged = []
+        for x in recs:
+            old = base.get(x.get(KEY[a.kind]))
+            if old is None:
+                raise Refused(f"--merge: no {a.kind} {x.get(KEY[a.kind])!r} to merge into")
+            merged.append({**{k: v for k, v in old.items() if k not in ("file", "sha256")}, **x})
+        recs = merged
     errs = validate(R, a.kind, recs, a.issue)
     if errs:
         raise Refused("\n".join(errs))
@@ -570,8 +727,12 @@ def cmd_approve(a):
 # ---------------------------------------------------------------- check, status, units, rules
 
 def cmd_check(a):
+    if a.list:
+        for k, (d, w) in C.CHECKS.items():
+            out(f"{k}{' [whole source]' if w else ''} {d}")
+        return 0
     if a.history:
-        revs = store.git(WS, "log", "--format=%H", "--", store.REC, check=False).split()
+        revs = store.git(WS, "log", "--format=%H", "--", store.REC).split()
         bad = []
         for rev in revs:
             try:
@@ -606,6 +767,9 @@ def cmd_status(a):
     rem = remains(R, F)
     H, P = M.held(R), M.proposed(R)
     cnt = V.counts(R, a.scope, H, P, M.approved(WS, R))
+    sid = _scope_ids(R, a.scope)
+    if sid is not None:
+        rem["statements not classified"] = [x for x in rem["statements not classified"] if x in sid]
     out(f"status over {a.scope or 'all'}: {sum(len(v) for v in rem.values())} items remain")
     for k, v in rem.items():
         out(f"  {k}: {len(v)}")
@@ -614,7 +778,9 @@ def cmd_status(a):
     out("counts: " + json.dumps({k: v for k, v in cnt.items() if k != "readings"}, ensure_ascii=False, sort_keys=True))
     out("stage per unit:")
     for u in M.units(R):
-        sts = [s for s in R["statements"] if s.get("source") == u["source"] and M.in_section(s["section"], u["unit"])]
+        sts = M.scope_stmts(R, f"{u['source']} {u['unit']}")  # the unit as `units` prints it, not its chapter (L4 T-16)
+        if sid is not None and not any(s["id"] in sid for s in sts):
+            continue
         cls = sum(s["id"] in R["PARTS"] for s in sts)
         read = {x.get("item") for rd in R["readings"] if rd["header"].get("kind") == "source" for x in rd["results"]}
         out(f"  {u['source']} {u['unit']}: {len(sts)} statements, classified {cls}, source-read {sum(s['id'] in read for s in sts)}")
@@ -680,12 +846,30 @@ def rules_for(R, role):
 
 def cmd_rules(a):
     R = records()
-    secs, rev = rules_for(R, a.role)
+    if a.sections:
+        text, rev = process_text(R)
+        secs = sections(text, a.sections.split(","))
+    else:
+        secs, rev = rules_for(R, a.role)
     out(f"rules for {a.role}: {len(secs)} sections of process.md at {rev}")
     print("\n\n".join(secs))
 
 
 # ---------------------------------------------------------------- readings
+
+def reread_scope(R, rid):
+    """Items of reading `rid` corrected after it (a settlement beginning `corrected`): the scope its re-reading reads (§7.3
+    "corrected by the writer once and read again"; CA-1, computed by the tool, not chosen by the writer)."""
+    rd = next((x for x in R["readings"] if x["header"].get("reading") == rid), None)
+    if not rd:
+        raise Refused(f"no reading {rid}")
+    names = {rid, rd["file"], rd["file"][:-6]}
+    items = sorted({x["item"] for x in R["settlements"] if x.get("reading") in names
+                    and str(x.get("settled", "")).startswith("corrected")})
+    if not items:
+        raise Refused(f"reading {rid}: no item settled as `corrected`; nothing to read again")
+    return rd["header"].get("kind"), "ids:" + ",".join(items)
+
 
 def cmd_reading(a):
     if a.action == "packet":
@@ -697,9 +881,19 @@ def cmd_reading(a):
         except Refused:
             raise Refused(f"no tag {a.tag}")
         R = store.load(WS, sha)
-        secs, rev = rules_for(R0, READER_ROLE.get(a.arg1, ""))
-        rid, d, items = RD.make_packet(WS, R, a.arg1, a.arg2, a.tag, "\n\n".join(secs), a.instance, a.model or "opus")
-        out(f"packet {rid}: {len(items)} items at {a.tag}, in {d}")
+        kind, scope = a.arg1, a.arg2
+        if a.reread:
+            if scope:
+                raise Refused("--reread computes the scope: give no scope with it")
+            rkind, scope = reread_scope(R, a.reread)
+            if rkind != kind:
+                raise Refused(f"reading {a.reread} is a {rkind} reading, not {kind}")
+        secs, rev = rules_for(R0, READER_ROLE.get(kind, ""))
+        rid, d, items = RD.make_packet(WS, R, kind, scope, a.tag, "\n\n".join(secs), a.instance, a.model or "opus")
+        launch = json.loads((d / "meta.json").read_text())["launch"]
+        out(f"packet {rid}: {len(items)} items at {a.tag}, in {d}" + (f" (re-reading of {a.reread})" if a.reread else ""))
+        out("launch: start one fresh syr-reader with exactly this prompt (the audit compares it):")
+        out("  " + launch)
         print(rid)
     elif a.action == "submit":
         lines = sys.stdin.read().splitlines() if a.arg2 == "-" else Path(a.arg2).read_text(encoding="utf-8").splitlines()
@@ -715,10 +909,22 @@ def cmd_reading(a):
         rd = next((x for x in R["readings"] if x["header"].get("reading") == a.arg1), None)
         if not rd:
             raise Refused(f"no reading {a.arg1}")
-        diffs = RD.compare(WS, R, rd)
-        settled = {(s.get("reading"), s.get("item")) for s in R["settlements"]}
-        out(f"reading {a.arg1}: {len(diffs)} differences, "
-            f"{sum((a.arg1, d['item']) in settled for d in diffs)} with a settlement recorded")
+        rev = C.compare_revision(R, rd)
+        diffs = RD.compare(WS, store.load(WS, rev) if rev else R, rd)
+        fails = {}
+        for item, why in C.settlement_failures(WS, R):
+            fails.setdefault(item, []).append(why)
+        names = {a.arg1, rd["file"]}
+        open_n = 0
+        for d in diffs:
+            f = [w for w in fails.get(d["item"], []) if any(w.startswith(n) for n in names) and d["difference"].split(":")[0] in w]
+            d["settled_by_K23"] = not f
+            open_n += bool(f)
+            if f:
+                d["missing"] = f[0].split(" — ", 1)[-1]
+            d["settle_form"] = C.settle_form(rd, d)
+        out(f"reading {a.arg1}: {len(diffs)} differences against {('revision ' + rev[:8]) if rev else 'the records as they stand'}, "
+            f"{len(diffs) - open_n} settled as K23 counts, {open_n} not")
         print(json.dumps(diffs, ensure_ascii=False, indent=1))
     else:
         raise Refused("reading packet|submit|compare")
@@ -778,8 +984,16 @@ def parser():
     sp = p.add_subparsers(dest="verb", required=True)
     x = sp.add_parser("init"); x.add_argument("--methodology", required=True); x.add_argument("--repo", default="../soc-fpga-engineering")
     x = sp.add_parser("list"); x.add_argument("source"); x.add_argument("--id", required=True); x.add_argument("--prefix", default="STM")
+    x = sp.add_parser("get", help="records of one kind as JSON Lines, filtered"); x.add_argument("kind")
+    x.add_argument("--where", action="append", help="field=value, field^=value (prefix), field~=value (contains)")
+    x.add_argument("--scope"); x.add_argument("--fields"); x.add_argument("--by", action="store_true")
+    x = sp.add_parser("find", help="search the statement listing by regular expression"); x.add_argument("pattern"); x.add_argument("--scope")
+    x.add_argument("--limit", type=int, default=200); x.add_argument("--width", type=int, default=160)
+    x = sp.add_parser("new-id", help="unused identifiers"); x.add_argument("prefix", choices=["R", "I", "F"]); x.add_argument("--n", type=int, default=1)
+    x = sp.add_parser("claim", help="claim a unit or act for one session"); x.add_argument("what", nargs="?")
+    x.add_argument("--instance"); x.add_argument("--release", action="store_true"); x.add_argument("--list", action="store_true")
     x = sp.add_parser("sel"); x.add_argument("n"); x.add_argument("arg", nargs="?")
-    x = sp.add_parser("put"); x.add_argument("kind"); x.add_argument("--activity"); x.add_argument("--issue"); x.add_argument("--message")
+    x = sp.add_parser("put"); x.add_argument("kind"); x.add_argument("--merge", action="store_true"); x.add_argument("--activity"); x.add_argument("--issue"); x.add_argument("--message")
     x = sp.add_parser("answer"); x.add_argument("issue"); x.add_argument("--input", required=True); x.add_argument("--span", required=True)
     x.add_argument("--who"); x.add_argument("--when"); x.add_argument("--where"); x.add_argument("--deferral")
     for name in ("confirm", "approve"):
@@ -790,13 +1004,13 @@ def parser():
             x.add_argument("--scope", required=True)
         else:
             x.add_argument("--rows")
-    x = sp.add_parser("check"); x.add_argument("--rev"); x.add_argument("--scope"); x.add_argument("--history", action="store_true")
+    x = sp.add_parser("check"); x.add_argument("--list", action="store_true"); x.add_argument("--rev"); x.add_argument("--scope"); x.add_argument("--history", action="store_true")
     x.add_argument("--json", action="store_true"); x.add_argument("--all", action="store_true")
     x = sp.add_parser("status"); x.add_argument("--scope")
     x = sp.add_parser("units"); x.add_argument("--limit", type=int, default=100)
-    x = sp.add_parser("rules"); x.add_argument("role")
+    x = sp.add_parser("rules"); x.add_argument("role"); x.add_argument("--sections")
     x = sp.add_parser("reading"); x.add_argument("action"); x.add_argument("arg1"); x.add_argument("arg2", nargs="?")
-    x.add_argument("--tag"); x.add_argument("--role"); x.add_argument("--instance"); x.add_argument("--model")
+    x.add_argument("--tag"); x.add_argument("--role"); x.add_argument("--instance"); x.add_argument("--model"); x.add_argument("--reread")
     sp.add_parser("currency")
     x = sp.add_parser("view"); x.add_argument("view", choices=["V1", "V2", "V3", "V4", "V5", "V6"]); x.add_argument("--tag", required=True)
     x.add_argument("--scope"); x.add_argument("--format", choices=["md", "json"], default="md")
@@ -828,7 +1042,7 @@ def main(argv=None):
 
 # Verbs that only read the records share the lock; every other verb holds it alone, from its load to its commit,
 # so writers on different units may run at once and give the records of the serial result (AE-01 T5, evaluation A3).
-READ_ONLY = {"sel", "check", "status", "units", "rules", "currency", "audit"}
+READ_ONLY = {"get", "find", "sel", "check", "status", "units", "rules", "currency", "audit"}
 
 
 @contextlib.contextmanager

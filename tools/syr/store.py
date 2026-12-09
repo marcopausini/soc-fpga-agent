@@ -47,8 +47,18 @@ def read_file(ws, rel, rev=None):
     if rev is None:
         p = Path(ws) / rel
         return p.read_text(encoding="utf-8") if p.is_file() else ""
+    # a file absent at the revision is empty; any other failure to read it is refused, never read as empty records
+    # (CA-1: a failed call is never a disposition, an unavailable check is not a pass)
+    e = subprocess.run(["git", "cat-file", "-e", f"{rev}:{rel}"], cwd=ws, capture_output=True, text=True)
+    if e.returncode:
+        t = subprocess.run(["git", "cat-file", "-t", f"{rev}^{{commit}}"], cwd=ws, capture_output=True, text=True)
+        if t.returncode or t.stdout.strip() != "commit":
+            raise Refused(f"cannot read {rel} at {rev}: no such revision")
+        return ""
     p = subprocess.run(["git", "show", f"{rev}:{rel}"], cwd=ws, capture_output=True, text=True)
-    return p.stdout if p.returncode == 0 else ""
+    if p.returncode:
+        raise Refused(f"cannot read {rel} at {rev}: {p.stderr.strip()}")
+    return p.stdout
 
 
 def list_readings(ws, rev=None):

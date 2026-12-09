@@ -451,6 +451,46 @@ def run(ws, R, scope=None, history_ids=None):
     return F
 
 
+def compare_revision(R, rd):
+    """The revision a reading's differences are computed against (None: the records as they now stand). `reading compare`
+    and K23 use the same one (CA-1: the difference list a writer settles is the one the check counts)."""
+    h = rd["header"]
+    if h.get("kind") == "figure":
+        # the second reading is made blind, possibly before reading 1 is recorded: the items are compared as they now stand
+        return None
+    if h.get("kind") == "context":
+        # the blind draft is read before draft 1 exists at its revision: the drafts are compared as put to the confirmation
+        # (the first confirmation's commit), and before A4 as they now stand
+        conf = [a for a in R.get("approvals") or [] if a.get("kind") == "confirmation" and a.get("commit")]
+        return conf[0]["commit"] if conf else None
+    return h.get("revision")
+
+
+# what K23 accepts as the settlement of each case (§7.3 "A difference"), printed by `reading compare` and in the CLI reference
+SETTLE_FORM = {
+    "required by the reader only": "a `requirement` part on the words with `added_by_reading`, the writer's other part on them cut",
+    "required by the writer only": "the writer's `requirement` part kept, or removed only on a recorded answer to an issue holding the words in question",
+    "the reader's undecided": "an `open` part on the words and an issue not closed holding them `as: question`",
+    "words a closed issue has in question": "a settlement record (no further condition)",
+    "unsure in a reading": "the figure item recorded `unsure` (not usable)",
+    "one reading only": "the figure item recorded `unsure` (not usable)",
+    "context": "an issue with the row in question (`ref` `context:<name>`), or for a row of the second draft only, quoting its name",
+    "requirement": "`settled` beginning `corrected` (text corrected once, then read again) or `issue I-xxxx` where that issue names the requirement in its items",
+    "other": "a settlement record for the reading, item and difference",
+}
+
+
+def settle_form(rd, d):
+    kind = d["difference"]
+    if kind in SETTLE_FORM:
+        return SETTLE_FORM[kind]
+    if rd["header"].get("kind") == "context" and kind.startswith(("row in one draft only", "different")):
+        return SETTLE_FORM["context"]
+    if rd["header"].get("kind") in ("requirement", "third") and not kind.startswith("method"):
+        return SETTLE_FORM["requirement"]
+    return SETTLE_FORM["other"]
+
+
 def settlement_failures(ws, R, stmts_in=None, reqs_scope=None):
     import readings as RD
     out = []
@@ -460,15 +500,7 @@ def settlement_failures(ws, R, stmts_in=None, reqs_scope=None):
         h = rd["header"]
         if h.get("kind") not in ("source", "requirement", "figure", "context", "third"):
             continue
-        rev = h.get("revision")
-        if h.get("kind") == "figure":
-            # the second reading is made blind, possibly before reading 1 is recorded: the items are compared as they now stand
-            rev = None
-        elif h.get("kind") == "context":
-            # the blind draft is read before draft 1 exists at its revision: the drafts are compared as put to the confirmation
-            # (the first confirmation's commit), and before A4 as they now stand
-            conf = [a for a in R.get("approvals") or [] if a.get("kind") == "confirmation" and a.get("commit")]
-            rev = conf[0]["commit"] if conf else None
+        rev = compare_revision(R, rd)
         if rev not in cache:
             cache[rev] = store.load(ws, rev) if rev else R
         diffs = RD.compare(ws, cache[rev], rd)
@@ -644,7 +676,9 @@ def form_failures(R, r, outside_names):
 def history_ids(ws):
     """Every requirement and issue identifier at every revision of the records."""
     ids = set()
-    revs = store.git(ws, "log", "--format=%H", "--", store.REC, check=False).split()
+    if store.head(ws) is None:
+        return ids
+    revs = store.git(ws, "log", "--format=%H", "--", store.REC).split()  # a failed log is refused, not an empty history
     for rev in revs:
         for f in ("requirements", "issues"):
             for line in store.read_file(ws, f"{store.REC}/{f}.jsonl", rev).splitlines():

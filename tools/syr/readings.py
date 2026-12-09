@@ -19,7 +19,8 @@ SHOWN = {
                "the writer's parts, reasons, why_not of rows, unconfirmed rows, issues",
                "the words the system itself has to make true, with the entity or evidence where one can be named"),
     "requirement": ("per requirement: the text, the cited words by role, the header, caption and headings they stand under, the parts of "
-                    "the cited statements (words, type, kind, ground), each answer it cites (question, answer verbatim)",
+                    "the cited statements (words, type, kind, ground), each answer it cites (question, answer verbatim), a confirmed condition "
+                    "row whose wordings its text uses",
                     "the method, the hold, issues not closed, every analysis, reasons, the other readings",
                     "added, changed, lost; not single; usable alone; each requirement part of a cited statement carried; the observation; the method"),
     "third": ("the requirements of the sample with their cited words, and the statements of the sample",
@@ -91,6 +92,11 @@ def packet_content(R, kind, scope):
             answers = [{"issue": a, "question": R["ISS"].get(a, {}).get("question"),
                         "answer": (R["ISS"].get(a, {}).get("answer") or {}).get("words")} for a in r.get("answers") or []]
             x = {"id": r["id"], "text": r.get("text"), "cited": cited, "answers": answers}
+            # a condition row it names (§7.3, the reading's currency rests on it): the confirmed row whose wordings the text uses
+            named = [_confirmed_row(c, "dimension") for c in R["conditions"] if c.get("status") == "confirmed"
+                     and _names_condition(c, r.get("text"))]
+            if kind == "requirement" and named:
+                x["conditions"] = named
             if r.get("object"):
                 x["object"] = r["object"]
             out.append(x)
@@ -99,6 +105,15 @@ def packet_content(R, kind, scope):
             body["statements"] = [_stmt(s) for s in M.scope_stmts(R, scope) if not scope or scope.startswith(("ids:", "section:"))]
         return body
     raise store.Refused(f"unknown reading kind {kind}")
+
+
+def _names_condition(c, text):
+    """A requirement text names a condition row when it holds the row's dimension or one of its several-word wordings, as
+    whole words, case ignored (a bare alternative such as "FPGA" or "A" names nothing by itself)."""
+    w = c.get("wordings") or {}
+    phrases = [y for v in (w.values() if isinstance(w, dict) else [w]) for y in (v if isinstance(v, list) else [v])]
+    cands = [c.get("dimension") or ""] + [str(y) for y in phrases if isinstance(y, str) and len(y.split()) > 1]
+    return any(x and re.search(r"(?<!\w)" + re.escape(x) + r"(?!\w)", text or "", flags=re.I) for x in cands)
 
 
 def items_of(kind, content):
@@ -112,6 +127,28 @@ def items_of(kind, content):
     if kind == "third":
         ids += [s["id"] for s in content.get("statements") or []]
     return ids
+
+
+def launch_text(d):
+    """The exact prompt a reader is started with: the packet path and nothing else (CA-1, review point 7)."""
+    d = Path(d).resolve()
+    return f"Make the blind reading of the packet {d}. Read {d / 'README.md'} first; open nothing outside {d}."
+
+
+def first_prompt(path):
+    """The text of the first user message of a transcript: the prompt a subagent was started with."""
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        try:
+            e = json.loads(line)
+        except json.JSONDecodeError:
+            continue
+        if e.get("type") == "user" and not e.get("isMeta"):
+            c = (e.get("message") or {}).get("content")
+            if isinstance(c, str):
+                return c
+            if isinstance(c, list):
+                return "".join(x.get("text", "") for x in c if isinstance(x, dict) and x.get("type") == "text")
+    return None
 
 
 def make_packet(ws, R, kind, scope, tag, rules_text, instance=None, model="opus"):
@@ -134,7 +171,7 @@ def make_packet(ws, R, kind, scope, tag, rules_text, instance=None, model="opus"
     body = json.dumps(content, ensure_ascii=False, sort_keys=True, indent=1) + "\n"
     (d / "packet.json").write_text(body, encoding="utf-8")
     meta = {"reading": rid, "kind": kind, "scope": scope, "tag": tag, "revision": R["rev"], "items": items,
-            "packet_sha256": store.sha256(body.encode("utf-8"))}
+            "packet_sha256": store.sha256(body.encode("utf-8")), "launch": launch_text(d)}
     (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, sort_keys=True, indent=1) + "\n", encoding="utf-8")
     shown, withheld, asked = SHOWN[kind]
     readme = f"""# Reading {rid}
@@ -506,13 +543,24 @@ def audit(path, role, packet=None, ws=None):
     pk = str(Path(packet).resolve()) if packet else None
     tool = str(Path(__file__).resolve().parent)
     root = str(Path(pk).parents[2]) if pk else None  # the workspace root, entered to run the submit
+    # the reader's own tool output the harness spilled to a file and named in a result of this transcript (L4 s61r: a false
+    # positive), and the methodology repository the tool reads process.md from (named in SYR_METHODOLOGY_REPO=...)
+    own = set(re.findall(r"(?:saved to|Full output saved to):?\s*(/[^\s\"'<>]+)", Path(path).read_text(encoding="utf-8")))
+    meth = {m.rstrip("/") for m in re.findall(r"SYR_METHODOLOGY_REPO=['\"]?(/[^\s'\"]+)", Path(path).read_text(encoding="utf-8"))}
 
     def inside(p):
         if p.startswith("/dev/"):
             return True
         rp = str(Path(p).resolve())
         return bool(pk and (rp == pk or rp.startswith(pk + "/"))) or Path(p).name == "process.md" or rp.startswith(tool) \
-            or rp.startswith("/dev/") or rp.startswith("/usr/") or (root is not None and rp == root)
+            or rp.startswith("/dev/") or rp.startswith("/usr/") or (root is not None and rp == root) \
+            or p in own or rp in own or p.rstrip("/") in meth
+    if role == "reader" and pk:
+        mp = Path(pk) / "meta.json"
+        want = json.loads(mp.read_text()).get("launch") if mp.is_file() else None
+        got = first_prompt(path)
+        if want and (got or "").strip() != want.strip():
+            breaches.append(f"prompt: the reader was not started with the tool's launch text ({(got or '')[:80]!r}…)")
     for name, inp in tool_calls(path):
         if name == "SubagentHandback":
             continue
@@ -522,7 +570,7 @@ def audit(path, role, packet=None, ws=None):
             files.append((name, p))
         if cmd:
             files.append((name, cmd))
-            if re.search(r"syr\.py\s+sel\b", cmd):
+            if re.search(r"(?:syr\.py|\$\{?SYR\}?)\s+(?:sel|get|find)\b", cmd):
                 selections.append(cmd)
         if role == "reader":
             if p and not inside(p):

@@ -244,7 +244,8 @@ def scope_stmts(R, scope):
         return [s for s in R["statements"] if s["id"] in ids]
     if kind in ("name", "row"):
         return [s for s in R["statements"] if any(holds_name(stmt_all(s), n) for n in row_names(R, arg))]
-    return []
+    # an unknown scope selects nothing it could report as done: refused, never an empty selection (CA-1)
+    raise store.Refused(f"unknown scope {scope!r}: all, unit:<n>, '<source> <n>', section:<n>[,<n>], ids:<id>[,<id>], name:<name>")
 
 
 def stmt_all(s):
