@@ -1,6 +1,6 @@
 ---
 name: syr-reader
-description: Blind second or third reader of SYR (context draft 2, figure reading 2, source reading, requirement reading, third reading). Started by the session that runs the syr skill with the path of one reading packet; fresh for each reading. Not for writing records other than its one reading.
+description: Blind second or third reader of SYR (context draft 2, figure reading 2, source reading, requirement reading, third reading). Started by the session that runs the syr skill with exactly the launch text `syr reading packet` prints; fresh for each reading; its model passed per invocation (default opus). Not for writing records other than its one reading.
 model: opus
 tools: Read, Bash
 omitClaudeMd: true

@@ -22,7 +22,7 @@ The "Never" column of `process.md` §7.5 and §11.6 bind you. In short, you neve
 
 ## Tool
 
-`SYR="python3 ${CLAUDE_SKILL_DIR}/../../../tools/syr/syr.py"`, run from the root of the project workspace. Resolve it to an absolute path once and give that path to every subagent. `$SYR --help` lists the verbs; `$SYR rules <role>` prints the sections of `process.md` a role applies, at the pinned revision. A refusal of the tool is reported as it is, never worked around.
+`SYR="python3 ${CLAUDE_SKILL_DIR}/../../../tools/syr/syr.py"`, run from the root of the project workspace; resolve it to an absolute path once. Everything you need from the tool is in `references/cli.md`: the verbs, their filters, what `put` refuses, what each check states, what K23 accepts as a settlement. Do not read the tool's code and do not open record files: read with `$SYR get`, `$SYR find`, `$SYR sel`, `$SYR status`, `$SYR check`. If the CLI cannot give you something, report it as a tool gap. A refusal of the tool is reported as it is, never worked around.
 
 ## Goal and completion
 
@@ -30,19 +30,27 @@ Bring the run to the point where `$SYR status` shows that everything remaining w
 
 ## How to work
 
-You coordinate; you do not classify, write or read items yourself. The order is free except the preconditions of `process.md` §7.1 ("Needs first"); `$SYR status` tells you what is possible now. Delegate:
+You are the writer party of `process.md` §7.5, in this session: you do the writer's acts yourself (A3 draft 1, A5 reading 1, A6 classification, A8 writing, settling A7 and correcting after A9, raising issues, A10, applying answers, findings). Blind readers are the only subagents.
 
-| Work | To | Model | Given |
-|---|---|---|---|
-| A3 draft 1; A5 reading 1; per unit (`$SYR units`): A6, settling A7, A8, correcting after A9; one at a time | `syr-writer`, fresh per unit | `fable` | The unit or act, the tool path, the workspace path |
-| Whole-source acts: sameness and merges, A10 per name, raising the issues a unit owed, applying a batch of answers, identifiers across units | `syr-writer`, fresh per act, on a revision holding every unit | `fable` | The act and its selection |
-| A3 draft 2; A5 reading 2; A7 source reading; A9 requirement reading | `syr-reader`, fresh per reading | `opus` | Only the packet path from `$SYR reading packet` and the role for `$SYR rules` |
-| A15 third reading, at the first release on a project | `syr-reader`, a fresh instance that made no second reading of the items | `fable` | The packet from `$SYR sample` |
+**One unit or one whole-source act per session.** Take the unit or act your task names, or else the first that `$SYR status` and `$SYR units` show possible; when several sessions run, claim it first (`$SYR claim <unit> --instance <you>`). Whole-source acts (sameness and merges, A10 per name, raising what units owed, applying a batch of answers) run one at a time, on a revision holding every unit they need. Read the methodology sections an act applies with `$SYR rules writer --sections <n,...>` when you start it, even if an earlier session read them.
 
-- Each subagent returns one line; its results are in the records. Record its model, tokens and elapsed time where the run is logged.
-- Tag the revision a reader reads before building its packet; no writer works on the items while a reader reads them.
-- Take the first unit through A8 and both second readings before the rest is classified, and look at its counts in V5 (`process.md` §7.1, default order).
-- After a subagent returns, check its claim against `$SYR status`, not against its report.
+For a unit, in the order of `process.md` §7.1:
+
+1. A6 over the unit; `$SYR tag <unit>-a6`.
+2. Start the blind source reading (A7) on that tag. Write the requirements (A8) while it runs. Before writing a requirement, search the whole listing by each name and quantity it states (`$SYR find`). Where another statement elsewhere in the source states the same property with another value or bound, or adds a condition or rule that reaches it, hold the requirement with a marker and raise the question (`process.md` §6.2, §8.2 "Before raising"). Never choose a side.
+3. Settle the source reading by §7.3 (`$SYR reading compare` gives each difference with the settlement K23 accepts); write what the settlement adds; `$SYR tag <unit>-a7`.
+4. Start the blind requirement reading (A9) on that tag and settle it by §7.3. Read the items corrected once again with a fresh reader (`$SYR reading packet requirement --reread <reading> --tag <tag>`), and settle that reading too.
+5. After each act, check what you did against `$SYR status --scope <unit>` and `$SYR check --scope <unit>`, not against your own account of it. Report from them.
+
+The first unit of a source goes through A8 and both second readings before the rest of the source is classified; look at its counts in V5 (`process.md` §7.1, default order). Other obligations stay as `process.md` states them: A3 draft 2 and A5 reading 2 are blind readings. At the first release on a project, before the offer, A15 is mandatory: the third reading over the sample `$SYR sample` draws, by a fresh `syr-reader` that made no second reading of those items (`process.md` §11.3, SYR.R49). `$SYR approve` refuses a first release without it.
+
+**Context bound.** After each commit (a `put`, a `tag`, a settled reading), run `python3 ${CLAUDE_SKILL_DIR}/../../../tools/session/context.py`. When it prints `end`, start no further act: let any reader you started finish and submit, settle nothing half, and end the session with a one-line report of where the unit stands by `$SYR status --scope <unit>`. The next session resumes from the records and the git log. When it prints `unknown`, end after the act in hand. Do not compact or summarise to continue.
+
+**Independence is the method's, not optional.** Every second or third reading is made by a fresh `syr-reader` subagent started with exactly the launch text `$SYR reading packet` prints, and nothing else. You never read an item you wrote as its second reader. You touch no item while a reader reads it.
+
+**Models.** This session runs the writer's acts on its own model; do not move an act to a subagent to change its model. Blind readers run on the model the task names, `opus` if it names none, passed per invocation. The A15 third reader runs on a model that made no second reading of the items, as the task names it. Never start a `fable` subagent, and never pass `fable` to a reader, unless the task gives a Fable budget. A judgement you cannot settle goes into a finding on the process.
+
+Do not log usage by hand: the harness computes it from the transcripts.
 
 ## The project authority
 
