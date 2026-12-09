@@ -14,6 +14,7 @@ import build  # noqa: E402
 from test_checks_states import clean_ws, find, mutate, release, run  # noqa: E402
 import store  # noqa: E402
 import readings as RD  # noqa: E402
+import model as M  # noqa: E402
 
 ENG = HERE.parents[2] / "soc-fpga-engineering"
 os.environ.setdefault("SYR_METHODOLOGY_REPO", str(ENG))
@@ -142,6 +143,24 @@ class Put(unittest.TestCase):
         self.assertEqual((after["SRC-FX"]["file"], after["SRC-FX"]["sha256"]), (before["file"], before["sha256"]))
         self.assertEqual(after["SRC-FX"]["marks"], [])
         self.assertNotIn("file", after["SRC-HELD"])
+
+    def test_a_row_is_dropped_only_by_an_applied_answer(self):
+        """L3 run, F-cf2d: an answer drops a row; the row stays recorded, `dropped`, and leaves checks and views."""
+        ws = clean_ws()
+        mutate(ws, lambda X, w: X["issues"].append({
+            "id": "I-0d0d", "question": "Is the spare row a row?", "family": "row", "who_can_answer": "PA",
+            "items": [{"ref": "context:clock source", "as": "question"}], "status": "answered", "analysis": "(a) drop; (b) left open or deferred.",
+            "answer": {"words": "drop it", "input": "syr/inputs/x.md", "span": "0:7", "who": "PA", "when": "d", "where": "w", "deferral": None},
+            "closed_how": None, "proposes": None, "by": W}))
+        row = dict(store.load(ws)["CTX"]["clock source"], status="dropped")
+        p = run(ws, "put", "context", stdin=jl(row))
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("only by applying an answer", p.stderr)
+        p = run(ws, "put", "context", "--issue", "I-0d0d", "--activity", "A13", stdin=jl(dict(row, issue="I-0d0d")))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(store.load(ws)["CTX"]["clock source"]["status"], "dropped")
+        R = store.load(ws)
+        self.assertNotIn("clock source", [c["name"] for c in M.live_rows(R)["context"]])
 
     def test_put_refuses_words_not_verbatim_and_answers(self):
         ws = clean_ws()

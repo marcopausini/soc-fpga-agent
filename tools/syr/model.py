@@ -384,3 +384,15 @@ def _cut(src, prefix, sts, depth, limit):
 
 def jdump(x):
     return json.dumps(x, ensure_ascii=False, sort_keys=True)
+
+
+def live_rows(R):
+    """R without the context and condition rows an applied answer dropped (status `dropped`); the records keep them."""
+    if not any(c.get("status") == "dropped" for c in R["context"] + R["conditions"]):
+        return R
+    L = dict(R)
+    L["context"] = [c for c in R["context"] if c.get("status") != "dropped"]
+    L["conditions"] = [c for c in R["conditions"] if c.get("status") != "dropped"]
+    L["CTX"] = {c["name"]: c for c in L["context"]}
+    L["COND"] = {c["dimension"]: c for c in L["conditions"]}
+    return L

@@ -291,6 +291,14 @@ def validate(R, kind, recs, issue):
                                 errs.append(f"{where}: words not verbatim in {ref}: {w[:60]!r}")
                 if it.get("as") not in ("question", "rests"):
                     errs.append(f"{where}: item `as` {it.get('as')!r}")
+        if kind in ("context", "conditions") and x.get("status") == "dropped":
+            iss = R["ISS"].get(issue or "")
+            ref = ("context:" if kind == "context" else "condition:") + str(x.get(KEY[kind]))
+            if not (iss and iss.get("answer") and not iss["answer"].get("deferral")
+                    and any(it.get("ref", "").split(".")[0] == ref and it.get("as") == "question" for it in iss.get("items") or [])):
+                errs.append(f"{where}: a row is dropped only by applying an answer to an issue that has it in question: give --issue")
+            elif x.get("issue") != issue:
+                errs.append(f"{where}: a dropped row names the answer's issue in `issue`")
         if kind in ("context", "conditions") and confirmed(R):
             key = KEY[kind]
             old = (R["CTX"] if kind == "context" else R["COND"]).get(x.get(key))

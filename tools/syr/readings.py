@@ -125,7 +125,7 @@ def make_packet(ws, R, kind, scope, tag, rules_text, instance=None, model="opus"
     while (pk / rid).exists() or (Path(ws) / store.REC / "readings" / f"{rid}.jsonl").exists():
         n += 1
         rid = f"{kind}-{n}"
-    content = packet_content(R, kind, scope)
+    content = packet_content(M.live_rows(R), kind, scope)
     items = items_of(kind, content)
     if not items:
         raise store.Refused(f"the scope {scope!r} gives no item for a {kind} reading")

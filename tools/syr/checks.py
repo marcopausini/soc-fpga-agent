@@ -45,6 +45,7 @@ CHECKS = {
 def run(ws, R, scope=None, history_ids=None):
     """{check id: [(item, why)]}; scope limits the checks that are not whole-source."""
     F = {k: [] for k in CHECKS}
+    R = M.live_rows(R)
     S = R["S"]
     stmts_in = {s["id"] for s in M.scope_stmts(R, scope)} if scope else set(S)
     reqs_scope = {r["id"] for r in M.scope_reqs(R, scope)} if scope else None

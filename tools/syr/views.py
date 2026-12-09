@@ -50,6 +50,7 @@ def v2_blocks(R):
 
 
 def build(ws, R, view, tag, scope=None):
+    R = M.live_rows(R)
     H, P = M.held(R), M.proposed(R)
     A = M.approved(ws, R)
     head = {"view": view, "revision": tag, "selection": scope or "all"}
