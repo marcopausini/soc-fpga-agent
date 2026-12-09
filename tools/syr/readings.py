@@ -382,7 +382,15 @@ def currency(ws, R, cache=None):
         if rev not in cache:
             cache[rev] = store.load(ws, rev)
         then, now = fn(cache[rev], item), fn(R, item)
-        out.append({"kind": kind, "item": item, "reading": rd["file"], "current": then == now and now is not None})
+        changed = []
+        if then != now:
+            a, b = (json.loads(x) if x else {} for x in (then, now))
+            changed = sorted(k for k in set(a) | set(b) if a.get(k) != b.get(k)) if isinstance(a, dict) and isinstance(b, dict) and \
+                kind not in ("figure", "a10") else [{"figure": "figure statement", "a10": "selection or its fields"}.get(kind, "item")]
+            if now is None:
+                changed = ["item gone"]
+        out.append({"kind": kind, "item": item, "reading": rd["file"], "current": then == now and now is not None,
+                    "inputs_changed": changed})
     return out
 
 

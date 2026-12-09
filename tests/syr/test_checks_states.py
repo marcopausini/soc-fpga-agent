@@ -210,6 +210,14 @@ class EC03States(unittest.TestCase):
         self.assertIn(("source", "FX-1-5"), self.currency_after(
             lambda X, w: find(X["statements"], id="FX-1-5").update(text="The UNIT uses an FPGA.")))
 
+    def test_currency_names_the_input_that_changed(self):
+        ws = clean_ws()
+        R = mutate(ws, lambda X, w: find(X["statements"], id="FX-1.1-1").update(text="1.1 Operating modes"))
+        c = next(c for c in RD.currency(ws, R) if c["item"] == "FX-1.1-2.1" and c["kind"] == "source")
+        self.assertEqual(c["inputs_changed"], ["under"])
+        p = run(ws, "currency")
+        self.assertIn("source FX-1.1-2.1 (source-1.jsonl): changed under", p.stdout)
+
     def test_source_reading_heading_changed(self):
         nc = self.currency_after(lambda X, w: find(X["statements"], id="FX-1.1-1").update(text="1.1 Operating modes"))
         self.assertIn(("source", "FX-1.1-2.1"), nc)

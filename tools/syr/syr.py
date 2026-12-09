@@ -697,7 +697,7 @@ def cmd_currency(a):
     bad = [c for c in cur if not c["current"]]
     out(f"readings: {len(cur)} items read; not current {len(bad)}")
     for c in bad:
-        out(f"  {c['kind']} {c['item']} ({c['reading']})")
+        out(f"  {c['kind']} {c['item']} ({c['reading']}): changed {', '.join(c['inputs_changed'])}")
 
 
 def cmd_view(a):
