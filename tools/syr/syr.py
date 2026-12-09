@@ -466,6 +466,16 @@ def offer_blockers(ws, R, scope, rev):
     cur = RD.currency(ws, R, cache)
     if any(not c["current"] for c in cur):
         why.append(f"{sum(not c['current'] for c in cur)} readings not current")
+    a10 = {c["item"]: c["current"] for c in cur if c["kind"] == "a10"}
+    names = M.a10_names(R)
+    unread = [n for n in names if n not in a10]
+    stale = [n for n in names if n in a10 and not a10[n]]
+    if not names:
+        why.append("A10 not done: no A10 name list")
+    if unread:
+        why.append(f"A10 not done over the whole source: {len(unread)} names not read ({', '.join(unread[:5])})")
+    if stale:
+        why.append(f"A10 not current over the whole source: {len(stale)} names ({', '.join(stale[:5])})")
     nr = RD.not_read(R)
     if nr:
         why.append(f"{len(nr)} items without their second reading")
@@ -593,6 +603,10 @@ def cmd_status(a):
         cls = sum(s["id"] in R["PARTS"] for s in sts)
         read = {x.get("item") for rd in R["readings"] if rd["header"].get("kind") == "source" for x in rd["results"]}
         out(f"  {u['source']} {u['unit']}: {len(sts)} statements, classified {cls}, source-read {sum(s['id'] in read for s in sts)}")
+    blockers = offer_blockers(WS, R, a.scope or "all", None)
+    out(f"offer over {a.scope or 'all'}: {'may be offered (§11.1 step 2 holds)' if not blockers else f'{len(blockers)} blockers'}")
+    for b in blockers:
+        out(f"  {b}")
     agent = sum(len(v) for k, v in rem.items())
     waiting = [i["id"] for i in R["issues"] if i.get("status") == "open"]
     out(f"findings on the process (apart, not issues): {len(R['findings'])}")

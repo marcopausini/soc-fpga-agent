@@ -207,7 +207,17 @@ def submit(ws, rid, lines, by):
 # ---- comparison
 
 def _tokens(text):
-    return [(m.start(), m.end()) for m in re.finditer(r"\S+", text)]
+    """Word tokens of a Text; the cell separator " | " is not a word of the source."""
+    return [(m.start(), m.end()) for m in re.finditer(r"\S+", text) if m.group() != "|"]
+
+
+def _chars(text, words):
+    out = set()
+    for w in words:
+        i = text.find(w)
+        if i >= 0:
+            out |= set(range(i, i + len(w)))
+    return out
 
 
 def _cover(text, toks, words):
@@ -221,7 +231,8 @@ def _cover(text, toks, words):
     return idx
 
 
-def _runs(text, toks, idx):
+def _runs(text, toks, idx, chars=None):
+    """Runs of consecutive tokens, each given as the words of the side that quoted them (no stop or separator it did not quote)."""
     out, cur = [], []
     for k in sorted(idx):
         if cur and k != cur[-1] + 1:
@@ -230,7 +241,15 @@ def _runs(text, toks, idx):
         cur.append(k)
     if cur:
         out.append(cur)
-    return [text[toks[r[0]][0]:toks[r[-1]][1]] for r in out]
+    res = []
+    for r in out:
+        a, b = toks[r[0]][0], toks[r[-1]][1]
+        if chars:
+            inside = [c for c in range(a, b) if c in chars]
+            if inside:
+                a, b = inside[0], inside[-1] + 1
+        res.append(text[a:b].strip())
+    return res
 
 
 def compare(ws, R, rd):
@@ -243,25 +262,27 @@ def compare(ws, R, rd):
             if not s:
                 continue
             t, toks = s["text"], _tokens(s["text"])
-            reader = _cover(t, toks, [q["words"] if isinstance(q, dict) else q for q in x.get("required") or []])
-            undecided = _cover(t, toks, x.get("undecided") or [])
-            writer = _cover(t, toks, [w for p in R["PARTS"].get(s["id"], []) if p.get("type") == "requirement" for w in words_of(p)])
-            closed = set()
+            rw = [w for q in x.get("required") or [] for w in (words_of(q) if isinstance(q, dict) else words_of(q))]
+            uw = [w for q in x.get("undecided") or [] for w in (words_of(q) if isinstance(q, dict) else words_of(q))]
+            ww = [w for p in R["PARTS"].get(s["id"], []) if p.get("type") == "requirement" for w in words_of(p)]
+            reader, undecided, writer = _cover(t, toks, rw), _cover(t, toks, uw), _cover(t, toks, ww)
+            closed, cw = set(), []
             for i in M.issues_on(R, s["id"]):
                 if i.get("status") == "closed":
                     for it in i.get("items") or []:
                         if it.get("ref") == s["id"] and it.get("as") == "question":
-                            closed |= _cover(t, toks, words_of(it) or [t])
-            for words in _runs(t, toks, (reader - writer) & closed) + _runs(t, toks, (writer - reader) & closed):
+                            cw += words_of(it) or [t]
+            closed = _cover(t, toks, cw)
+            for words in _runs(t, toks, ((reader | undecided) ^ writer) & closed, _chars(t, cw)):
                 diffs.append({"item": s["id"], "difference": "words a closed issue has in question", "words": words,
                               "settle": "by its answer, by lookup; counted"})
-            for words in _runs(t, toks, reader - writer - closed):
+            for words in _runs(t, toks, reader - writer - closed, _chars(t, rw)):
                 diffs.append({"item": s["id"], "difference": "required by the reader only", "words": words,
                               "settle": "part added, marked as added by the reading; the writer's part of another type on these words cut"})
-            for words in _runs(t, toks, writer - reader - closed - undecided):
+            for words in _runs(t, toks, writer - reader - closed - undecided, _chars(t, ww)):
                 diffs.append({"item": s["id"], "difference": "required by the writer only", "words": words,
                               "settle": "kept, counted; removed only by an answer"})
-            for words in _runs(t, toks, undecided - writer - closed):
+            for words in _runs(t, toks, undecided - writer - closed, _chars(t, uw)):
                 diffs.append({"item": s["id"], "difference": "the reader's undecided", "words": words,
                               "settle": "`open` part with an issue"})
     elif kind in ("requirement", "third"):

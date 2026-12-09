@@ -186,10 +186,16 @@ def build(root, name="ws"):
             [{"item": r["id"], "findings": [], "method": r["method"]} for r in R["requirements"] if not r["withdrawn"]])
     reading(ws, "third-1", "third", rev, TR, [{"item": "R-0a01", "findings": []}, {"item": "FX-1-2.1", "findings": []}],
             items=["R-0a01", "R-0a02", "R-0a03", "FX-1-2.1"])
+    reading(ws, "a10-1", "a10", rev, W, [{"item": n} for n in a10_names(R)])
     git(ws, "add", "-A")
     git(ws, "commit", "-q", "-m", "[A7] fixture: readings")
     git(ws, "tag", "-a", "fx-offer", "-m", "fx-offer")
     return ws
+
+
+def a10_names(R):
+    """The A10 list: context rows, condition rows and the agent's names (process.md §6.4)."""
+    return [c["name"] for c in R["context"]] + [c["dimension"] for c in R["conditions"]] + [n["name"] for n in R["names"]]
 
 
 def reading(ws, rid, kind, rev, by, rows, items=None):

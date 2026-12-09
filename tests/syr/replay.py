@@ -210,6 +210,11 @@ def report(ws, R, got, out_path):
         "- K08: rows whose name, or another name, is not found verbatim in what the row cites (agent-made names such as "
         "'satellite RF TX ports'). process.md@9e3275f §9.2 asks every name of a row to be found verbatim in what it cites; "
         "the trial's check.py did not check it. A gap of the trial's records under a rule the trial tool did not apply.",
+        "- K23: the trial's readings name revisions that are not in the replay repository, so each reading is compared with "
+        "the records at `t2-end`, not with those it was compared with in the run; and the trial wrote its settlements in free "
+        "words (`settled`: 'part added', 'writer part kept', …; `difference`: prose), which match the tool's kinds of "
+        "difference only where they begin with the same words. The count measures that mismatch, not unsettled differences "
+        "of the run.",
         "- K20: two issues not closed whose analysis does not hold the words `left open or deferred`; the check is literal "
         "(§8.1 '\"left open or deferred\" always among them'). The trial's analyses word it otherwise or omit it.",
         "",

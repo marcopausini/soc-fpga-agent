@@ -88,6 +88,11 @@ def m_K18(X, ws): find(X["issues"], id="I-0002")["answer"]["words"] = "I-0002: d
 def m_K19(X, ws): X["approvals"][0]["commit"] = build.git(ws, "rev-parse", "HEAD")
 def m_K20(X, ws): find(X["issues"], id="I-0001")["analysis"] = "(a) given; (b) chosen. Recommendation: (a)."
 def m_K21(X, ws): find(X["parts"], statement="FX-1-1")["type"] = "maybe"
+def m_K23(X, ws):
+    p = Path(ws) / "syr/records/readings/source-1.jsonl"
+    rows = [json.loads(x) for x in p.read_text().splitlines()]
+    next(r for r in rows if r.get("item") == "FX-1-6")["undecided"] = ["shows the clock"]
+    p.write_text("".join(json.dumps(r) + "\n" for r in rows))
 def m_K22(X, ws):
     p = Path(ws) / "sources/doc.html"
     p.write_text(p.read_text().replace("FPGA to process", "FPGA to handle"))
@@ -138,14 +143,37 @@ class EC03States(unittest.TestCase):
     def test_held_by_words_a_with_citation_cites(self):
         self.assertEqual(self.held_after([{"ref": "FX-1.1-2.1", "words": ["In mode A"], "as": "question"}]), {"R-0a03"})
 
-    def test_not_held_by_other_words_of_the_statement(self):
+    def test_not_held_by_an_uncited_statement(self):
         self.assertEqual(self.held_after([{"ref": "FX-1-2.2", "words": ["clock source"], "as": "question"}]), set())
 
     def test_held_by_context_row(self):
         self.assertEqual(self.held_after([{"ref": "context:REF input", "as": "question"}]), {"R-0a01"})
 
-    def test_not_stated_port_holds_none(self):
+    def test_stated_port_in_question_holds_none(self):
         self.assertEqual(self.held_after([{"ref": "context:REF input.port", "as": "question"}]), set())
+
+    def test_not_stated_port_and_far_end_hold_none(self):
+        ws = clean_ws()
+
+        def f(X, w):
+            find(X["context"], name="REF input").update(port="not stated", far_end="not stated")
+            X["issues"].append({"id": "I-0009", "question": "Which port and far end?", "family": "f", "status": "open",
+                                "items": [{"ref": "context:REF input.port", "as": "question"},
+                                          {"ref": "context:REF input.far_end", "as": "question"}],
+                                "analysis": "left open or deferred", "answer": None, "closed_how": None, "proposes": None, "by": build.W})
+        R = mutate(ws, f)
+        self.assertNotIn("I-0009", [i for v in M.held(R).values() for i in v])
+        self.assertEqual(C.run(ws, R)["K07"], [])  # each `not stated` field carries its issue
+
+    def test_held_by_entry_direction(self):
+        self.assertEqual(self.held_after([{"ref": "context:REF input.entries", "as": "question"}]), {"R-0a01"})
+
+    def test_candidate_state(self):
+        import views as V
+        H, P, A = M.held(self.R), M.proposed(self.R), M.approved(self.ws, self.R)
+        st = {r["id"]: V.state_of(self.R, r, H, P, A) for r in self.R["requirements"]}
+        self.assertEqual(st, {"R-0a01": "candidate", "R-0a02": "held by I-0004", "R-0a03": "candidate", "R-0a04": "proposed",
+                              "R-0a05": "withdrawn (merged into; successors R-0a03)"})
 
     def test_held_by_condition_row(self):
         self.assertEqual(self.held_after([{"ref": "condition:mode", "as": "question"}]), {"R-0a03", "R-0a04"})
@@ -271,7 +299,7 @@ class EC03States(unittest.TestCase):
     def test_a10_selection_changed(self):
         ws = clean_ws()
         rev = build.git(ws, "rev-parse", "HEAD")
-        build.reading(ws, "a10-1", "a10", rev, build.W, [{"item": "Output power"}])
+        build.reading(ws, "a10-2", "a10", rev, build.W, [{"item": "Output power"}])
         build.git(ws, "add", "-A")
         build.git(ws, "commit", "-q", "-m", "a10")
         R = mutate(ws, lambda X, w: find(X["requirements"], id="R-0a01").update(text="The UNIT shall accept an Output power reference."))
@@ -290,6 +318,21 @@ class EC03States(unittest.TestCase):
     def test_offer_holds_on_the_clean_fixture(self):
         R = store.load(self.ws, store.resolve(self.ws, "fx-offer"))
         self.assertEqual(syr.offer_blockers(str(self.ws), R, "all", None), [])
+
+    def test_offer_blocked_by_a10_missing(self):
+        ws = clean_ws()
+        (Path(ws) / "syr/records/readings/a10-1.jsonl").unlink()
+        build.git(ws, "add", "-A")
+        build.git(ws, "commit", "-q", "-m", "no A10")
+        R = store.load(ws)
+        self.assertEqual([w for w in syr.offer_blockers(str(ws), R, "all", None) if "A10" in w],
+                         ["A10 not done over the whole source: 7 names not read (REF input, clock source, RF output, antenna, mode)"])
+
+    def test_offer_blocked_by_a10_not_current(self):
+        ws = clean_ws()
+        R = mutate(ws, lambda X, w: find(X["parts"], statement="FX-1-4").update(words=["5 dBm"]))
+        self.assertIn("A10 not current over the whole source: 1 names (Output power)",
+                      syr.offer_blockers(str(ws), R, "all", None))
 
     def test_offer_blocked_by_statement_not_classified(self):
         ws = clean_ws()

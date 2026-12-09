@@ -306,15 +306,15 @@ class Compare(unittest.TestCase):
 
     def test_reader_only(self):
         self.assertEqual(self.source([{"item": "FX-1-2.2", "required": [{"words": "driven by the clock source"}]}]),
-                         [("FX-1-2.2", "required by the reader only", "driven by the clock source.")])
+                         [("FX-1-2.2", "required by the reader only", "driven by the clock source")])
 
     def test_writer_only(self):
         self.assertEqual(self.source([{"item": "FX-1-4", "required": [{"words": "5 dBm"}]}]),
-                         [("FX-1-4", "required by the writer only", "Output power |")])
+                         [("FX-1-4", "required by the writer only", "Output power")])
 
     def test_reader_undecided(self):
         self.assertEqual(self.source([{"item": "FX-1-6", "required": [], "undecided": ["shows the clock"]}]),
-                         [("FX-1-6", "the reader's undecided", "shows the clock.")])
+                         [("FX-1-6", "the reader's undecided", "shows the clock")])
 
     def test_words_a_closed_issue_has_in_question(self):
         self.assertEqual(self.source([{"item": "FX-1-5", "required": [{"words": "uses an FPGA"}]}]),
@@ -507,3 +507,89 @@ class ViewsHistoryAndMore(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Settlement(unittest.TestCase):
+    """U11, U12: the settlement of each difference of §7.3 "A difference" is written through `put` by the writer; `check`
+    (K23) fails until each difference has its settlement recorded and the records show it, and passes after."""
+
+    def k23(self, ws):
+        p = run(ws, "check", "--json")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        return json.loads(p.stdout)["K23"]["failures"]
+
+    def put(self, ws, kind, *rows, extra=()):
+        p = run(ws, "put", kind, *extra, stdin=jl(*rows))
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_source_reading_settlement(self):
+        ws = clean_ws()
+        mutate(ws, lambda X, w: X["issues"].append({
+            "id": "I-0010", "question": "q", "family": "f", "status": "closed", "closed_how": "nothing in question",
+            "items": [{"ref": "FX-1-5", "words": ["uses an FPGA"], "as": "question"}], "proposes": None,
+            "analysis": "left open or deferred", "answer": None, "by": W}))
+        rev = build.git(ws, "rev-parse", "HEAD")
+        build.reading(ws, "source-2", "source", rev, build.SR, [
+            {"item": "FX-1-2.2", "required": [{"words": "driven by the clock source", "entity": "REF input"}], "undecided": []},
+            {"item": "FX-1-4", "required": [{"words": "5 dBm"}], "undecided": []},
+            {"item": "FX-1-6", "required": [], "undecided": ["shows the clock"]},
+            {"item": "FX-1-5", "required": [{"words": "uses an FPGA"}], "undecided": []}])
+        build.git(ws, "add", "-A")
+        build.git(ws, "commit", "-q", "-m", "source-2")
+        f = self.k23(ws)
+        self.assertEqual(sorted((x[0], x[1].split(" — ")[-1]) for x in f), [
+            ("FX-1-2.2", "no settlement recorded"), ("FX-1-4", "no settlement recorded"),
+            ("FX-1-5", "no settlement recorded"), ("FX-1-6", "no settlement recorded")])
+        S = lambda item, diff, settled: {"reading": "source-2", "item": item, "difference": diff, "settled": settled, "by": W}
+        self.put(ws, "settlements",
+                 S("FX-1-2.2", "required by the reader only: driven by the clock source", "part added"),
+                 S("FX-1-4", "required by the writer only: Output power", "writer part kept"),
+                 S("FX-1-6", "the reader's undecided: shows the clock", "open part, issue I-0011"),
+                 S("FX-1-5", "words a closed issue has in question: uses an FPGA", "by I-0010, lookup"), extra=("--activity", "A7"))
+        f = {x[0]: x[1].split(" — ")[-1] for x in self.k23(ws)}
+        self.assertEqual(f, {"FX-1-2.2": "no requirement part on these words marked as added by the reading",
+                             "FX-1-6": "no `open` part on these words"})
+        # reader-only: the requirement part added, marked; the writer's context part on the same words not yet cut
+        self.put(ws, "parts", {"statement": "FX-1-2.2", "words": ["The REF input is driven by the clock source."], "type": "context",
+                               "kind": "interface condition", "names": ["REF input"], "by": W},
+                 {"statement": "FX-1-2.2", "words": ["driven by the clock source"], "type": "requirement", "ground": "external need",
+                  "names": ["REF input"], "added_by_reading": "source-2", "by": W})
+        f = {x[0]: x[1].split(" — ")[-1] for x in self.k23(ws)}
+        self.assertEqual(f["FX-1-2.2"], "the writer's part of another type on these words is not cut")
+        self.put(ws, "parts", {"statement": "FX-1-2.2", "words": ["The REF input is"], "type": "context",
+                               "kind": "interface condition", "names": ["REF input"], "by": W},
+                 {"statement": "FX-1-2.2", "words": ["driven by the clock source"], "type": "requirement", "ground": "external need",
+                  "names": ["REF input"], "added_by_reading": "source-2", "by": W})
+        # undecided: an `open` part, then its issue
+        self.put(ws, "parts", {"statement": "FX-1-6", "words": ["Figure 1"], "type": "information", "by": W},
+                 {"statement": "FX-1-6", "words": ["shows the clock"], "type": "open", "by": W})
+        self.assertEqual({x[0]: x[1].split(" — ")[-1] for x in self.k23(ws)},
+                         {"FX-1-6": "the `open` part has no issue that is not closed"})
+        self.put(ws, "issues", {"id": "I-0011", "question": "What does the figure show of the clock?", "family": "undecided by the reading",
+                                "items": [{"ref": "FX-1-6", "words": ["shows the clock"], "as": "question"}], "status": "open",
+                                "analysis": "(a) context; (b) left open or deferred. Recommendation: (b).", "answer": None,
+                                "closed_how": None, "proposes": None, "by": W})
+        self.assertEqual(self.k23(ws), [])
+        # writer-only words are removed only by an answer
+        self.put(ws, "parts", {"statement": "FX-1-4", "words": ["5 dBm"], "type": "requirement", "ground": "external need",
+                               "names": ["RF output"], "by": W}, {"statement": "FX-1-4", "words": ["Output power"], "type": "information", "by": W})
+        self.assertEqual({x[0]: x[1].split(" — ")[-1] for x in self.k23(ws)},
+                         {"FX-1-4": "the writer's requirement part removed without an answer"})
+
+    def test_requirement_reading_settlement(self):
+        ws = clean_ws()
+        rev = build.git(ws, "rev-parse", "HEAD")
+        build.reading(ws, "requirement-2", "requirement", rev, build.QR,
+                      [{"item": "R-0a01", "findings": [{"what": "lost", "words": "at the REF input"}], "method": "test"}])
+        build.git(ws, "add", "-A")
+        build.git(ws, "commit", "-q", "-m", "requirement-2")
+        self.assertEqual(len(self.k23(ws)), 1)
+        S = {"reading": "requirement-2", "item": "R-0a01", "difference": "lost: at the REF input", "by": W}
+        self.put(ws, "settlements", {**S, "settled": "issue I-0001"}, extra=("--activity", "A9"))
+        self.assertIn("I-0001 does not name R-0a01", self.k23(ws)[0][1])
+        self.put(ws, "issues", {"id": "I-0012", "question": "Both texts of R-0a01?", "family": "requirement reading",
+                                "items": [{"ref": "R-0a01", "as": "question"}], "status": "open",
+                                "analysis": "(a) first text; (b) second text; (c) left open or deferred. Recommendation: (c).",
+                                "answer": None, "closed_how": None, "proposes": None, "by": W})
+        self.put(ws, "settlements", {**S, "settled": "issue I-0012"}, extra=("--activity", "A9"))
+        self.assertEqual(self.k23(ws), [])

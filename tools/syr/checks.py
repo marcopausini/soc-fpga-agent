@@ -37,6 +37,7 @@ CHECKS = {
     "K20": ("an issue names its items by identifier and lists its admissible answers with `left open or deferred`", False),
     "K21": ("form of the records: fields and values in range", True),
     "K22": ("SYR.R16, SYR.R17: the listing of every analysed source", True),
+    "K23": ("every difference of a reading is settled by the rule of §7.3 and its settlement recorded", False),
 }
 
 
@@ -436,7 +437,96 @@ def run(ws, R, scope=None, history_ids=None):
         for k, v in lf.items():
             for x in v:
                 fail("K22", src["id"], f"{k}: {x}")
+    # K23 settlement of reading differences (§7.3 "A difference"), each against the records the reading was compared with
+    for item, why in settlement_failures(ws, R, stmts_in, reqs_scope):
+        fail("K23", item, why)
     return F
+
+
+def settlement_failures(ws, R, stmts_in=None, reqs_scope=None):
+    import readings as RD
+    out = []
+    cache = {}
+    sett = R["settlements"]
+    for rd in R["readings"]:
+        h = rd["header"]
+        if h.get("kind") not in ("source", "requirement", "figure", "context", "third"):
+            continue
+        rev = h.get("revision")
+        if rev not in cache:
+            cache[rev] = store.load(ws, rev) if rev else R
+        diffs = RD.compare(ws, cache[rev], rd)
+        names = {rd["file"], h.get("reading"), rd["file"][:-6] if rd["file"].endswith(".jsonl") else rd["file"]}
+        for d in diffs:
+            it = d["item"]
+            if stmts_in is not None and it in R["S"] and it not in stmts_in:
+                continue
+            kind = d["difference"].split(":")[0]
+            recs = [x for x in sett if x.get("reading") in names and x.get("item") == it
+                    and str(x.get("difference", "")).startswith(kind)]
+            if not recs:
+                out.append((it, f"{rd['file']}: {d['difference']} {d.get('words') or ''!s:.40} — no settlement recorded"))
+                continue
+            why = _settled_mechanically(R, d, recs, rd)
+            if why:
+                out.append((it, f"{rd['file']}: {d['difference']} — {why}"))
+    return out
+
+
+def _settled_mechanically(R, d, recs, rd):
+    """None when the records show the settlement §7.3 names for this case; else what is missing."""
+    it, kind = d["item"], d["difference"]
+    s = R["S"].get(it)
+    words = d.get("words") or ""
+    parts = R["PARTS"].get(it, [])
+    on = [p for p in parts if s and store.overlaps(s, words_of(p), [words])]
+    if kind == "required by the reader only":
+        added = [p for p in on if p.get("type") == "requirement" and p.get("added_by_reading")]
+        if not added:
+            return "no requirement part on these words marked as added by the reading"
+        others = [p for p in on if p.get("type") != "requirement"]
+        if others:
+            return "the writer's part of another type on these words is not cut"
+        return None
+    if kind == "required by the writer only":
+        if any(p.get("type") == "requirement" for p in on):
+            return None
+        if any(i.get("answer") and not i["answer"].get("deferral") and any(
+                x.get("ref") == it and x.get("as") == "question" and store.overlaps(s, words_of(x), [words])
+                for x in i.get("items") or []) for i in M.issues_on(R, it)):
+            return None
+        return "the writer's requirement part removed without an answer"
+    if kind == "the reader's undecided":
+        if not any(p.get("type") == "open" for p in on):
+            return "no `open` part on these words"
+        if not any(M.not_closed(i) and any(x.get("ref") == it and x.get("as") == "question" and
+                   store.overlaps(s, words_of(x), [words]) for x in i.get("items") or []) for i in R["issues"]):
+            return "the `open` part has no issue that is not closed"
+        return None
+    if kind == "words a closed issue has in question":
+        return None
+    if kind in ("unsure in a reading", "one reading only"):
+        if any(i.get("figure") == it and i.get("fact") == d.get("fact") and M.usable(i) for i in R["items"]):
+            return "the item is still recorded usable, not `unsure`"
+        return None
+    if kind.startswith(("row in one draft only", "different")) and rd["header"].get("kind") == "context":
+        if not any(any(x.get("ref", "").split(".")[0] == "context:" + it and x.get("as") == "question" for x in i.get("items") or [])
+                   for i in R["issues"]):
+            return "no issue has the row in question"
+        return None
+    if rd["header"].get("kind") in ("requirement", "third") and not kind.startswith("method"):
+        for x in recs[-1:]:  # the latest settlement of the difference stands
+            st = str(x.get("settled", ""))
+            m = re.match(r"issue (I-[0-9a-f]{4})", st)
+            if m:
+                i = R["ISS"].get(m.group(1))
+                if not i or not any(y.get("ref") == it for y in i.get("items") or []):
+                    return f"{m.group(1)} does not name {it}"
+                return None
+            if st.startswith("corrected"):
+                return None
+        return "settled neither by a correction nor by an issue"
+    return None
 
 
 def _rested_use(R, ref):

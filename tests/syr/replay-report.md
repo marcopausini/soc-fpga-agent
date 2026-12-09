@@ -64,6 +64,7 @@ Every failure, explained (list them with `syr check --scope section:9,10 --all` 
 - K19: the trial's tags (`t2-confirmed`, `t2-offer`) are not in the replay repository: trial-2-data keeps the git log and the tag list, not the repository.
 - K16: the A10 name list is taken from the headers of the trial's A10 readings (the trial kept no name list as records); a requirement or requirement part whose words hold none of those names fails. The trial's A10 read the names it chose for the unit, not a list drawn over the whole source; process.md §6.4 asks that every requirement and requirement part lie in the selection of one name. A gap of the trial's records under a rule it did not check.
 - K08: rows whose name, or another name, is not found verbatim in what the row cites (agent-made names such as 'satellite RF TX ports'). process.md@9e3275f §9.2 asks every name of a row to be found verbatim in what it cites; the trial's check.py did not check it. A gap of the trial's records under a rule the trial tool did not apply.
+- K23: the trial's readings name revisions that are not in the replay repository, so each reading is compared with the records at `t2-end`, not with those it was compared with in the run; and the trial wrote its settlements in free words (`settled`: 'part added', 'writer part kept', …; `difference`: prose), which match the tool's kinds of difference only where they begin with the same words. The count measures that mismatch, not unsettled differences of the run.
 - K20: two issues not closed whose analysis does not hold the words `left open or deferred`; the check is literal (§8.1 '"left open or deferred" always among them'). The trial's analyses word it otherwise or omit it.
 
 | Check | Statement | Failures |
@@ -90,6 +91,7 @@ Every failure, explained (list them with `syr check --scope section:9,10 --all` 
 | K20 | an issue names its items by identifier and lists its admissible answers with `left open or | 2 |
 | K21 | form of the records: fields and values in range | 0 |
 | K22 | SYR.R16, SYR.R17: the listing of every analysed source | 0 |
+| K23 | every difference of a reading is settled by the rule of §7.3 and its settlement recorded | 174 |
 
 ## 4. Views on the replay
 
