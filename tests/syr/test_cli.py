@@ -161,6 +161,10 @@ class Put(unittest.TestCase):
         self.assertEqual(store.load(ws)["CTX"]["clock source"]["status"], "dropped")
         R = store.load(ws)
         self.assertNotIn("clock source", [c["name"] for c in M.live_rows(R)["context"]])
+        import checks as C
+        self.assertIn(("I-0d0d", "context:clock source dropped"), C.run(ws, R)["K01"], "an issue not closed still asks")
+        mutate(ws, lambda X, w: find(X["issues"], id="I-0d0d").update(status="closed", closed_how="applied"))
+        self.assertEqual([x for x in C.run(ws, store.load(ws))["K01"] if x[0] == "I-0d0d"], [], "a closed issue may name it")
 
     def test_put_refuses_words_not_verbatim_and_answers(self):
         ws = clean_ws()

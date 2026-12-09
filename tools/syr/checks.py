@@ -45,7 +45,7 @@ CHECKS = {
 def run(ws, R, scope=None, history_ids=None):
     """{check id: [(item, why)]}; scope limits the checks that are not whole-source."""
     F = {k: [] for k in CHECKS}
-    R = M.live_rows(R)
+    R0, R = R, M.live_rows(R)
     S = R["S"]
     stmts_in = {s["id"] for s in M.scope_stmts(R, scope)} if scope else set(S)
     reqs_scope = {r["id"] for r in M.scope_reqs(R, scope)} if scope else None
@@ -137,8 +137,14 @@ def run(ws, R, scope=None, history_ids=None):
                 elif not M.live(R["REQ"][ref]) and M.not_closed(i) and it.get("as") == "question":
                     fail("K01", i["id"], f"{ref} withdrawn")
             elif k == "context":
-                if ref[8:].split(".")[0] not in R["CTX"]:
+                row = ref[8:].split(".")[0]
+                if row not in R0["CTX"]:
                     fail("K01", i["id"], ref)
+                elif row not in R["CTX"] and M.not_closed(i) and it.get("as") == "question":
+                    fail("K01", i["id"], f"{ref} dropped")
+            elif k == "condition" and ref[10:] in R0["COND"] and ref[10:] not in R["COND"]:
+                if M.not_closed(i) and it.get("as") == "question":
+                    fail("K01", i["id"], f"{ref} dropped")
             elif M.content_of(R, ref) is None and k not in ("name",):
                 fail("K01", i["id"], ref)
         if i.get("proposes") and i["proposes"].get("requirement") not in R["REQ"]:
