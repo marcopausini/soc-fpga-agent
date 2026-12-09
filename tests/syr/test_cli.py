@@ -1,0 +1,508 @@
+"""EC-05 (views), EC-06 (refusals), the write path `put`, readings (packets B4, comparison B3), audit, history."""
+import json
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE / "fixtures"))
+import build  # noqa: E402
+from test_checks_states import clean_ws, find, mutate, release, run  # noqa: E402
+import store  # noqa: E402
+import readings as RD  # noqa: E402
+
+ENG = HERE.parents[2] / "soc-fpga-engineering"
+os.environ.setdefault("SYR_METHODOLOGY_REPO", str(ENG))
+W = build.W
+
+
+def jl(*rows):
+    return "".join(json.dumps(r, ensure_ascii=False) + "\n" for r in rows)
+
+
+class Refusals(unittest.TestCase):
+    """EC-06: every refusal occurs, with a non-zero exit and its reason."""
+
+    def refused(self, p, words):
+        self.assertNotEqual(p.returncode, 0, p.stdout)
+        self.assertIn(words, p.stderr)
+
+    def test_part_before_confirmation(self):
+        ws = clean_ws()
+        mutate(ws, lambda X, w: X.__setitem__("approvals", []))
+        p = run(ws, "put", "parts", stdin=jl({"statement": "FX-1-6", "words": ["Figure 1 shows the clock."], "type": "information",
+                                             "kind": None, "ground": None, "names": [], "reason": "r", "by": W}))
+        self.refused(p, "SYR.R9")
+
+    def test_offer_with_issue_not_deferred(self):
+        ws = clean_ws()
+        mutate(ws, lambda X, w: find(X["issues"], id="I-0004").update(answer=None, status="open"))
+        build.git(ws, "tag", "-a", "fx-offer-2", "-m", "x")
+        self.refused(release(ws, words="I approve scope all at fx-offer-2.", tag="fx-offer-2"), "I-0004 holds or proposes")
+
+    def test_offer_without_third_reading_at_first_release(self):
+        ws = clean_ws()
+        (Path(ws) / "syr/records/readings/third-1.jsonl").unlink()
+        build.git(ws, "add", "-A")
+        build.git(ws, "commit", "-q", "-m", "no third")
+        build.git(ws, "tag", "-a", "fx-offer-3", "-m", "x")
+        self.refused(release(ws, words="I approve scope all at fx-offer-3.", tag="fx-offer-3"), "SYR.R49")
+
+    def test_release_words_without_tag_or_scope(self):
+        ws = clean_ws()
+        self.refused(release(ws, words="Looks good."), "do not name the revision")
+        self.refused(release(ws, words="I approve fx-offer.", scope="section:1"), "do not name the scope")
+
+    def test_release_on_missing_tag(self):
+        ws = clean_ws()
+        self.refused(release(ws, words="I approve all at fx-none.", tag="fx-none"), "no tag fx-none")
+
+    def test_release_accepted_and_written_once(self):
+        ws = clean_ws()
+        p = release(ws)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("covers 2 requirements", p.stdout)
+
+    def test_confirm_words_without_tag_or_rows(self):
+        ws = clean_ws()
+        (Path(ws) / "syr/inputs/c2.txt").write_text("I agree with your recommendation.")
+        p = run(ws, "confirm", "--tag", "fx-v1", "--input", "c2.txt", "--span", "0:33", "--who", "pa", "--when", "d")
+        self.refused(p, "do not name the revision")
+        (Path(ws) / "syr/inputs/c3.txt").write_text("Fine for fx-v1.")
+        p = run(ws, "confirm", "--tag", "fx-v1", "--input", "c3.txt", "--span", "0:15", "--who", "pa", "--when", "d")
+        self.refused(p, "neither the rows nor `all`")
+        p = run(ws, "confirm", "--tag", "fx-v1", "--input", "c3.txt", "--span", "0:15", "--who", "pa", "--when", "d",
+                "--rows", "REF input")
+        self.refused(p, "do not name the rows")
+        (Path(ws) / "syr/inputs/c4.txt").write_text("I confirm REF input at fx-v1.")
+        p = run(ws, "confirm", "--tag", "fx-v1", "--input", "c4.txt", "--span", "0:29", "--who", "pa", "--when", "d",
+                "--rows", "REF input")
+        self.assertEqual(p.returncode, 0, p.stderr)
+
+    def test_second_submit_of_a_reading(self):
+        ws = clean_ws()
+        p = run(ws, "reading", "packet", "source", "section:1.1", "--tag", "fx-offer")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        rid = p.stdout.strip().splitlines()[-1]
+        lines = jl({"item": "FX-1.1-1", "required": [], "undecided": []})
+        p = run(ws, "reading", "submit", rid, "-", "--instance", "r9", "--model", "sonnet", stdin=lines)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.refused(run(ws, "reading", "submit", rid, "-", "--instance", "r9", "--model", "sonnet", stdin=lines), "written once")
+
+    def test_answer_without_words(self):
+        ws = clean_ws()
+        self.refused(run(ws, "answer", "I-0001", "--input", "nothing.txt", "--span", "0:4", "--who", "pa", "--when", "d",
+                         "--where", "chat"), "no such kept input")
+        (Path(ws) / "syr/inputs/a2.txt").write_text("I-0001: chosen.")
+        self.refused(run(ws, "answer", "I-0001", "--input", "a2.txt", "--span", "0:99", "--who", "pa", "--when", "d",
+                         "--where", "chat"), "outside the kept input")
+        self.refused(run(ws, "answer", "I-0001", "--input", "a2.txt", "--span", "0:15", "--who", "pa", "--when", "d",
+                         "--where", "chat", "--deferral", ""), "disposes")
+        self.refused(run(ws, "answer", "I-0001", "--input", "a2.txt", "--span", "0:15", "--who", "pa", "--when", "d",
+                         "--where", "chat", "--deferral", "the review"), "not in the span")
+        p = run(ws, "answer", "I-0001", "--input", "a2.txt", "--span", "0:15", "--who", "pa", "--when", "d", "--where", "chat")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(store.load(ws)["ISS"]["I-0001"]["answer"]["words"], "I-0001: chosen.")
+        self.refused(run(ws, "answer", "I-0001", "--input", "a2.txt", "--span", "0:15", "--who", "pa", "--when", "d",
+                         "--where", "chat"), "already holds an answer")
+
+    def test_answer_verbatim_with_a_typo(self):
+        ws = clean_ws()
+        words = "I-0001: chosen, teh FPGA is ours."
+        (Path(ws) / "syr/inputs/a3.txt").write_text(words + "\n")
+        p = run(ws, "answer", "I-0001", "--input", "a3.txt", "--span", f"0:{len(words)}", "--who", "pa", "--when", "d", "--where", "c")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(store.load(ws)["ISS"]["I-0001"]["answer"]["words"], words)
+
+
+class Put(unittest.TestCase):
+    def test_put_requires_by_and_refuses_derived_state(self):
+        ws = clean_ws()
+        r = dict(store.load(ws)["REQ"]["R-0a01"])
+        r.pop("by")
+        p = run(ws, "put", "requirements", stdin=jl(r))
+        self.assertIn("`by` with role, instance and model", p.stderr)
+        r["by"] = W
+        r["held"] = True
+        p = run(ws, "put", "requirements", stdin=jl(r))
+        self.assertIn("derived state", p.stderr)
+
+    def test_put_refuses_words_not_verbatim_and_answers(self):
+        ws = clean_ws()
+        p = run(ws, "put", "parts", stdin=jl({"statement": "FX-1-6", "words": ["Figure 1 shows a clock."], "type": "information",
+                                             "by": W}))
+        self.assertIn("not verbatim", p.stderr)
+        i = dict(store.load(ws)["ISS"]["I-0001"])
+        i["answer"] = {"words": "x"}
+        self.assertIn("written by `answer` only", run(ws, "put", "issues", stdin=jl(i)).stderr)
+
+    def test_put_refuses_requirement_on_unclassified_statement(self):
+        ws = clean_ws()
+        mutate(ws, lambda X, w: X.__setitem__("parts", [p for p in X["parts"] if p["statement"] != "FX-1-6"]))
+        r = {"id": "R-0b01", "text": "The UNIT shall show the clock.", "method": "inspection", "answers": [], "withdrawn": None,
+             "citations": [{"statement": "FX-1-6", "words": ["Figure 1 shows the clock."], "role": "from"}], "by": W}
+        self.assertIn("not classified", run(ws, "put", "requirements", stdin=jl(r)).stderr)
+
+    def test_put_writes_commits_and_reports(self):
+        ws = clean_ws()
+        p = run(ws, "put", "parts", stdin=jl({"statement": "FX-1-6", "words": ["Figure 1 shows the clock."], "type": "information",
+                                             "kind": None, "ground": None, "names": [], "reason": "caption", "by": W}))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("put parts: 1 records", p.stdout)
+        self.assertIn("what remains:", p.stdout)
+        self.assertIn("[A6] put parts: 1 records", build.git(ws, "log", "-1", "--format=%s"))
+
+    def test_a13_names_the_issue(self):
+        ws = clean_ws()
+        r = dict(store.load(ws)["REQ"]["R-0a01"])
+        self.assertIn("give --issue", run(ws, "put", "requirements", "--activity", "A13", stdin=jl(r)).stderr)
+        p = run(ws, "put", "requirements", "--activity", "A13", "--issue", "I-0005", stdin=jl({**r, "answers": ["I-0005"]}))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("[A13] apply I-0005", build.git(ws, "log", "-1", "--format=%s"))
+
+    def test_withdrawn_requirement_is_not_rewritten(self):
+        ws = clean_ws()
+        r = dict(store.load(ws)["REQ"]["R-0a05"])
+        r["withdrawn"] = None
+        self.assertIn("nobody writes after a withdrawal", run(ws, "put", "requirements", stdin=jl(r)).stderr)
+
+    def test_approved_text_changes_only_by_an_answer(self):
+        ws = clean_ws()
+        self.assertEqual(release(ws).returncode, 0)
+        r = dict(store.load(ws)["REQ"]["R-0a01"])
+        r["text"] = "The UNIT shall accept 10 MHz at the REF input."
+        self.assertIn("SYR.R51", run(ws, "put", "requirements", stdin=jl(r)).stderr)
+
+    def test_confirmed_row_changes_only_by_an_answer(self):
+        ws = clean_ws()
+        c = dict(store.load(ws)["CTX"]["REF input"])
+        c["far_end"] = "antenna"
+        self.assertIn("SYR.R15", run(ws, "put", "context", stdin=jl(c)).stderr)
+        c = dict(store.load(ws)["CTX"]["REF input"])
+        c["basis"] = c["basis"] + ["FX-1-5"]
+        c["added_since_confirmation"] = ["FX-1-5"]
+        self.assertEqual(run(ws, "put", "context", stdin=jl(c)).returncode, 0)
+
+    def test_finding_kind(self):
+        ws = clean_ws()
+        f = {"id": "F-0001", "rule": "SYR.R14", "items": ["FX-1-5"], "what": "no field to depend on", "items_not_done": False, "by": W}
+        p = run(ws, "put", "findings", stdin=jl(f))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        s = run(ws, "status")
+        self.assertIn("findings on the process (apart, not issues): 1", s.stdout)
+        self.assertIn("F-0001", s.stdout)
+        self.assertEqual(store.load(ws)["issues"], store.load(ws, "fx-offer")["issues"])
+
+
+MARK = "ZZMARKZZ"
+
+
+class Packets(unittest.TestCase):
+    """B4: a distinct marker in every field the reading is not shown; the packet holds the shown fields and no marker."""
+
+    def marked(self):
+        ws = clean_ws()
+
+        def f(X, w):
+            for p in X["parts"]:
+                p["reason"] = MARK + "-reason"
+            find(X["context"], name="REF input")["why_not"] = MARK + "-why_not"
+            X["context"].append({"name": "spare", "part": "outside", "basis": ["start:system_of_interest"], "status": "undecided",
+                                 "issue": "I-0001", "by": W, "why_not": MARK + "-unconfirmed"})
+            for r in X["requirements"]:
+                r["method"] = MARK + "-method"
+            find(X["issues"], id="I-0001")["question"] = MARK + "-issue-not-closed"
+            find(X["issues"], id="I-0001")["analysis"] = MARK + "-analysis left open or deferred"
+            find(X["issues"], id="I-0004")["question"] = MARK + "-the-hold"
+            X["items"][0]["fact"] = MARK + "-other-reading"
+            find(X["context"], name="clock source")["far_end"] = MARK + "-first-draft"
+        mutate(ws, f)
+        build.git(ws, "tag", "-a", "fx-mark", "-m", "m")
+        return ws
+
+    def packet(self, ws, kind, scope):
+        p = run(ws, "reading", "packet", kind, scope, "--tag", "fx-mark")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        rid = p.stdout.strip().splitlines()[-1]
+        d = Path(ws) / "syr/packets" / rid
+        return rid, d, (d / "packet.json").read_text(), (d / "README.md").read_text()
+
+    def test_each_kind_holds_no_withheld_field(self):
+        ws = self.marked()
+        every = {"reason", "why_not", "unconfirmed", "method", "issue-not-closed", "analysis", "the-hold", "other-reading", "first-draft"}
+        # a confirmed row is shown to the source reader with its confirmed fields; the first draft is withheld from the context reader only
+        withheld = {"source": every - {"first-draft"}, "requirement": every, "figure": every, "context": every, "third": every}
+        for kind, scope in (("source", "all"), ("requirement", "all"), ("figure", "all"), ("context", "all"), ("third", "ids:R-0a01,FX-1-2.1")):
+            with self.subTest(kind=kind):
+                rid, d, body, readme = self.packet(ws, kind, scope)
+                for m in withheld[kind]:
+                    self.assertNotIn(f"{MARK}-{m}", body)
+                    self.assertNotIn(f"{MARK}-{m}", readme)
+                self.assertIn(f"reading submit {rid} -", readme)
+                self.assertIn("What is withheld from you", readme)
+
+    def test_shown_fields_are_there(self):
+        ws = self.marked()
+        _, _, body, readme = self.packet(ws, "source", "all")
+        b = json.loads(body)
+        self.assertEqual(len(b["statements"]), 11)
+        self.assertIn("REF input", [c["name"] for c in b["context"]])
+        self.assertTrue(all("parts" not in s for s in b["statements"]))
+        self.assertIn("### 7.3 Second readings", readme)
+        _, _, body, _ = self.packet(ws, "requirement", "all")
+        b = json.loads(body)
+        r = find(b["requirements"], id="R-0a03")
+        self.assertEqual(r["text"], "Where mode is A, the UNIT shall output at 5 dBm.")
+        self.assertIn({"words": ["the UNIT outputs at 5 dBm"], "type": "requirement", "kind": None, "ground": "external need"},
+                      r["cited"][0]["parts"])
+        self.assertEqual([h["id"] for h in r["cited"][0]["under"]], ["FX-1-1", "FX-1.1-1"])
+        self.assertNotIn("method", json.dumps(b))
+        ra = run(ws, "reading", "packet", "requirement", "ids:R-0a01", "--tag", "fx-mark")
+        self.assertEqual(ra.returncode, 0)
+
+    def test_requirement_packet_shows_the_answers_it_cites(self):
+        ws = clean_ws()
+        mutate(ws, lambda X, w: find(X["requirements"], id="R-0a01").update(answers=["I-0005"]))
+        build.git(ws, "tag", "-a", "fx-ans", "-m", "a")
+        p = run(ws, "reading", "packet", "requirement", "ids:R-0a01", "--tag", "fx-ans")
+        body = json.loads((Path(ws) / "syr/packets" / p.stdout.strip().splitlines()[-1] / "packet.json").read_text())
+        self.assertEqual(body["requirements"][0]["answers"][0]["answer"], "I-0005: the reference is 10 MHz.")
+
+    def test_submit_records_reader_and_packet(self):
+        ws = clean_ws()
+        rid = run(ws, "reading", "packet", "figure", "all", "--tag", "fx-offer").stdout.strip().splitlines()[-1]
+        p = run(ws, "reading", "submit", rid, "-", "--instance", "f9", "--model", "sonnet",
+                stdin=jl({"item": "FX-1-F1", "fact": "x", "labels": ["UNIT"], "sure": "yes"}))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        h = next(rd["header"] for rd in store.load(ws)["readings"] if rd["header"]["reading"] == rid)
+        self.assertEqual(h["by"], {"role": "figure-reader", "instance": "f9", "model": "sonnet"})
+        self.assertEqual(h["revision"], store.resolve(ws, "fx-offer"))
+        self.assertEqual(len(h["packet_sha256"]), 64)
+        p = run(ws, "reading", "submit", "figure-77", "-", "--instance", "f9", "--model", "s", stdin=jl({"item": "x"}))
+        self.assertIn("no packet", p.stderr)
+
+
+class Compare(unittest.TestCase):
+    """B3: a known answer for every case of the column "A difference" of §7.3."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.ws = clean_ws()
+
+        def f(X, w):
+            X["issues"].append({"id": "I-0010", "question": "q", "family": "f", "status": "closed", "closed_how": "applied",
+                                "items": [{"ref": "FX-1-5", "words": ["uses an FPGA"], "as": "question"}], "proposes": None,
+                                "analysis": "left open or deferred", "answer": build.answer(build.ANSWERS, "I-0005: the reference is 10 MHz.", None),
+                                "by": W})
+        cls.R = mutate(cls.ws, f)
+
+    def source(self, results):
+        rd = {"file": "x", "header": {"reading": "x", "kind": "source"}, "results": results}
+        return [(d["item"], d["difference"], d["words"]) for d in RD.compare(self.ws, self.R, rd)]
+
+    def test_reader_only(self):
+        self.assertEqual(self.source([{"item": "FX-1-2.2", "required": [{"words": "driven by the clock source"}]}]),
+                         [("FX-1-2.2", "required by the reader only", "driven by the clock source.")])
+
+    def test_writer_only(self):
+        self.assertEqual(self.source([{"item": "FX-1-4", "required": [{"words": "5 dBm"}]}]),
+                         [("FX-1-4", "required by the writer only", "Output power |")])
+
+    def test_reader_undecided(self):
+        self.assertEqual(self.source([{"item": "FX-1-6", "required": [], "undecided": ["shows the clock"]}]),
+                         [("FX-1-6", "the reader's undecided", "shows the clock.")])
+
+    def test_words_a_closed_issue_has_in_question(self):
+        self.assertEqual(self.source([{"item": "FX-1-5", "required": [{"words": "uses an FPGA"}]}]),
+                         [("FX-1-5", "words a closed issue has in question", "uses an FPGA")])
+
+    def test_two_cuts_of_the_same_words_are_no_difference(self):
+        self.assertEqual(self.source([{"item": "FX-1-2.1", "required": [{"words": "The UNIT shall accept"},
+                                                                         {"words": "a 10 MHz reference at the REF input."}]}]), [])
+
+    def test_requirement_reading_findings_and_method(self):
+        rd = {"file": "x", "header": {"reading": "x", "kind": "requirement"},
+              "results": [{"item": "R-0a01", "findings": [{"what": "lost", "words": "10 MHz"}], "method": "demonstration"},
+                          {"item": "R-0a03", "findings": [], "method": "test"}]}
+        d = RD.compare(self.ws, self.R, rd)
+        self.assertEqual([(x["item"], x["difference"]) for x in d],
+                         [("R-0a01", "lost"), ("R-0a01", "method: writer test, reader demonstration")])
+
+    def test_figure_reading_same_item_and_unsure(self):
+        rd = {"file": "x", "header": {"reading": "x", "kind": "figure"},
+              "results": [{"item": "FX-1-F1", "fact": "a line joins", "labels": ["clock source", "UNIT"], "relation": "connection",
+                           "direction": "in", "sure": "yes"}]}
+        self.assertEqual(RD.compare(self.ws, self.R, rd), [])
+        rd["results"][0]["sure"] = "unsure: no arrow"
+        self.assertEqual([x["difference"] for x in RD.compare(self.ws, self.R, rd)], ["unsure in a reading"])
+        rd["results"][0]["direction"] = "out"
+        self.assertEqual(sorted(x["difference"] for x in RD.compare(self.ws, self.R, rd)), ["one reading only", "one reading only"])
+
+    def test_context_draft(self):
+        rows = [{"item": c["name"], "far_end": c.get("far_end"), "side": c.get("side"), "entries": c.get("entries")} for c in self.R["context"]]
+        rd = {"file": "x", "header": {"kind": "context"}, "results": rows}
+        self.assertEqual(RD.compare(self.ws, self.R, rd), [])
+        rows[0] = {**rows[0], "entries": [{"what": "10 MHz", "direction": "in"}, {"what": "reference", "direction": "in"}]}
+        self.assertEqual(RD.compare(self.ws, self.R, rd), [], "another cut of one row's entries is none")
+        rows[0] = {**rows[0], "far_end": "antenna"}
+        rows.append({"item": "power supply"})
+        self.assertEqual(sorted(x["difference"] for x in RD.compare(self.ws, self.R, rd)), ["different far_end", "row in one draft only"])
+
+
+class Audit(unittest.TestCase):
+    def transcript(self, calls):
+        f = tempfile.NamedTemporaryFile("w", suffix=".jsonl", delete=False)
+        for name, inp in calls:
+            f.write(json.dumps({"message": {"content": [{"type": "tool_use", "name": name, "input": inp}]}}) + "\n")
+        f.close()
+        return f.name
+
+    def test_reader_outside_its_packet(self):
+        ws = clean_ws()
+        pk = Path(ws) / "syr/packets/source-1"
+        pk.mkdir(parents=True)
+        ok = self.transcript([("Read", {"file_path": str(pk / "packet.json")}), ("Read", {"file_path": str(pk / "README.md")}),
+                              ("Bash", {"command": "python3 tools/syr/syr.py reading submit source-1 - < /dev/stdin"})])
+        p = run(ws, "audit", ok, str(pk), "--role", "reader")
+        self.assertEqual(p.returncode, 0, p.stdout)
+        self.assertIn("0 breaches", p.stdout)
+        bad = self.transcript([("Read", {"file_path": str(pk / "packet.json")}),
+                               ("Read", {"file_path": str(Path(ws) / "syr/records/parts.jsonl")}),
+                               ("Bash", {"command": f"cat {ws}/syr/records/issues.jsonl"})])
+        p = run(ws, "audit-reader", bad, str(pk))
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("2 breaches", p.stdout)
+
+    def test_writer_writes_only_through_the_tool(self):
+        ws = clean_ws()
+        ok = self.transcript([("Bash", {"command": "python3 syr.py sel name 'REF input'"}),
+                              ("Bash", {"command": "python3 syr.py put parts < /tmp/p.jsonl"})])
+        p = run(ws, "audit", ok, "--role", "writer")
+        self.assertIn("0 breaches; 1 selections", p.stdout)
+        bad = self.transcript([("Edit", {"file_path": "syr/records/parts.jsonl"}),
+                               ("Bash", {"command": "echo '{}' >> syr/records/issues.jsonl"})])
+        p = run(ws, "audit", bad, "--role", "writer")
+        self.assertIn("2 breaches", p.stdout)
+
+
+class ViewsHistoryAndMore(unittest.TestCase):
+    """EC-05 on the fixture; check --history (SYR.R39); rules; sample; tag; units; selections."""
+
+    def test_views_state_before_text_and_deterministic(self):
+        ws = clean_ws()
+        for v in ("V1", "V2", "V3", "V4", "V5", "V6"):
+            with self.subTest(view=v):
+                a = run(ws, "view", v, "--tag", "fx-offer", "--format", "json")
+                b = run(ws, "view", v, "--tag", "fx-offer", "--format", "json")
+                self.assertEqual(a.returncode, 0, a.stderr)
+                self.assertEqual(a.stdout, b.stdout)
+                j = json.loads(a.stdout)
+                self.assertEqual(j["revision"], "fx-offer")
+                self.assertIn("count", j)
+        v3 = json.loads(run(ws, "view", "V3", "--tag", "fx-offer", "--format", "json").stdout)
+        ids = [r["id"] for s in v3["sections"] for r in s["requirements"]]
+        self.assertEqual(sorted(ids), ["R-0a01", "R-0a02", "R-0a03"])  # no proposal among the set (SYR.R27)
+        self.assertEqual(v3["count"], 3)
+        md = run(ws, "view", "V3", "--tag", "fx-offer").stdout
+        self.assertIn("- **held by I-0004** · R-0a02 · The output power", md)  # state before text (SYR.R41)
+        v2 = json.loads(run(ws, "view", "V2", "--tag", "fx-offer", "--format", "json").stdout)
+        self.assertEqual(v2["count"], 4)
+        rel = [b["releases_count"] for b in v2["blocks"]]
+        self.assertEqual(rel, sorted(rel, reverse=True))  # ordered by what an answer releases
+        self.assertEqual(find(v2["blocks"], issue="I-0003")["proposal"]["text"], "Where mode is B, the UNIT shall output at ⟨value: I-0003⟩.")
+        self.assertTrue(all(it["content"] is not None for b in v2["blocks"] for it in b["items"]))
+        v6 = json.loads(run(ws, "view", "V6", "--tag", "fx-offer", "--format", "json").stdout)
+        self.assertEqual(v6["count"], len(v6["items"]))
+        self.assertEqual({r["id"] for r in v6["items"]}, {"R-0a01", "R-0a02", "R-0a03"})
+        v5 = json.loads(run(ws, "view", "V5", "--tag", "fx-offer", "--format", "json").stdout)
+        self.assertEqual(v5["count"], 0)
+        self.assertEqual(v5["counts"]["proposed"], 1)
+        v1 = json.loads(run(ws, "view", "V1", "--tag", "fx-offer", "--format", "json").stdout)
+        self.assertEqual(v1["per_interface"]["REF input"][0]["requirements"], ["R-0a01"])
+
+    def test_v6_after_a_release(self):
+        ws = clean_ws()
+        self.assertEqual(release(ws).returncode, 0)
+        mutate(ws, lambda X, w: find(X["requirements"], id="R-0a01").update(text="The UNIT shall accept a 10 MHz reference."))
+        build.git(ws, "tag", "-a", "fx-later", "-m", "l")
+        v6 = json.loads(run(ws, "view", "V6", "--tag", "fx-later", "--format", "json").stdout)
+        self.assertEqual(find(v6["items"], id="R-0a01")["change"], "changed in text or method")
+        self.assertNotIn("R-0a03", [r["id"] for r in v6["items"]])
+
+    def test_check_history(self):
+        ws = clean_ws()
+        p = run(ws, "check", "--history")
+        self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
+        self.assertIn("0 with no check result computable", p.stdout)
+        (Path(ws) / "syr/records/parts.jsonl").write_text("{not json\n")
+        build.git(ws, "add", "-A")
+        build.git(ws, "commit", "-q", "-m", "broken")
+        p = run(ws, "check", "--history")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("1 with no check result computable", p.stdout)
+
+    def test_rules_per_role(self):
+        ws = clean_ws()
+        p = run(ws, "rules", "requirement-reader")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("### 6.3 Formulation", p.stdout)
+        self.assertIn("### 7.3 Second readings", p.stdout)
+        self.assertNotIn("### 5.4 Figures", p.stdout)
+        self.assertNotEqual(run(ws, "rules", "judge").returncode, 0)
+
+    def test_sample_is_drawn_by_the_procedure(self):
+        ws = clean_ws()
+        a = run(ws, "sample", "--seed", "fx-offer", "--req", "2", "--stmt", "3")
+        self.assertEqual(a.stdout, run(ws, "sample", "--seed", "fx-offer", "--req", "2", "--stmt", "3").stdout)
+        j = json.loads(a.stdout.split("\n", 1)[1])
+        self.assertEqual((len(j["requirements"]), len(j["statements"])), (2, 3))
+
+    def test_tag_never_moved(self):
+        ws = clean_ws()
+        self.assertEqual(run(ws, "tag", "fx-new").returncode, 0)
+        self.assertIn("never moved", run(ws, "tag", "fx-new").stderr)
+
+    def test_selections_state_their_count(self):
+        ws = clean_ws()
+        for args, count in ((("sel", "1", "FX-1-4"), "1 items"), (("sel", "section", "1.1"), "3 items"),
+                            (("sel", "name", "REF input"), "3 items"), (("sel", "7"), "0 items"), (("sel", "reverse"), "items"),
+                            (("sel", "req", "R-0a03"), "1 items"), (("sel", "issue", "I-0004"), "1 items")):
+            with self.subTest(args=args):
+                p = run(ws, *args)
+                self.assertEqual(p.returncode, 0, p.stderr)
+                self.assertIn(count, p.stdout.splitlines()[0])
+        p = run(ws, "sel", "name", "UNI")
+        self.assertIn("0 items", p.stdout.splitlines()[0])  # whole word or token, never a substring of "UNIT"
+        self.assertNotEqual(run(ws, "sel", "9", "x").returncode, 0)
+
+    def test_init_and_list_rerun(self):
+        d = Path(tempfile.mkdtemp()) / "w"
+        d.mkdir()
+        build.git(d, "init", "-q")
+        build.git(d, "config", "user.email", "t@t")
+        build.git(d, "config", "user.name", "t")
+        self.assertEqual(run(d, "init", "--methodology", "9e3275f").returncode, 0)
+        self.assertNotEqual(run(d, "init", "--methodology", "9e3275f").returncode, 0)
+        src = HERE / "fixtures/doc.html"
+        p = run(d, "list", str(src), "--id", "SRC-FX", "--prefix", "FX")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("SRC-FX: 11 statements (1 figures)", p.stdout)
+        first = (d / "syr/records/statements.jsonl").read_bytes()
+        p = run(d, "list", str(src), "--id", "SRC-FX", "--prefix", "FX")
+        self.assertIn("kept 11; Text changed 0", p.stdout)
+        self.assertEqual(first, (d / "syr/records/statements.jsonl").read_bytes())
+        changed = d / "doc2.html"
+        changed.write_text(src.read_text().replace("FPGA to process", "FPGA to handle"))
+        p = run(d, "list", str(changed), "--id", "SRC-FX", "--prefix", "FX")
+        self.assertIn("Text changed 1", p.stdout)
+        self.assertIn("changed FX-1-5", p.stdout)
+        bad = d / "bad.html"
+        bad.write_text("<ul><li>a<p>b</li></ul>")
+        self.assertNotEqual(run(d, "list", str(bad), "--id", "SRC-B").returncode, 0)
+
+
+if __name__ == "__main__":
+    unittest.main()
