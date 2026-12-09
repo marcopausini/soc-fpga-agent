@@ -189,7 +189,8 @@ class Put(unittest.TestCase):
     def test_finding_kind(self):
         ws = clean_ws()
         f = {"id": "F-0001", "rule": "SYR.R14", "items": ["FX-1-5"], "what": "no field to depend on", "items_not_done": False, "by": W}
-        p = run(ws, "put", "findings", stdin=jl(f))
+        self.assertIn("`by` with role", run(ws, "put", "finding", stdin=jl({**f, "by": {"role": "writer"}})).stderr)
+        p = run(ws, "put", "finding", stdin=jl(f))
         self.assertEqual(p.returncode, 0, p.stderr)
         s = run(ws, "status")
         self.assertIn("findings on the process (apart, not issues): 1", s.stdout)
@@ -241,7 +242,7 @@ class Packets(unittest.TestCase):
                 for m in withheld[kind]:
                     self.assertNotIn(f"{MARK}-{m}", body)
                     self.assertNotIn(f"{MARK}-{m}", readme)
-                self.assertIn(f"reading submit {rid} -", readme)
+                self.assertIn(f"reading submit {rid} - --instance {rid}-reader --model opus", readme)
                 self.assertIn("What is withheld from you", readme)
 
     def test_shown_fields_are_there(self):

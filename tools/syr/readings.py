@@ -114,7 +114,7 @@ def items_of(kind, content):
     return ids
 
 
-def make_packet(ws, R, kind, scope, tag, rules_text):
+def make_packet(ws, R, kind, scope, tag, rules_text, instance=None, model="opus"):
     if kind not in KINDS:
         raise store.Refused(f"reading kind must be one of {', '.join(KINDS)}")
     pk = Path(ws) / "syr" / "packets"
@@ -165,7 +165,9 @@ Quote source words verbatim.
 
 Pipe the lines to the tool, once (a second submit is refused):
 
-    python3 <soc-fpga-agent>/tools/syr/syr.py reading submit {rid} - --instance <your instance> --model <your model> < results
+    cd {Path(ws).resolve()} && python3 {Path(__file__).resolve().parent / 'syr.py'} reading submit {rid} - --instance {instance or rid + '-reader'} --model {model} <<'EOF'
+    <your result lines>
+    EOF
 
 ## The methodology sections you apply (process.md at the pinned revision)
 

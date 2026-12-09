@@ -308,7 +308,11 @@ def validate(R, kind, recs, issue):
     return errs
 
 
+SINGULAR = {k[:-1]: k for k in FIELDS if k.endswith("s")}
+
+
 def cmd_put(a):
+    a.kind = SINGULAR.get(a.kind, a.kind)
     if a.kind not in FIELDS:
         raise Refused(f"no record kind {a.kind!r}; kinds: {', '.join(FIELDS)} (statements by `list`, approvals by `confirm`/`approve`, "
                       f"readings by `reading submit`)")
@@ -665,7 +669,7 @@ def cmd_reading(a):
             raise Refused(f"no tag {a.tag}")
         R = store.load(WS, sha)
         secs, rev = rules_for(R0, READER_ROLE.get(a.arg1, ""))
-        rid, d, items = RD.make_packet(WS, R, a.arg1, a.arg2, a.tag, "\n\n".join(secs))
+        rid, d, items = RD.make_packet(WS, R, a.arg1, a.arg2, a.tag, "\n\n".join(secs), a.instance, a.model or "opus")
         out(f"packet {rid}: {len(items)} items at {a.tag}, in {d}")
         print(rid)
     elif a.action == "submit":
