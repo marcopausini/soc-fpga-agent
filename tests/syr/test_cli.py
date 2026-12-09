@@ -473,6 +473,43 @@ class Audit(unittest.TestCase):
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("2 breaches", p.stdout)
 
+    def test_reader_paths_are_real_paths_and_work_is_inside(self):
+        """T-12 (T4 on the L3 records, TC-10): slashes in text are no path; the packet's work/ is inside; /tmp is not."""
+        ws = clean_ws()
+        pk = Path(ws) / "syr/packets/source-1"
+        pk.mkdir(parents=True)
+        ok = self.transcript([("Bash", {"command": f"mkdir -p {pk}/work && cat > {pk}/work/a.py <<'E'\nx = 'ADC/DAC and T0/R0'\nE"}),
+                              ("Write", {"file_path": str(pk / "work" / "result.jsonl")}),
+                              ("Bash", {"command": f"cd {ws} && python3 /x/tools/syr/syr.py reading submit source-1 - < {pk}/work/result.jsonl"})])
+        p = run(ws, "audit", ok, str(pk), "--role", "reader")
+        self.assertIn("0 breaches", p.stdout, p.stdout)
+        bad = self.transcript([("Bash", {"command": "mkdir -p /tmp/rr && python3 /tmp/rr/show.py"}),
+                               ("Bash", {"command": "cd .. && cat syr/records/parts.jsonl"}),
+                               ("Read", {"file_path": str(Path(ws) / "syr/packets/source-2/packet.json")})])
+        p = run(ws, "audit", bad, str(pk), "--role", "reader")
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("scratch", p.stdout)
+        self.assertIn("syr/records/parts.jsonl", p.stdout)
+        self.assertIn("source-2", p.stdout)
+
+    def test_writer_script_reading_records_is_no_breach(self):
+        """T-12: a script that reads the records is not a write; a script that opens them for writing is."""
+        ws = clean_ws()
+        ok = self.transcript([("Bash", {"command": "cat > /tmp/g.py <<'E'\nimport json\nrows=[json.loads(l) for l in open('syr/records/parts.jsonl')]\nE\npython3 /tmp/g.py > /tmp/out.txt"})])
+        p = run(ws, "audit", ok, "--role", "writer")
+        self.assertIn("0 breaches", p.stdout, p.stdout)
+        bad = self.transcript([("Bash", {"command": "python3 - <<'E'\nopen('syr/records/parts.jsonl', 'a').write('{}')\nE"})])
+        p = run(ws, "audit", bad, "--role", "writer")
+        self.assertIn("1 breaches", p.stdout, p.stdout)
+
+    def test_packet_has_a_work_directory(self):
+        ws = clean_ws()
+        p = run(ws, "reading", "packet", "source", "section:1.1", "--tag", "fx-offer")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        d = Path(ws) / "syr/packets" / p.stdout.strip().splitlines()[-1]
+        self.assertTrue((d / "work").is_dir())
+        self.assertIn("`work/`", (d / "README.md").read_text(encoding="utf-8"))
+
     def test_writer_writes_only_through_the_tool(self):
         ws = clean_ws()
         ok = self.transcript([("Bash", {"command": "python3 syr.py sel name 'REF input'"}),

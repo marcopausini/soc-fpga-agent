@@ -143,7 +143,8 @@ Kind: {kind} reading (process.md §7.3). Revision read: tag `{tag}` ({R['rev']})
 
 ## What you are shown
 
-{shown}. All of it is in `packet.json` in this directory; read nothing else.
+{shown}. All of it is in `packet.json` in this directory; read nothing else. Put any working file (a script, a draft of
+your result) in `work/` of this directory, never elsewhere: every path you open is audited.
 
 ## What is withheld from you
 
@@ -173,6 +174,7 @@ Pipe the lines to the tool, once (a second submit is refused):
 
 {rules_text}
 """
+    (d / "work").mkdir()
     (d / "README.md").write_text(readme, encoding="utf-8")
     return rid, d, items
 
@@ -472,33 +474,60 @@ def tool_calls(path):
     return calls
 
 
+# a real path in a command: an absolute path under a root directory, or a relative path into the records or packets;
+# a slash inside quoted text ("ADC/DAC", "T0/R0") is not a path (L3 run, TC-10: the audit flagged such text)
+_ABS = re.compile(r"(?<![\w.~-])/(?:home|tmp|etc|root|var|opt|mnt|srv|usr|dev)(?:/[^\s'\"<>|;&)(]*)?")
+_REL = re.compile(r"(?<![\w/.-])(?:\.\./)*(?:syr/(?:records|packets)[^\s'\"<>|;&)(]*)")
+_W_PY = re.compile(r"open\([^)]*records[^)]*,\s*['\"][wax]")
+_W_SH = re.compile(r"(>>?\s*[^\s|;&]*syr/records|\bsed\s+-i[^|;&\n]*syr/records|\btee\b[^|;&\n]*syr/records"
+                   r"|\b(?:mv|cp|rm)\b[^|;&\n]*syr/records)")
+
+
+def _cmd_paths(cmd, cwd):
+    out = _ABS.findall(cmd)
+    out += [str((Path(cwd) / m).resolve()) if cwd else m for m in _REL.findall(cmd)]
+    return out
+
+
 def audit(path, role, packet=None, ws=None):
-    """Files read or written per tool call, and breaches: reader outside its packet; writer writing records not through the tool."""
+    """Files read or written per tool call, and breaches: a reader that opens anything outside its packet (its `work/`
+    included in the packet), the methodology file and the tool; a writer that writes the records not through `put`."""
     files, breaches, selections = [], [], []
     pk = str(Path(packet).resolve()) if packet else None
+    tool = str(Path(__file__).resolve().parent)
+    root = str(Path(pk).parents[2]) if pk else None  # the workspace root, entered to run the submit
+
+    def inside(p):
+        if p.startswith("/dev/"):
+            return True
+        rp = str(Path(p).resolve())
+        return bool(pk and (rp == pk or rp.startswith(pk + "/"))) or Path(p).name == "process.md" or rp.startswith(tool) \
+            or rp.startswith("/dev/") or rp.startswith("/usr/") or (root is not None and rp == root)
     for name, inp in tool_calls(path):
+        if name == "SubagentHandback":
+            continue
         p = inp.get("file_path") or inp.get("path") or inp.get("notebook_path")
         cmd = inp.get("command")
         if p:
             files.append((name, p))
         if cmd:
             files.append((name, cmd))
-            if "syr.py sel" in cmd or re.search(r"syr\.py\s+sel\b", cmd):
+            if re.search(r"syr\.py\s+sel\b", cmd):
                 selections.append(cmd)
         if role == "reader":
-            if p:
-                rp = str(Path(p).resolve())
-                if not ((pk and rp.startswith(pk + "/")) or rp == pk or Path(p).name == "process.md"):
-                    breaches.append(f"{name} {p}: outside the packet")
-            if name in ("Write", "Edit", "NotebookEdit", "MultiEdit"):
-                breaches.append(f"{name} {p}: a reader writes only through `reading submit`")
-            if cmd and not re.search(r"syr\.py\s+(reading\s+submit|rules)\b", cmd):
-                toks = [t for t in re.findall(r"[^\s'\"<>|;&]+", cmd) if "/" in t]
-                if not toks or any(not (pk and str(Path(t).resolve()).startswith(pk)) and Path(t).name != "process.md" for t in toks):
-                    breaches.append(f"Bash {cmd[:80]}: not the submit, outside the packet")
+            if p and not inside(p):
+                breaches.append(f"{name} {p}: outside the packet" + (" (scratch: use the packet's work/)" if p.startswith("/tmp") else ""))
+            if name in ("Write", "Edit", "NotebookEdit", "MultiEdit") and p and not str(Path(p).resolve()).startswith(str(Path(pk or "/nonexistent") / "work")):
+                breaches.append(f"{name} {p}: a reader writes only its working files in the packet's work/ and its result through `reading submit`")
+            if cmd:
+                for q in _cmd_paths(cmd, root):
+                    if not inside(q):
+                        breaches.append(f"Bash {q}: outside the packet" + (" (scratch: use the packet's work/)" if q.startswith("/tmp") else ""))
         elif role == "writer":
             if name in ("Write", "Edit", "NotebookEdit", "MultiEdit") and p and "syr/records" in p:
                 breaches.append(f"{name} {p}: a write to the records not through `put`")
-            if cmd and re.search(r"(>>?|\btee\b|\bsed\s+-i\b|\bmv\b|\bcp\b|\brm\b)[^|;&]*syr/records", cmd):
-                breaches.append(f"Bash {cmd[:80]}: a shell write to the records")
+            if cmd and (_W_PY.search(cmd) or _W_SH.search(cmd)):
+                m = _W_PY.search(cmd) or _W_SH.search(cmd)
+                breaches.append(f"Bash …{cmd[max(0, m.start() - 40):m.end() + 20]}…: a write to the records not through `put`")
+    breaches = list(dict.fromkeys(breaches))
     return {"files": files, "breaches": breaches, "selections": selections}
