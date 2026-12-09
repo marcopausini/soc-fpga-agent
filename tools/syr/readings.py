@@ -191,9 +191,18 @@ def submit(ws, rid, lines, by):
     rows = [json.loads(x) for x in lines if x.strip()]
     if not rows:
         raise store.Refused("no result lines")
-    unknown = [r.get("item") for r in rows if r.get("item") not in meta["items"]]
-    if unknown:
-        raise store.Refused(f"items not in the packet: {unknown[:5]}")
+    if meta["kind"] == "context":
+        # the context reader drafts the stated part again: it names its own rows (README format), one line per row
+        names = [r.get("item") for r in rows]
+        if not all(isinstance(n, str) and n.strip() for n in names):
+            raise store.Refused("a context reading names each row in `item`")
+        dup = sorted({n for n in names if names.count(n) > 1})
+        if dup:
+            raise store.Refused(f"rows named twice: {dup[:5]}")
+    else:
+        unknown = [r.get("item") for r in rows if r.get("item") not in meta["items"]]
+        if unknown:
+            raise store.Refused(f"items not in the packet: {unknown[:5]}")
     for k in ("role", "instance", "model"):
         if not by.get(k):
             raise store.Refused(f"reader {k} missing")

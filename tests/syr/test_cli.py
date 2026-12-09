@@ -285,6 +285,21 @@ class Packets(unittest.TestCase):
         p = run(ws, "reading", "submit", "figure-77", "-", "--instance", "f9", "--model", "s", stdin=jl({"item": "x"}))
         self.assertIn("no packet", p.stderr)
 
+    def test_context_reading_names_its_own_rows(self):
+        """L3 run: the context reader drafts rows by name (README format); the packet cannot list them in advance."""
+        ws = clean_ws()
+        rid = run(ws, "reading", "packet", "context", "all", "--tag", "fx-offer").stdout.strip().splitlines()[-1]
+        rows = jl({"item": "REF input", "part": "interface", "far_end": "clock source", "entries": [{"what": "10 MHz", "direction": "in"}]},
+                  {"item": "clock source", "part": "outside"})
+        p = run(ws, "reading", "submit", rid, "-", "--instance", "c9", "--model", "opus",
+                stdin=jl({"item": "REF input", "part": "interface"}, {"item": "REF input", "part": "outside"}))
+        self.assertNotEqual(p.returncode, 0)
+        self.assertIn("twice", p.stderr)
+        p = run(ws, "reading", "submit", rid, "-", "--instance", "c9", "--model", "opus", stdin=rows)
+        self.assertEqual(p.returncode, 0, p.stderr)
+        rd = next(x for x in store.load(ws)["readings"] if x["header"]["reading"] == rid)
+        self.assertEqual([r["item"] for r in rd["results"]], ["REF input", "clock source"])
+
 
 class Compare(unittest.TestCase):
     """B3: a known answer for every case of the column "A difference" of §7.3."""
