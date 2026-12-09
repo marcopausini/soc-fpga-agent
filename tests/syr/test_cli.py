@@ -130,6 +130,18 @@ class Put(unittest.TestCase):
         p = run(ws, "put", "requirements", stdin=jl(r))
         self.assertIn("derived state", p.stderr)
 
+    def test_put_sources_keeps_what_list_wrote(self):
+        """L3 run, F-2b6e: the writer's A3 fields of a listed source do not erase its `file` and `sha256`."""
+        ws = clean_ws()
+        before = next(s for s in store.load(ws)["sources"] if s["id"] == "SRC-FX")
+        p = run(ws, "put", "sources", stdin=jl({"id": "SRC-FX", "analysed": True, "marks": [], "by": W},
+                                               {"id": "SRC-HELD", "analysed": False, "by": W}))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        after = {s["id"]: s for s in store.load(ws)["sources"]}
+        self.assertEqual((after["SRC-FX"]["file"], after["SRC-FX"]["sha256"]), (before["file"], before["sha256"]))
+        self.assertEqual(after["SRC-FX"]["marks"], [])
+        self.assertNotIn("file", after["SRC-HELD"])
+
     def test_put_refuses_words_not_verbatim_and_answers(self):
         ws = clean_ws()
         p = run(ws, "put", "parts", stdin=jl({"statement": "FX-1-6", "words": ["Figure 1 shows a clock."], "type": "information",

@@ -347,6 +347,10 @@ def cmd_put(a):
         rows = list(rows)
         for x in recs:
             if x[k] in idx:
+                if a.kind == "sources":
+                    # `file` and `sha256` are written by `list` only; a put of the writer's fields keeps them
+                    old = rows[idx[x[k]]]
+                    x = {**x, **{f: old[f] for f in ("file", "sha256") if f in old}}
                 rows[idx[x[k]]] = x
             else:
                 idx[x[k]] = len(rows)
