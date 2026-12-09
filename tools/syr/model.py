@@ -200,6 +200,9 @@ def scope_reqs(R, scope):
     reqs = the_set(R)
     if scope in (None, "", "all"):
         return reqs
+    u = unit_ids(R, scope)
+    if u is not None:
+        return [r for r in reqs if any(c.get("statement") in u for c in r.get("citations") or [])]
     kind, _, arg = scope.partition(":")
     if kind == "section":
         return [r for r in reqs if any(in_section(stmt_section(R, c.get("statement", "")), a) for a in arg.split(",")
@@ -215,9 +218,24 @@ def scope_reqs(R, scope):
     raise store.Refused(f"unknown scope {scope!r}")
 
 
+def unit_ids(R, scope):
+    """The statement ids of a unit as `units` prints it: `unit:<n>` or `<source> <n>` (L4, F-4c8d); None if not a unit."""
+    if scope.startswith("unit:"):
+        want = scope[5:].strip()
+        us = [u for u in units(R) if u["unit"] == want or f"{u['source']} {u['unit']}" == want]
+    else:
+        us = [u for u in units(R) if f"{u['source']} {u['unit']}" == scope.strip()]
+    if not us and scope.startswith("unit:"):
+        raise store.Refused(f"no unit {scope[5:]!r} (see `units`)")
+    return set(i for u in us for i in u["ids"]) if us else None
+
+
 def scope_stmts(R, scope):
     if scope in (None, "", "all"):
         return list(R["statements"])
+    u = unit_ids(R, scope)
+    if u is not None:
+        return [s for s in R["statements"] if s["id"] in u]
     kind, _, arg = scope.partition(":")
     if kind == "section":
         return [s for s in R["statements"] if any(in_section(s["section"], a) for a in arg.split(","))]
@@ -369,13 +387,15 @@ def units(R, limit=100):
 
 def _cut(src, prefix, sts, depth, limit):
     if len(sts) <= limit:
-        return [{"source": src, "unit": prefix, "statements": len(sts), "first": sts[0]["id"], "last": sts[-1]["id"]}]
+        return [{"source": src, "unit": prefix, "statements": len(sts), "first": sts[0]["id"], "last": sts[-1]["id"],
+                 "ids": [s["id"] for s in sts]}]
     groups = {}
     for s in sts:
         key = ".".join(s["section"].split(".")[:depth + 1])
         groups.setdefault(key, []).append(s)
     if len(groups) == 1:
-        return [{"source": src, "unit": prefix, "statements": len(sts), "first": sts[0]["id"], "last": sts[-1]["id"]}]
+        return [{"source": src, "unit": prefix, "statements": len(sts), "first": sts[0]["id"], "last": sts[-1]["id"],
+                 "ids": [s["id"] for s in sts]}]
     out = []
     for k, g in groups.items():
         out.extend(_cut(src, k, g, depth + 1, limit))

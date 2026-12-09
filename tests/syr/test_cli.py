@@ -287,6 +287,20 @@ class ContextCompare(unittest.TestCase):
         self.assertEqual([d["difference"] for d in RD.compare(None, R, rd)], ["different side"])
 
 
+class UnitScope(unittest.TestCase):
+    def test_unit_scope_selects_the_unit_units_prints(self):
+        """L4, F-4c8d: a unit as `units` prints it is a scope; a chapter split into units is not its whole chapter."""
+        R = {"statements": [{"id": f"X-{sec}-{i}", "source": "SRC-X", "section": sec, "place": n * 10 + i}
+                            for n, sec in enumerate(["1", "1.1", "1.2"]) for i in range(60)]}
+        us = M.units(R)
+        self.assertEqual([u["unit"] for u in us], ["1", "1.1", "1.2"])
+        self.assertEqual(len(M.scope_stmts(R, "unit:1")), 60)
+        self.assertEqual(len(M.scope_stmts(R, "SRC-X 1")), 60)
+        self.assertEqual(len(M.scope_stmts(R, "section:1")), 180)
+        with self.assertRaises(store.Refused):
+            M.scope_stmts(R, "unit:9")
+
+
 class Packets(unittest.TestCase):
     """B4: a distinct marker in every field the reading is not shown; the packet holds the shown fields and no marker."""
 
