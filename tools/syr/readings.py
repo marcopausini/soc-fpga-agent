@@ -155,7 +155,7 @@ Kind: {kind} reading (process.md §7.3). Revision read: tag `{tag}` ({R['rev']})
 
 ## Result format
 
-One JSON object per line, one line per item read, every item of `meta.json` "items" once:
+{"One JSON object per line, one line per fact read; `item` is the figure it is read from; every figure of `meta.json` \"items\" at least once:" if kind == "figure" else "One JSON object per line, one line per item read, every item of `meta.json` \"items\" once:"}
 
     {RESULT[kind]}
 

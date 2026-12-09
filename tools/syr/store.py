@@ -66,7 +66,7 @@ def load(ws, rev=None):
     for name in list_readings(ws, rev):
         rows = _parse(read_file(ws, f"{REC}/readings/{name}", rev), name)
         if rows:
-            R["readings"].append({"file": name, "header": rows[0], "results": rows[1:]})
+            R["readings"].append({"file": name, "header": rows[0], "results": _flat(rows[0], rows[1:])})
     R["rev"] = rev
     index(R)
     return R
@@ -156,3 +156,17 @@ def holds_name(text, name):
 
 
 MARKER = re.compile(r"⟨[^⟩]*?:\s*(I-[0-9a-f]{4})\s*⟩")
+
+
+def _flat(header, results):
+    """A figure reading is one fact per line; a line that lists a figure's facts under `fact` (as written in the L3 run,
+    reading figure-1) is read as one line per listed fact. The file is never rewritten."""
+    if header.get("kind") != "figure":
+        return results
+    out = []
+    for x in results:
+        if isinstance(x.get("fact"), list) and all(isinstance(f, dict) for f in x["fact"]):
+            out.extend({**f, "item": x.get("item")} for f in x["fact"])
+        else:
+            out.append(x)
+    return out

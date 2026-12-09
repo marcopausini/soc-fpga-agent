@@ -321,6 +321,17 @@ class Packets(unittest.TestCase):
         p = run(ws, "reading", "submit", "figure-77", "-", "--instance", "f9", "--model", "s", stdin=jl({"item": "x"}))
         self.assertIn("no packet", p.stderr)
 
+    def test_figure_reading_listed_facts_read_one_per_line(self):
+        """L3 run, figure-1: a line listing a figure's facts under `fact` is read as one line per fact."""
+        ws = clean_ws()
+        rev = build.git(ws, "rev-parse", "HEAD")
+        f = {"fact": "a line joins", "labels": ["clock source", "UNIT"], "relation": "connection", "direction": "in", "sure": "yes"}
+        build.reading(ws, "figure-9", "figure", rev, build.W, [{"item": "FX-1-F1", "fact": [f, dict(f, fact="x", sure="unsure: y")]}])
+        rd = next(x for x in store.load(ws)["readings"] if x["header"]["reading"] == "figure-9")
+        self.assertEqual([(r["item"], r["fact"]) for r in rd["results"]], [("FX-1-F1", "a line joins"), ("FX-1-F1", "x")])
+        rid = run(ws, "reading", "packet", "figure", "all", "--tag", "fx-offer").stdout.strip().splitlines()[-1]
+        self.assertIn("one line per fact read", (Path(ws) / "syr/packets" / rid / "README.md").read_text())
+
     def test_context_reading_names_its_own_rows(self):
         """L3 run: the context reader drafts rows by name (README format); the packet cannot list them in advance."""
         ws = clean_ws()
