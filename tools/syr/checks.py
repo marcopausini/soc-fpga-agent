@@ -461,7 +461,10 @@ def settlement_failures(ws, R, stmts_in=None, reqs_scope=None):
         if h.get("kind") not in ("source", "requirement", "figure", "context", "third"):
             continue
         rev = h.get("revision")
-        if h.get("kind") == "context":
+        if h.get("kind") == "figure":
+            # the second reading is made blind, possibly before reading 1 is recorded: the items are compared as they now stand
+            rev = None
+        elif h.get("kind") == "context":
             # the blind draft is read before draft 1 exists at its revision: the drafts are compared as put to the confirmation
             # (the first confirmation's commit), and before A4 as they now stand
             conf = [a for a in R.get("approvals") or [] if a.get("kind") == "confirmation" and a.get("commit")]

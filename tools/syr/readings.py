@@ -307,7 +307,8 @@ def compare(ws, R, rd):
     elif kind == "figure":
         def key(i):
             return (i.get("figure") or i.get("item"), tuple(i.get("labels") or []), i.get("relation"), i.get("direction"))
-        first = {key(i): i for i in R["items"]}
+        figs = set(rd["header"].get("items") or []) or {x.get("item") for x in rd["results"]}
+        first = {key(i): i for i in R["items"] if i.get("figure") in figs}
         second = {key({**x, "figure": x["item"]}): x for x in rd["results"]}
         for k in sorted(set(first) | set(second), key=str):
             a, b = first.get(k), second.get(k)

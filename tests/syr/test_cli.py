@@ -332,6 +332,14 @@ class Packets(unittest.TestCase):
         rid = run(ws, "reading", "packet", "figure", "all", "--tag", "fx-offer").stdout.strip().splitlines()[-1]
         self.assertIn("one line per fact read", (Path(ws) / "syr/packets" / rid / "README.md").read_text())
 
+    def test_figure_compare_reads_only_its_figures(self):
+        """L3 run, F-a2d7: a figure reading is compared with the items of its own figures only."""
+        R = copy.deepcopy(store.load(clean_ws()))
+        R["items"].append(dict(R["items"][0], figure="FX-9-F9", fact="other figure", sure="unsure: z"))
+        rd = {"file": "x", "header": {"kind": "figure", "items": ["FX-1-F1"]},
+              "results": [{**{k: v for k, v in R["items"][0].items() if k != "figure"}, "item": "FX-1-F1"}]}
+        self.assertEqual(RD.compare(None, R, rd), [])
+
     def test_context_reading_names_its_own_rows(self):
         """L3 run: the context reader drafts rows by name (README format); the packet cannot list them in advance."""
         ws = clean_ws()
