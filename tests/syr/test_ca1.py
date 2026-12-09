@@ -248,6 +248,19 @@ class Readings(unittest.TestCase):
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(diffs(), [("FX-1-6", "required by the reader only", True)])
 
+    def test_a_short_difference_is_placed_where_it_was_compared(self):
+        """CA-9, SFU-11.3-58.2: "and" first occurs inside "handoff"; K23 looked there and found no requirement part."""
+        import checks as C
+        s = {"id": "X-1", "text": "A handoff step; the unit sends and the host acks."}
+        parts = [{"statement": "X-1", "words": ["A handoff step;"], "type": "information"},
+                 {"statement": "X-1", "words": ["the unit sends and the host acks."], "type": "requirement"}]
+        R = {"S": {"X-1": s}, "PARTS": {"X-1": parts}, "ISS": {}, "issues": []}
+        at = s["text"].index(" and ") + 1
+        d = {"item": "X-1", "difference": "required by the writer only", "words": "and", "at": [at, at + 3]}
+        self.assertIsNone(C._settled_mechanically(R, d, [{}], {"header": {"kind": "source"}}))
+        d.pop("at")
+        self.assertIsNotNone(C._settled_mechanically(R, d, [{}], {"header": {"kind": "source"}}))
+
     def test_requirement_packet_shows_a_condition_row_it_names(self):
         ws = clean_ws()
         p = run(ws, "reading", "packet", "requirement", "ids:R-0a03", "--tag", "fx-offer")

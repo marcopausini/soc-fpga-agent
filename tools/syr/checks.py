@@ -509,16 +509,26 @@ def settlement_failures(ws, R, stmts_in=None, reqs_scope=None):
             it = d["item"]
             if stmts_in is not None and it in R["S"] and it not in stmts_in:
                 continue
-            kind = d["difference"].split(":")[0]
-            recs = [x for x in sett if x.get("reading") in names and x.get("item") == it
-                    and str(x.get("difference", "")).startswith(kind)]
-            if not recs:
-                out.append((it, f"{rd['file']}: {d['difference']} {d.get('words') or ''!s:.40} — no settlement recorded"))
-                continue
-            why = _settled_mechanically(R, d, recs, rd)
+            if reqs_scope is not None and it in R["REQ"] and it not in reqs_scope:
+                continue  # a requirement of another unit (CA-9, unit 11.3: K23 over the unit listed unit 6.1's)
+            why = difference_failure(R, rd, d, sett)
             if why:
-                out.append((it, f"{rd['file']}: {d['difference']} — {why}"))
+                out.append((it, why))
     return out
+
+
+def difference_failure(R, rd, d, sett=None):
+    """What K23 finds missing for one difference of a reading, or None when it is settled."""
+    h = rd["header"]
+    names = {rd["file"], h.get("reading"), rd["file"][:-6] if rd["file"].endswith(".jsonl") else rd["file"]}
+    it = d["item"]
+    kind = d["difference"].split(":")[0]
+    recs = [x for x in (R["settlements"] if sett is None else sett) if x.get("reading") in names and x.get("item") == it
+            and str(x.get("difference", "")).startswith(kind)]
+    if not recs:
+        return f"{rd['file']}: {d['difference']} {d.get('words') or ''!s:.40} — no settlement recorded"
+    why = _settled_mechanically(R, d, recs, rd)
+    return f"{rd['file']}: {d['difference']} — {why}" if why else None
 
 
 def _settled_mechanically(R, d, recs, rd):
@@ -527,7 +537,11 @@ def _settled_mechanically(R, d, recs, rd):
     s = R["S"].get(it)
     words = d.get("words") or ""
     parts = R["PARTS"].get(it, [])
-    on = [p for p in parts if s and store.overlaps(s, words_of(p), [words])]
+    if s and d.get("at"):
+        a0, a1 = d["at"]
+        on = [p for p in parts if any(x0 < a1 and a0 < x1 for x0, x1 in store.spans(s, words_of(p)))]
+    else:
+        on = [p for p in parts if s and store.overlaps(s, words_of(p), [words])]
     if kind == "required by the reader only":
         added = [p for p in on if p.get("type") == "requirement" and p.get("added_by_reading")]
         if not added:

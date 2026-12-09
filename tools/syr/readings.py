@@ -280,7 +280,13 @@ def _cover(text, toks, words):
 
 
 def _runs(text, toks, idx, chars=None):
-    """Runs of consecutive tokens, each given as the words of the side that quoted them (no stop or separator it did not quote)."""
+    return [w for w, _ in _runs_at(text, toks, idx, chars)]
+
+
+def _runs_at(text, toks, idx, chars=None):
+    """Runs of consecutive tokens, each given as the words of the side that quoted them (no stop or separator it did not
+    quote), with their character span in the text: a short run such as "and" is placed where it was compared, not at its
+    first occurrence (CA-9, unit 11.3, SFU-11.3-58.2)."""
     out, cur = [], []
     for k in sorted(idx):
         if cur and k != cur[-1] + 1:
@@ -296,7 +302,9 @@ def _runs(text, toks, idx, chars=None):
             inside = [c for c in range(a, b) if c in chars]
             if inside:
                 a, b = inside[0], inside[-1] + 1
-        res.append(text[a:b].strip())
+        w = text[a:b]
+        lead = len(w) - len(w.lstrip())
+        res.append((w.strip(), [a + lead, a + lead + len(w.strip())]))
     return res
 
 
@@ -321,17 +329,17 @@ def compare(ws, R, rd):
                         if it.get("ref") == s["id"] and it.get("as") == "question":
                             cw += words_of(it) or [t]
             closed = _cover(t, toks, cw)
-            for words in _runs(t, toks, ((reader | undecided) ^ writer) & closed, _chars(t, cw)):
-                diffs.append({"item": s["id"], "difference": "words a closed issue has in question", "words": words,
+            for words, at in _runs_at(t, toks, ((reader | undecided) ^ writer) & closed, _chars(t, cw)):
+                diffs.append({"item": s["id"], "difference": "words a closed issue has in question", "words": words, "at": at,
                               "settle": "by its answer, by lookup; counted"})
-            for words in _runs(t, toks, reader - writer - closed, _chars(t, rw)):
-                diffs.append({"item": s["id"], "difference": "required by the reader only", "words": words,
+            for words, at in _runs_at(t, toks, reader - writer - closed, _chars(t, rw)):
+                diffs.append({"item": s["id"], "difference": "required by the reader only", "words": words, "at": at,
                               "settle": "part added, marked as added by the reading; the writer's part of another type on these words cut"})
-            for words in _runs(t, toks, writer - reader - closed - undecided, _chars(t, ww)):
-                diffs.append({"item": s["id"], "difference": "required by the writer only", "words": words,
+            for words, at in _runs_at(t, toks, writer - reader - closed - undecided, _chars(t, ww)):
+                diffs.append({"item": s["id"], "difference": "required by the writer only", "words": words, "at": at,
                               "settle": "kept, counted; removed only by an answer"})
-            for words in _runs(t, toks, undecided - writer - closed, _chars(t, uw)):
-                diffs.append({"item": s["id"], "difference": "the reader's undecided", "words": words,
+            for words, at in _runs_at(t, toks, undecided - writer - closed, _chars(t, uw)):
+                diffs.append({"item": s["id"], "difference": "the reader's undecided", "words": words, "at": at,
                               "settle": "`open` part with an issue"})
     elif kind in ("requirement", "third"):
         for x in rd["results"]:

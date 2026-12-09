@@ -930,17 +930,14 @@ def cmd_reading(a):
             raise Refused(f"no reading {a.arg1}")
         rev = C.compare_revision(R, rd)
         diffs = RD.compare(WS, store.load(WS, rev) if rev else R, rd)
-        fails = {}
-        for item, why in C.settlement_failures(WS, R):
-            fails.setdefault(item, []).append(why)
-        names = {a.arg1, rd["file"]}
+        RL = M.live_rows(R)
         open_n = 0
         for d in diffs:
-            f = [w for w in fails.get(d["item"], []) if any(w.startswith(n) for n in names) and d["difference"].split(":")[0] in w]
-            d["settled_by_K23"] = not f
-            open_n += bool(f)
-            if f:
-                d["missing"] = f[0].split(" — ", 1)[-1]
+            why = C.difference_failure(RL, rd, d)
+            d["settled_by_K23"] = not why
+            open_n += bool(why)
+            if why:
+                d["missing"] = why.split(" — ", 1)[-1]
             d["settle_form"] = C.settle_form(rd, d)
         out(f"reading {a.arg1}: {len(diffs)} differences against {('revision ' + rev[:8]) if rev else 'the records as they stand'}, "
             f"{len(diffs) - open_n} settled as K23 counts, {open_n} not")
