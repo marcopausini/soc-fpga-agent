@@ -1,3 +1,4 @@
+import copy
 """EC-05 (views), EC-06 (refusals), the write path `put`, readings (packets B4, comparison B3), audit, history."""
 import json
 import os
@@ -378,6 +379,21 @@ class Compare(unittest.TestCase):
         rows[0] = {**rows[0], "far_end": "antenna"}
         rows.append({"item": "power supply"})
         self.assertEqual(sorted(x["difference"] for x in RD.compare(self.ws, self.R, rd)), ["different far_end", "row in one draft only"])
+
+
+    def test_context_draft_names_through_other_names(self):
+        """L3 run: a row of the second draft under a name draft 1 records as the same is the same row; far ends too."""
+        R = copy.deepcopy(self.R)
+        ref = next(c for c in R["context"] if c["name"] == "REF input")
+        ref["other_names"] = [{"name": "REF connector input", "sameness": "FX-1-2.1"}]
+        src = next(c for c in R["context"] if c["name"] == "clock source")
+        src["other_names"] = [{"name": "reference oscillator", "sameness": "unsure: I-0001"}]
+        rows = [{"item": c["name"], "far_end": c.get("far_end"), "side": c.get("side"), "entries": c.get("entries")} for c in R["context"]]
+        rows[[r["item"] for r in rows].index("REF input")]["item"] = "REF connector input"
+        rd = {"file": "x", "header": {"kind": "context"}, "results": rows}
+        self.assertEqual(RD.compare(self.ws, R, rd), [])
+        rows[[r["item"] for r in rows].index("REF connector input")]["far_end"] = "reference oscillator"
+        self.assertEqual([x["difference"] for x in RD.compare(self.ws, R, rd)], ["different far_end"], "an unsure name is not the same")
 
 
 class Audit(unittest.TestCase):

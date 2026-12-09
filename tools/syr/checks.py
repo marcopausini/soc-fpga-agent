@@ -1,4 +1,5 @@
 """The derivable checks of process.md §9.2, each with its identifier; failures are what remains."""
+import json
 import re
 from pathlib import Path
 
@@ -453,6 +454,11 @@ def settlement_failures(ws, R, stmts_in=None, reqs_scope=None):
         if h.get("kind") not in ("source", "requirement", "figure", "context", "third"):
             continue
         rev = h.get("revision")
+        if h.get("kind") == "context":
+            # the blind draft is read before draft 1 exists at its revision: the drafts are compared as put to the confirmation
+            # (the first confirmation's commit), and before A4 as they now stand
+            conf = [a for a in R.get("approvals") or [] if a.get("kind") == "confirmation" and a.get("commit")]
+            rev = conf[0]["commit"] if conf else None
         if rev not in cache:
             cache[rev] = store.load(ws, rev) if rev else R
         diffs = RD.compare(ws, cache[rev], rd)
@@ -510,8 +516,14 @@ def _settled_mechanically(R, d, recs, rd):
             return "the item is still recorded usable, not `unsure`"
         return None
     if kind.startswith(("row in one draft only", "different")) and rd["header"].get("kind") == "context":
-        if not any(any(x.get("ref", "").split(".")[0] == "context:" + it and x.get("as") == "question" for x in i.get("items") or [])
-                   for i in R["issues"]):
+        def on_row(i):
+            q = [x for x in i.get("items") or [] if x.get("as") == "question" and str(x.get("ref", "")).startswith("context:")]
+            if any(x["ref"].split(".")[0] == "context:" + it for x in q):
+                return True
+            # a row of the second draft only has no row to name: the issue has a context row in question and quotes its name
+            return it not in {c["name"] for c in R["context"]} and q and it in json.dumps(
+                [i.get("question"), i.get("analysis"), [x.get("words") for x in i.get("items") or []]], ensure_ascii=False)
+        if not any(on_row(i) for i in R["issues"]):
             return "no issue has the row in question"
         return None
     if rd["header"].get("kind") in ("requirement", "third") and not kind.startswith("method"):

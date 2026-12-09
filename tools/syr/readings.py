@@ -316,15 +316,28 @@ def compare(ws, R, rd):
             why = "one reading only" if not (a and b) else "unsure in a reading"
             diffs.append({"item": k[0], "difference": why, "fact": (a or b).get("fact"), "settle": "the item is `unsure`"})
     elif kind == "context":
-        draft2 = {x["item"]: x for x in rd["results"]}
+        # a name of draft 1 is its row name or an other name the row records with its sameness (§4.2 "Names")
         rows = {c["name"]: c for c in R["context"]}
+        alias = {}
+        for c in R["context"]:
+            for o in c.get("other_names") or []:
+                n = o.get("name") if isinstance(o, dict) else o
+                if n and (not isinstance(o, dict) or "unsure" not in str(o.get("sameness", ""))):
+                    alias.setdefault(n, c["name"])
+        alias.update({n: n for n in rows})
+
+        def canon(n):
+            return alias.get(n, n) if isinstance(n, str) else n
+        draft2 = {}
+        for x in rd["results"]:
+            draft2.setdefault(canon(x["item"]), x)
         for n in sorted(set(draft2) | set(rows)):
             a, b = rows.get(n), draft2.get(n)
             if not a or not b:
-                diffs.append({"item": n, "difference": "row in one draft only", "settle": "an issue on the row, put on V1"})
+                diffs.append({"item": n if a else b["item"], "difference": "row in one draft only", "settle": "an issue on the row, put on V1"})
                 continue
             for f in ("side", "far_end"):
-                if (a.get(f) or None) != (b.get(f) or None):
+                if canon(a.get(f) or None) != canon(b.get(f) or None):
                     diffs.append({"item": n, "difference": f"different {f}", "settle": "an issue on the row, put on V1"})
             da = {e.get("direction") for e in a.get("entries") or []}
             db = {e.get("direction") for e in b.get("entries") or []}
