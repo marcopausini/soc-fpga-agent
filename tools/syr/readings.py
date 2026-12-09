@@ -548,8 +548,15 @@ def audit(path, role, packet=None, ws=None):
     own = set(re.findall(r"(?:saved to|Full output saved to):?\s*(/[^\s\"'<>]+)", Path(path).read_text(encoding="utf-8")))
     meth = {m.rstrip("/") for m in re.findall(r"SYR_METHODOLOGY_REPO=['\"]?(/[^\s'\"]+)", Path(path).read_text(encoding="utf-8"))}
 
+    # the tool the packet's README names for the submit (the reader may run another clone's tool than the auditor's)
+    named = set()
+    if pk and (Path(pk) / "README.md").is_file():
+        named = {str(Path(x).resolve().parent) for x in re.findall(r"python3 (/\S+/syr\.py)", (Path(pk) / "README.md").read_text())}
+
     def inside(p):
         if p.startswith("/dev/"):
+            return True
+        if any(str(Path(p).resolve()).startswith(t) for t in named):
             return True
         rp = str(Path(p).resolve())
         return bool(pk and (rp == pk or rp.startswith(pk + "/"))) or Path(p).name == "process.md" or rp.startswith(tool) \

@@ -139,6 +139,20 @@ class RulesChecksStatus(unittest.TestCase):
         self.assertIn("unknown scope", p.stderr)
 
 
+class ScopedStatus(unittest.TestCase):
+    def test_a_scoped_status_lists_only_what_touches_the_scope(self):
+        """CA-9 smoke run: `status --scope` listed other units' unread items and checks, so a unit could not see it was done."""
+        ws = clean_ws()
+        mutate(ws, lambda X, w: X["requirements"].append(dict(find(X["requirements"], id="R-0a01"), id="R-0b01")))
+        full = run(ws, "status").stdout
+        self.assertIn("requirement R-0b01", full)
+        p = run(ws, "status", "--scope", "ids:FX-1.1-2.2")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertNotIn("R-0b01", p.stdout)
+        self.assertIn("not counted", lines(p)[0])
+        self.assertIn("requirements", next(x for x in lines(p) if x.strip().startswith("SRC-")))
+
+
 class Claim(unittest.TestCase):
     def test_one_holder(self):
         ws = clean_ws()

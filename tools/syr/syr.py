@@ -768,9 +768,24 @@ def cmd_status(a):
     H, P = M.held(R), M.proposed(R)
     cnt = V.counts(R, a.scope, H, P, M.approved(WS, R))
     sid = _scope_ids(R, a.scope)
+    outside = 0
     if sid is not None:
-        rem["statements not classified"] = [x for x in rem["statements not classified"] if x in sid]
-    out(f"status over {a.scope or 'all'}: {sum(len(v) for v in rem.values())} items remain")
+        # a scoped status lists only what touches the scope: its statements, the requirements citing them, the issues on
+        # either (smoke run of CA-9: a unit could not see that its own work was complete)
+        rids = {r["id"] for r in M.scope_reqs(R, a.scope)}
+        mine = sid | rids
+        iss = {i["id"] for i in R["issues"] if any(str(x.get("ref", "")) in mine for x in i.get("items") or [])}
+        mine |= iss
+
+        def touches(x):
+            return any(t in mine for t in re.findall(r"[A-Z][\w.-]*-[\w.]+", str(x)))
+        Fs = {k: [(i, w) for i, w in v if i in mine] for k, v in F.items()}
+        outside = sum(len(v) for v in F.values()) - sum(len(v) for v in Fs.values())
+        rem = remains(R, Fs)
+        for k in ("answers not applied", "readings not current", "items not read", "statements not classified"):
+            rem[k] = [x for x in rem[k] if touches(x)]
+    out(f"status over {a.scope or 'all'}: {sum(len(v) for v in rem.values())} items remain"
+        + (f" (check failures on items outside the scope, not counted: {outside})" if sid is not None else ""))
     for k, v in rem.items():
         out(f"  {k}: {len(v)}")
         for x in v[:10]:
@@ -783,7 +798,11 @@ def cmd_status(a):
             continue
         cls = sum(s["id"] in R["PARTS"] for s in sts)
         read = {x.get("item") for rd in R["readings"] if rd["header"].get("kind") == "source" for x in rd["results"]}
-        out(f"  {u['source']} {u['unit']}: {len(sts)} statements, classified {cls}, source-read {sum(s['id'] in read for s in sts)}")
+        uids = {s["id"] for s in sts}
+        ureqs = [r["id"] for r in R["requirements"] if M.live(r) and any(c.get("statement") in uids for c in r.get("citations") or [])]
+        rread = {x.get("item") for rd in R["readings"] if rd["header"].get("kind") == "requirement" for x in rd["results"]}
+        out(f"  {u['source']} {u['unit']}: {len(sts)} statements, classified {cls}, source-read {sum(s['id'] in read for s in sts)}, "
+            f"requirements {len(ureqs)}, requirement-read {sum(r in rread for r in ureqs)}")
     blockers = offer_blockers(WS, R, a.scope or "all", None)
     out(f"offer over {a.scope or 'all'}: {'may be offered (§11.1 step 2 holds)' if not blockers else f'{len(blockers)} blockers'}")
     for b in blockers:
