@@ -50,7 +50,7 @@ def v2_blocks(R):
 
 
 def build(ws, R, view, tag, scope=None):
-    R = M.live_rows(R)
+    R_all, R = R, M.live_rows(R)
     H, P = M.held(R), M.proposed(R)
     A = M.approved(ws, R)
     head = {"view": view, "revision": tag, "selection": scope or "all"}
@@ -106,7 +106,7 @@ def build(ws, R, view, tag, scope=None):
         count = len(rows)
     elif view == "V5":
         import checks
-        F = checks.run(ws, R, scope)
+        F = checks.run(ws, R_all, scope)
         body = {"checks": {k: {"statement": checks.CHECKS[k][0], "whole_source": checks.CHECKS[k][1], "failures": len(v),
                                "items": [list(x) for x in v]} for k, v in F.items()},
                 "counts": counts(R, scope, H, P, A)}
