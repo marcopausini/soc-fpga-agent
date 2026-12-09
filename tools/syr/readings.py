@@ -553,7 +553,7 @@ def audit(path, role, packet=None, ws=None):
     root = str(Path(pk).parents[2]) if pk else None  # the workspace root, entered to run the submit
     # the reader's own tool output the harness spilled to a file and named in a result of this transcript (L4 s61r: a false
     # positive), and the methodology repository the tool reads process.md from (named in SYR_METHODOLOGY_REPO=...)
-    own = set(re.findall(r"(?:saved to|Full output saved to):?\s*(/[^\s\"'<>]+)", Path(path).read_text(encoding="utf-8")))
+    own = set(re.findall(r"(?:saved to|Full output saved to):?\s*(/[^\s\"'<>\\]+)", Path(path).read_text(encoding="utf-8")))
     meth = {m.rstrip("/") for m in re.findall(r"SYR_METHODOLOGY_REPO=['\"]?(/[^\s'\"]+)", Path(path).read_text(encoding="utf-8"))}
 
     # the tool the packet's README names for the submit (the reader may run another clone's tool than the auditor's)

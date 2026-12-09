@@ -191,6 +191,9 @@ class Readings(unittest.TestCase):
         t.write_text(t.read_text() + jl({"type": "user", "message": {"content": [
             {"type": "tool_result", "content": f"Output too large. Full output saved to: {spill}"}]}}))
         self.assertEqual(RD.audit(t, "reader", d)["breaches"], [])
+        # as the harness writes it: the path inside JSON text, followed by an escaped newline (CA-9 u113-a1)
+        t.write_text(t.read_text().replace(f"saved to: {spill}", f"saved to: {spill}\nPreview"))
+        self.assertEqual(RD.audit(t, "reader", d)["breaches"], [])
         other = transcript(launch, [("Read", {"file_path": "/home/u/.claude/projects/p/s/tool-results/other.txt"})])
         self.assertTrue(RD.audit(other, "reader", d)["breaches"])
 
