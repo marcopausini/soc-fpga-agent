@@ -593,3 +593,40 @@ class Settlement(unittest.TestCase):
                                 "answer": None, "closed_how": None, "proposes": None, "by": W})
         self.put(ws, "settlements", {**S, "settled": "issue I-0012"}, extra=("--activity", "A9"))
         self.assertEqual(self.k23(ws), [])
+
+
+class Release(unittest.TestCase):
+    """§11.2: exceptions; an approved requirement held after the release is outside it; closures without an answer in V6."""
+
+    def test_exception_not_covered(self):
+        ws = clean_ws()
+        p = release(ws, words="I approve scope all at fx-offer, except R-0a03.", extra=("--except", "R-0a03"))
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertIn("covers 1 requirements", p.stdout)
+        import model as M
+        self.assertEqual(set(M.approved(str(ws), store.load(ws))), {"R-0a01"})
+
+    def test_exception_not_in_the_words_refused(self):
+        ws = clean_ws()
+        self.assertIn("not in the authority's words", release(ws, extra=("--except", "R-0a03")).stderr)
+
+    def test_held_after_release_is_outside_and_listed(self):
+        ws = clean_ws()
+        self.assertEqual(release(ws).returncode, 0)
+        mutate(ws, lambda X, w: X["issues"].append({"id": "I-000b", "question": "q", "family": "f", "status": "open",
+                                                    "items": [{"ref": "R-0a01", "as": "question"}], "proposes": None,
+                                                    "analysis": "left open or deferred", "answer": None, "closed_how": None, "by": W}))
+        import model as M
+        self.assertEqual(set(M.approved(str(ws), store.load(ws))), {"R-0a03"})
+        build.git(ws, "tag", "-a", "fx-held", "-m", "h")
+        v6 = json.loads(run(ws, "view", "V6", "--tag", "fx-held", "--format", "json").stdout)
+        self.assertEqual(find(v6["items"], id="R-0a01")["change"], "newly held")
+
+    def test_closures_without_an_answer_in_v6(self):
+        ws = clean_ws()
+        for how in ("source answers", "same items", "nothing in question"):
+            with self.subTest(closed_how=how):
+                mutate(ws, lambda X, w: find(X["issues"], id="I-0001").update(status="closed", closed_how=how))
+                build.git(ws, "tag", "-a", f"fx-{how.replace(' ', '-')}", "-m", how)
+                v6 = json.loads(run(ws, "view", "V6", "--tag", f"fx-{how.replace(' ', '-')}", "--format", "json").stdout)
+                self.assertEqual(find(v6["items"], id="I-0001"), {"state": "closed without an answer", "id": "I-0001", "change": how})
