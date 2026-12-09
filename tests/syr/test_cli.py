@@ -246,18 +246,27 @@ class ParallelWriters(unittest.TestCase):
         base = store.load(clean_ws())["parts"]
         unit_a = [dict(p, reason=f"a{i}") for i, p in enumerate(base) if p["statement"].startswith("FX-1-")]
         unit_b = [dict(p, reason=f"b{i}") for i, p in enumerate(base) if p["statement"].startswith("FX-1.1-")]
-        rows = [r for pair in zip(unit_a, unit_b) for r in pair] + unit_a[len(unit_b):] + unit_b[len(unit_a):]
+        # a put of parts replaces every part of the statements it names, so a writer puts a statement's parts together
+        # (CA-1 brief, test failure 14: one put per part let the last lock holder decide which part of FX-1.1-2.1 stayed)
+        def by_stmt(parts):
+            g = {}
+            for p in parts:
+                g.setdefault(p["statement"], []).append(p)
+            return list(g.values())
+        ga, gb = by_stmt(unit_a), by_stmt(unit_b)
+        rows = [r for pair in zip(ga, gb) for r in pair] + ga[len(gb):] + gb[len(ga):]
         self.assertTrue(unit_a and unit_b)
+        self.assertTrue(any(len(g) > 1 for g in rows), "the fixture holds a statement with several parts")
         serial = clean_ws()
         for r in rows:
-            self.assertEqual(run(serial, "put", "parts", stdin=jl(r)).returncode, 0)
+            self.assertEqual(run(serial, "put", "parts", stdin=jl(*r)).returncode, 0)
         par = clean_ws()
         tool = str(HERE.parents[1] / "tools/syr/syr.py")
         for _ in range(3):
             procs = [subprocess.Popen([sys.executable, tool, "put", "parts"], cwd=par, stdin=subprocess.PIPE,
                                       stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in rows]
             for pr, r in zip(procs, rows):
-                pr.stdin.write(jl(r))
+                pr.stdin.write(jl(*r))
                 pr.stdin.close()
             for pr in procs:
                 pr.wait()
