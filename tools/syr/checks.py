@@ -227,7 +227,7 @@ def run(ws, R, scope=None, history_ids=None):
             need.append(base + ".far_end")
         if any(e.get("direction") == "not stated" for e in c.get("entries") or []):
             need.append(base + ".entries")
-        if any(g.get("status") in ("not stated", "not available") for g in c.get("governing") or []):
+        if any(g.get("status") == "not stated" for g in c.get("governing") or []):
             need.append(base + ".governing")
         if any(o.get("sameness") == "unsure" for o in c.get("other_names") or []):
             need.append(base + ".other_names")
@@ -488,7 +488,7 @@ def form_failures(R, r, outside_names):
         out.append("more than one sentence")
     if re.search(r"§|\babove\b|\bsee\b", tt, flags=re.I):
         out.append("section reference, 'above' or 'see'")
-    if re.search(r"\S / \S", tt) and not r.get("object"):
+    if re.search(r"\S*\d\S* / \S|\S / \S*\d", tt) and not r.get("object"):
         out.append("' / ' between values")
     dims = M.where_dims(t)
     for m in re.finditer(r"\bWhere (.+?) is (.+?)(?:,| and |$)", t):

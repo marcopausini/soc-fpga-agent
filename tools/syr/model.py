@@ -25,6 +25,8 @@ def ref_kind(ref):
         return "item"
     if re.fullmatch(r"R-[0-9a-f]{4}", ref):
         return "requirement"
+    if re.fullmatch(r"I-[0-9a-f]{4}", ref):
+        return "issue"  # an issue rested on: its answer (§8.3)
     if ref.startswith(("topic:", "source:", "start:", "name:")):
         return ref.split(":")[0]
     return "statement"
@@ -57,6 +59,11 @@ def cited_words(R, r):
     return " ".join(w for c in r.get("citations") or [] for w in words_of(c))
 
 
+# fields of a context row whose question holds (§3.3): the row as a whole (existence), the side of an edge part, the direction
+# of an entry, a `not stated` governing document
+HOLDING_FIELDS = ("", "side", "entries", "direction", "governing")
+
+
 def held(R):
     """{requirement id: sorted issue ids that hold it} by the rule of §3.3."""
     H = {}
@@ -79,8 +86,8 @@ def held(R):
                     hit = hit or any(sid == ref and not words_of(it) for c in r.get("citations") or [] for sid, _ in cited_with_scope(R, c))
                 elif k == "context":
                     row, _, field = ref[8:].partition(".")
-                    if field in ("port", "far_end"):
-                        continue  # a `not stated` port or far end holds none
+                    if field not in HOLDING_FIELDS:
+                        continue  # a port, far end, other name or any other field holds none (§3.3)
                     names = row_names(R, row)
                     hit = any(holds_name(cited_words(R, r), n) for n in names)
                     for c in r.get("citations") or []:
@@ -289,6 +296,9 @@ def content_of(R, ref):
         return R["S"].get(ref)
     if k == "requirement":
         return R["REQ"].get(ref)
+    if k == "issue":
+        i = R["ISS"].get(ref)
+        return {"issue": ref, "question": i.get("question"), "answer": i.get("answer")} if i else None
     if k == "context":
         row, _, field = ref[8:].partition(".")
         c = R["CTX"].get(row)

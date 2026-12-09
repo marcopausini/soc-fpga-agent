@@ -39,8 +39,8 @@ def v2_blocks(R):
         if i.get("proposes"):
             pr = R["REQ"].get(i["proposes"]["requirement"])
             prop = {"requirement": i["proposes"]["requirement"], "basis": i["proposes"].get("basis"), "text": (pr or {}).get("text")}
-        earlier = [{"issue": it["ref"][6:], "answer": (R["ISS"].get(it["ref"][6:], {}).get("answer") or {}).get("words")}
-                   for it in i.get("items") or [] if it.get("ref", "").startswith("issue:")]
+        earlier = [{"issue": it["ref"], "answer": (R["ISS"].get(it["ref"], {}).get("answer") or {}).get("words")}
+                   for it in i.get("items") or [] if M.ref_kind(it.get("ref", "")) == "issue"]
         blocks.append({"issue": i["id"], "family": i.get("family"), "question": i.get("question"), "items": items,
                        "earlier_answers": earlier, "analysis": i.get("analysis"), "releases": releases,
                        "releases_count": len(releases), "proposal": prop, "who_can_answer": i.get("who_can_answer"),
