@@ -237,6 +237,41 @@ class Put(unittest.TestCase):
 MARK = "ZZMARKZZ"
 
 
+class ParallelWriters(unittest.TestCase):
+    def test_interleaved_writers_give_the_serial_result(self):
+        """AE-01 T5 (evaluation A3): two writers on two units, puts interleaved, give the records and checks of the
+        serial result; without the lock a put's read-modify-write loses the other writer's rows."""
+        import subprocess
+        import checks as C
+        base = store.load(clean_ws())["parts"]
+        unit_a = [dict(p, reason=f"a{i}") for i, p in enumerate(base) if p["statement"].startswith("FX-1-")]
+        unit_b = [dict(p, reason=f"b{i}") for i, p in enumerate(base) if p["statement"].startswith("FX-1.1-")]
+        rows = [r for pair in zip(unit_a, unit_b) for r in pair] + unit_a[len(unit_b):] + unit_b[len(unit_a):]
+        self.assertTrue(unit_a and unit_b)
+        serial = clean_ws()
+        for r in rows:
+            self.assertEqual(run(serial, "put", "parts", stdin=jl(r)).returncode, 0)
+        par = clean_ws()
+        tool = str(HERE.parents[1] / "tools/syr/syr.py")
+        for _ in range(3):
+            procs = [subprocess.Popen([sys.executable, tool, "put", "parts"], cwd=par, stdin=subprocess.PIPE,
+                                      stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True) for _ in rows]
+            for pr, r in zip(procs, rows):
+                pr.stdin.write(jl(r))
+                pr.stdin.close()
+            for pr in procs:
+                pr.wait()
+                err = pr.stderr.read()
+                pr.stdout.close()
+                pr.stderr.close()
+                self.assertEqual(pr.returncode, 0, err)
+        key = lambda p: (p["statement"], json.dumps(p["words"]))  # noqa: E731
+        Rs, Rp = store.load(serial), store.load(par)
+        self.assertEqual(sorted(Rs["parts"], key=key), sorted(Rp["parts"], key=key))
+        self.assertEqual(C.run(serial, Rs), C.run(par, Rp))
+        self.assertEqual(store.git(par, "status", "--porcelain", "--", store.REC).strip(), "")
+
+
 class Packets(unittest.TestCase):
     """B4: a distinct marker in every field the reading is not shown; the packet holds the shown fields and no marker."""
 

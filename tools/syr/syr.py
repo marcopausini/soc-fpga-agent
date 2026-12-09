@@ -6,7 +6,10 @@ non-zero on refusal, with the reason. Verbs: init, list, sel, put, answer, confi
 rules, reading {packet,submit,compare}, currency, view, sample, tag, audit. `syr.py <verb> -h` for each.
 """
 import argparse
+import contextlib
+import fcntl
 import hashlib
+import io
 import json
 import os
 import re
@@ -813,11 +816,33 @@ def main(argv=None):
     if a.verb == "audit-reader":
         a.verb, a.role = "audit", "reader"
     fn = globals()["cmd_" + a.verb.replace("-", "_")]
+    if a.verb == "put" or (a.verb == "reading" and getattr(a, "arg2", None) == "-"):
+        sys.stdin = io.StringIO(sys.stdin.read())  # read before the lock: a writer never holds it waiting on its input
     try:
-        return fn(a) or 0
+        with _lock(a.verb):
+            return fn(a) or 0
     except Refused as e:
         print(f"refused: {e}", file=sys.stderr)
         return 1
+
+
+# Verbs that only read the records share the lock; every other verb holds it alone, from its load to its commit,
+# so writers on different units may run at once and give the records of the serial result (AE-01 T5, evaluation A3).
+READ_ONLY = {"sel", "check", "status", "units", "rules", "currency", "audit"}
+
+
+@contextlib.contextmanager
+def _lock(verb):
+    gd = Path(WS) / ".git"
+    if verb == "init" or not gd.is_dir():
+        yield
+        return
+    with open(gd / "syr.lock", "a") as f:
+        fcntl.flock(f, fcntl.LOCK_SH if verb in READ_ONLY else fcntl.LOCK_EX)
+        try:
+            yield
+        finally:
+            fcntl.flock(f, fcntl.LOCK_UN)
 
 
 if __name__ == "__main__":
