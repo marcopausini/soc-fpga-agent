@@ -340,6 +340,17 @@ class Packets(unittest.TestCase):
               "results": [{**{k: v for k, v in R["items"][0].items() if k != "figure"}, "item": "FX-1-F1"}]}
         self.assertEqual(RD.compare(None, R, rd), [])
 
+    def test_v2_batch_by_issue_ids(self):
+        """L3 run: V2 of 42 blocks is 826 KB; a batch names its issues and keeps V2's order."""
+        ws = clean_ws()
+        import views as V
+        R = store.load(ws)
+        allb = [b["issue"] for b in V.v2_blocks(R)]
+        pick = list(reversed(allb[:2]))
+        v = V.build(ws, R, "V2", "fx-offer", "ids:" + ",".join(pick))
+        self.assertEqual([b["issue"] for b in v["blocks"]], allb[:2])
+        self.assertEqual(v["remaining_blocks"], len(allb) - 2)
+
     def test_context_reading_names_its_own_rows(self):
         """L3 run: the context reader drafts rows by name (README format); the packet cannot list them in advance."""
         ws = clean_ws()

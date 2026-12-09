@@ -78,7 +78,13 @@ def build(ws, R, view, tag, scope=None):
                 "per_interface_rule": "parts whose ground or kind names the row, with the requirements citing their statement"}
         count = len(rows) + len(R["conditions"]) + len(R["topics"])
     elif view == "V2":
-        body = {"blocks": v2_blocks(R)}
+        blocks = v2_blocks(R)
+        if scope and scope.startswith("ids:"):
+            # a batch: the blocks of the named issues, in V2's order (§7.4 "in batches")
+            want = set(scope[4:].split(","))
+            blocks = [b for b in blocks if b.get("issue") in want]
+            head["remaining_blocks"] = len(v2_blocks(R)) - len(blocks)
+        body = {"blocks": blocks}
         count = len(body["blocks"])
     elif view == "V3":
         reqs = M.scope_reqs(R, scope)
