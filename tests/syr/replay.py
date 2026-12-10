@@ -20,7 +20,7 @@ import views as V  # noqa: E402
 
 AEO = HERE.parents[2]
 TRIAL = AEO / "soc-fpga-engineering" / "records" / "me-01" / "trial-2-data"
-SRC = AEO / "soc-fpga-sfu-workspace" / "sources" / "sfu_v06_11_final.html"
+SRC = AEO / "soc-fpga-sfu" / "sources" / "sfu_v06_11_final.html"
 SCOPE = "section:9,10"
 TRIAL_BY = {"role": "writer", "instance": "trial-2 writer", "model": "trial 2"}
 KIND = {"source": "source", "requirement": "requirement", "A10": "a10", "third": "third"}

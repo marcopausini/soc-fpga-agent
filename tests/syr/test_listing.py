@@ -13,7 +13,7 @@ import build  # noqa: E402
 import listing  # noqa: E402
 from test_checks_states import run  # noqa: E402
 
-SFU = HERE.parents[2] / "soc-fpga-sfu-workspace"
+SFU = HERE.parents[2] / "soc-fpga-sfu"
 SOURCES = [("sfu_v06_11_final.html", "SRC-SFU", "SFU"), ("obg_v06_11_final.html", "SRC-OBG", "OBG")]
 
 
@@ -27,7 +27,7 @@ def earlier_listing():
     return old
 
 
-@unittest.skipUnless((SFU / "sources").is_dir(), "soc-fpga-sfu-workspace not cloned beside soc-fpga-agent")
+@unittest.skipUnless((SFU / "sources").is_dir(), "soc-fpga-sfu not cloned beside soc-fpga-agent")
 class EC01Listing(unittest.TestCase):
     def test_listing_checks_hold_on_both_sources(self):
         for f, sid, prefix in SOURCES:
