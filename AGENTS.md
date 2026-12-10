@@ -15,3 +15,5 @@ Implementation of the SoC-FPGA agent of AEO (`aeo-core/architecture/system-archi
 - Nothing is implemented here without a specification in `../soc-fpga-engineering` (`aeo-core/architecture/system-architecture.md` SA.R1).
 - Project work products belong in the project workspace, never here (SA.R2).
 - The previous agent (`/home/marco/work/aeo-v0/soc-fpga-agent-v0`) is a read-only input; nothing more is copied from it, and it is not activated, without a decision (extractor copied under decision SYR-03).
+
+Locations moved by the workspace reorganization of 2026-12-10 (work item WI-001): `../aeo-core/governance/path-map.md`.
