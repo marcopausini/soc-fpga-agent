@@ -39,10 +39,28 @@ def span(text, words):
     return [i, i + len(words)]
 
 
-def answer(words_all, issue_line, deferral, inp="answers-1.txt"):
+METH = "6860ab83b5b618adc2d0187c5cdee963dd6cfb43"  # process.md revision 4
+
+
+def answer(words_all, issue_line, deferral, inp="answers-1.txt", chosen=None, conditions=None):
+    """An act of the project authority (§3.1 Issue): an answer, or a deferral with its disposing event and conditions."""
     s = span(words_all, issue_line)
-    return {"words": issue_line, "input": inp, "span": s, "who": "project authority", "when": "2026-12-09",
-            "where": "chat", "deferral": deferral}
+    a = {"words": issue_line, "input": inp, "span": s, "who": "project authority", "when": "2026-12-09", "where": "chat"}
+    if deferral:
+        a.update(act="deferral", disposing=deferral,
+                 conditions=conditions or [{"kind": "authority states", "words": deferral}])
+    else:
+        a.update(act="answer")
+        if chosen:
+            a["chosen"] = chosen
+    return a
+
+
+def adm(*opts, rec, why="the agent's reason"):
+    """Admissible answers [(label, text, [(ref, how)], open)] and the recommendation (§8.1)."""
+    return {"admissible": [{"label": l, "text": t, "changes": [{"ref": r, "how": h} for r, h in ch], "open": o}
+                           for l, t, ch, o in opts],
+            "recommended": {"label": rec, "rationale": why}}
 
 
 def records():
@@ -50,7 +68,7 @@ def records():
     a = ANSWERS
     R = {}
     R["start"] = [
-        {"field": "methodology", "revision": "9e3275f", "repo": "../soc-fpga-engineering", "path": "system-requirements-analysis/process.md"},
+        {"field": "methodology", "revision": METH, "repo": "../soc-fpga-engineering", "path": "system-requirements-analysis/process.md"},
         {"field": "system_of_interest", "words": "the UNIT", "who": "project authority", "when": "2026-12-01", "where": "chat"},
         {"field": "name_of_system", "words": "UNIT", "who": "project authority", "when": "2026-12-01", "where": "chat"},
     ]
@@ -78,7 +96,7 @@ def records():
     part("FX-1-1", "1. System", "information", reason="heading")
     part("FX-1-2.1", "The UNIT shall accept a 10 MHz reference at the REF input.", "requirement", ground="external need",
          names=["REF input"])
-    part("FX-1-2.2", "The REF input is driven by the clock source.", "context", kind="interface condition", names=["REF input"])
+    part("FX-1-2.2", "The REF input is driven by the clock source.", "context", kind="interface characteristic", names=["REF input"])
     part("FX-1-3", "Parameter | Value", "information")
     part("FX-1-4", "Output power | 5 dBm", "requirement", ground="external need", names=["RF output"])
     part("FX-1-5", "The UNIT uses an FPGA to process data.", "open")
@@ -108,24 +126,39 @@ def records():
         {"id": "I-0001", "question": "Is the FPGA given or chosen?", "family": "given or chosen", "who_can_answer": "HW lead",
          "items": [{"ref": "FX-1-5", "words": ["The UNIT uses an FPGA to process data."], "as": "question"}],
          "status": "open", "analysis": f"Agent's analysis. (a) given; (b) chosen; (c) {DEFER}. Recommendation: (c).",
-         "answer": None, "closed_how": None, "proposes": None, "by": W},
+         **adm(("a", "given", [("FX-1-5", "record kind")], False), ("b", "chosen", [("FX-1-5", "record kind")], False),
+               ("c", DEFER, [("FX-1-5", "nothing")], True), rec="c"),
+         "acts": [], "closed_how": None, "proposes": [], "by": W},
         {"id": "I-0002", "question": "What power is 'expected to be low'?", "family": "hedge", "who_can_answer": "HW lead",
          "items": [{"ref": "FX-1.1-2.2", "words": ["The power is expected to be low."], "as": "question"}],
-         "status": "answered", "analysis": f"(a) a value; (b) {DEFER}. Recommendation: (b).",
-         "answer": answer(a, "I-0002: defer until the hardware review.", "the hardware review"), "closed_how": None, "proposes": None, "by": W},
+         "status": "open", "analysis": f"(a) a value; (b) {DEFER}. Recommendation: (b).",
+         **adm(("a", "a value", [("FX-1.1-2.2", "make requirement part")], False), ("b", DEFER, [("FX-1.1-2.2", "nothing")], True),
+               rec="b"),
+         "acts": [answer(a, "I-0002: defer until the hardware review.", "the hardware review")], "closed_how": None,
+         "proposes": [], "by": W},
         {"id": "I-0003", "question": "What is the output power in mode B?", "family": "coverage per condition: mode",
          "who_can_answer": "HW lead", "items": [{"ref": "R-0a04", "as": "question"}, {"ref": "condition:mode", "as": "rests"}],
-         "status": "answered", "analysis": f"(a) accept the candidate with a value; (b) {DEFER}. Recommendation: (b).",
-         "answer": answer(a, "I-0003: defer until the next issue of the source.", "the next issue of the source"),
-         "closed_how": None, "proposes": {"requirement": "R-0a04", "basis": "gap"}, "by": W},
+         "status": "open", "analysis": f"(a) accept the candidate with a value; (b) {DEFER}. Recommendation: (b).",
+         **adm(("a", "accept the candidate with a value", [("R-0a04", "accept proposal")], False),
+               ("b", DEFER, [("R-0a04", "nothing")], True), rec="b"),
+         "acts": [answer(a, "I-0003: defer until the next issue of the source.", "the next issue of the source",
+                         conditions=[{"kind": "source version", "ref": "SRC-FX"}])],
+         "closed_how": None, "proposes": [{"requirement": "R-0a04", "basis": "gap",
+                                            "derivation": "mode B is a value of the condition row mode; R-0a03 covers mode A"}],
+         "by": W},
         {"id": "I-0004", "question": "Is 5 dBm at the port or at the antenna?", "family": "reach of output power",
          "who_can_answer": "HW lead", "items": [{"ref": "FX-1-4", "words": ["5 dBm"], "as": "question"}],
-         "status": "answered", "analysis": f"(a) port; (b) antenna; (c) {DEFER}. Recommendation: (a).",
-         "answer": answer(a, "I-0004: defer until the hardware review.", "the hardware review"), "closed_how": None, "proposes": None, "by": W},
+         "status": "open", "analysis": f"(a) port; (b) antenna; (c) {DEFER}. Recommendation: (a).",
+         **adm(("a", "port", [("R-0a02", "nothing")], False), ("b", "antenna", [("R-0a02", "change text")], False),
+               ("c", DEFER, [("R-0a02", "nothing")], True), rec="a"),
+         "acts": [answer(a, "I-0004: defer until the hardware review.", "the hardware review")], "closed_how": None,
+         "proposes": [], "by": W},
         {"id": "I-0005", "question": "Which reference frequency?", "family": "reference", "who_can_answer": "HW lead",
          "items": [{"ref": "FX-1-2.1", "words": ["10 MHz"], "as": "question"}], "status": "closed",
          "analysis": f"(a) 10 MHz; (b) {DEFER}. Recommendation: (a).",
-         "answer": answer(a, "I-0005: the reference is 10 MHz.", None), "closed_how": "applied", "proposes": None, "by": W},
+         **adm(("a", "10 MHz", [("FX-1-2.1", "disposition")], False), ("b", DEFER, [("FX-1-2.1", "nothing")], True), rec="a"),
+         "acts": [answer(a, "I-0005: the reference is 10 MHz.", None, chosen="a")], "closed_how": "applied",
+         "dispositions": [{"ref": "FX-1-2.1", "words": ["10 MHz"], "disposition": "stands"}], "proposes": [], "by": W},
     ]
     R["settlements"] = []
     R["findings"] = []
@@ -163,7 +196,8 @@ def build(root, name="ws"):
     git(ws, "add", "-A")
     git(ws, "commit", "-q", "-m", "[A3] fixture: listed and drafted")
     git(ws, "tag", "-a", "fx-v1", "-m", "fx-v1")
-    R["approvals"] = [{"kind": "confirmation", "revision": "fx-v1", "commit": git(ws, "rev-parse", "fx-v1^{commit}"),
+    v1 = git(ws, "rev-parse", "fx-v1^{commit}")
+    R["approvals"] = [{"kind": "confirmation", "revision": v1, "tag": "fx-v1", "commit": v1,
                        "scope": "stated part, marks, condition list, topic list", "names": "all shown at the revision",
                        "except": [], "input": "confirm.txt", "span": span(CONFIRM_WORDS + "\n", CONFIRM_WORDS),
                        "words": CONFIRM_WORDS, "who": "project authority", "when": "2026-12-02", "where": "chat", "shown": "V1"}]

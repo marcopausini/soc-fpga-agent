@@ -128,7 +128,7 @@ class RulesChecksStatus(unittest.TestCase):
     def test_check_list(self):
         p = run(clean_ws(), "check", "--list")
         ks = [x.split()[0] for x in lines(p)]
-        self.assertEqual(ks, [f"K{n:02d}" for n in range(1, 24)])
+        self.assertEqual(ks, [f"K{n:02d}" for n in range(1, 29)])
 
     def test_status_scoped_and_unknown_scope_refused(self):
         ws = clean_ws()

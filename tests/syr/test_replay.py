@@ -13,6 +13,9 @@ import model as M  # noqa: E402
 import views as V  # noqa: E402
 
 
+# Pinned to revision 3 (evaluation amendment A8, WI-010): EC-04 is run with the tool at revision 3 (`c1b7e82`), never again
+# at revision 4; the replay's expected counts and views are those of process.md@9e3275f.
+@unittest.skip("EC-04 is pinned to the tool at revision 3 (c1b7e82; evaluation amendment A8)")
 @unittest.skipUnless(replay.TRIAL.is_dir() and replay.SRC.is_file(), "trial 2 data or SFU source not beside soc-fpga-agent")
 class EC04Replay(unittest.TestCase):
     @classmethod

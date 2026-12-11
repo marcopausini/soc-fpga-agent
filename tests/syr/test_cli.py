@@ -11,7 +11,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(HERE / "fixtures"))
 import build  # noqa: E402
-from test_checks_states import clean_ws, find, mutate, release, run  # noqa: E402
+from test_checks_states import clean_ws, find, mutate, new_issue, release, run  # noqa: E402
 import store  # noqa: E402
 import readings as RD  # noqa: E402
 import model as M  # noqa: E402
@@ -19,6 +19,11 @@ import model as M  # noqa: E402
 ENG = HERE.parents[2] / "soc-fpga-engineering"
 os.environ.setdefault("SYR_METHODOLOGY_REPO", str(ENG))
 W = build.W
+
+
+ADM = {"admissible": [{"label": "a", "text": "a text", "changes": [{"ref": "R-0a01", "how": "change text"}], "open": False},
+                      {"label": "b", "text": build.DEFER, "changes": [{"ref": "R-0a01", "how": "nothing"}], "open": True}],
+       "recommended": {"label": "b", "rationale": "r"}}
 
 
 def jl(*rows):
@@ -41,7 +46,7 @@ class Refusals(unittest.TestCase):
 
     def test_offer_with_issue_not_deferred(self):
         ws = clean_ws()
-        mutate(ws, lambda X, w: find(X["issues"], id="I-0004").update(answer=None, status="open"))
+        mutate(ws, lambda X, w: find(X["issues"], id="I-0004").update(acts=[], status="open"))
         build.git(ws, "tag", "-a", "fx-offer-2", "-m", "x")
         self.refused(release(ws, words="I approve scope all at fx-offer-2.", tag="fx-offer-2"), "I-0004 holds or proposes")
 
@@ -60,7 +65,7 @@ class Refusals(unittest.TestCase):
 
     def test_release_on_missing_tag(self):
         ws = clean_ws()
-        self.refused(release(ws, words="I approve all at fx-none.", tag="fx-none"), "no tag fx-none")
+        self.refused(release(ws, words="I approve all at fx-none.", tag="fx-none"), "no revision fx-none")
 
     def test_release_accepted_and_written_once(self):
         ws = clean_ws()
@@ -75,7 +80,7 @@ class Refusals(unittest.TestCase):
         self.refused(p, "do not name the revision")
         (Path(ws) / "syr/inputs/c3.txt").write_text("Fine for fx-v1.")
         p = run(ws, "confirm", "--tag", "fx-v1", "--input", "c3.txt", "--span", "0:15", "--who", "pa", "--when", "d")
-        self.refused(p, "neither the rows nor `all`")
+        self.refused(p, "neither the rows nor")
         p = run(ws, "confirm", "--tag", "fx-v1", "--input", "c3.txt", "--span", "0:15", "--who", "pa", "--when", "d",
                 "--rows", "REF input")
         self.refused(p, "do not name the rows")
@@ -107,7 +112,7 @@ class Refusals(unittest.TestCase):
                          "--where", "chat", "--deferral", "the review"), "not in the span")
         p = run(ws, "answer", "I-0001", "--input", "a2.txt", "--span", "0:15", "--who", "pa", "--when", "d", "--where", "chat")
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(store.load(ws)["ISS"]["I-0001"]["answer"]["words"], "I-0001: chosen.")
+        self.assertEqual(M.answer_words(store.load(ws)["ISS"]["I-0001"]), "I-0001: chosen.")
         self.refused(run(ws, "answer", "I-0001", "--input", "a2.txt", "--span", "0:15", "--who", "pa", "--when", "d",
                          "--where", "chat"), "already holds an answer")
 
@@ -117,7 +122,7 @@ class Refusals(unittest.TestCase):
         (Path(ws) / "syr/inputs/a3.txt").write_text(words + "\n")
         p = run(ws, "answer", "I-0001", "--input", "a3.txt", "--span", f"0:{len(words)}", "--who", "pa", "--when", "d", "--where", "c")
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(store.load(ws)["ISS"]["I-0001"]["answer"]["words"], words)
+        self.assertEqual(M.answer_words(store.load(ws)["ISS"]["I-0001"]), words)
 
 
 class Put(unittest.TestCase):
@@ -144,27 +149,31 @@ class Put(unittest.TestCase):
         self.assertEqual(after["SRC-FX"]["marks"], [])
         self.assertNotIn("file", after["SRC-HELD"])
 
-    def test_a_row_is_dropped_only_by_an_applied_answer(self):
-        """L3 run, F-cf2d: an answer drops a row; the row stays recorded, `dropped`, and leaves checks and views."""
+    def test_a_row_is_withdrawn_only_by_an_applied_answer(self):
+        """L3 run, F-cf2d; §4.2 rev 4 (G1-13): an answer withdraws a row; the row stays recorded, `withdrawn` with its issue,
+        and leaves checks and views. A record of revision 3 (`dropped`) is read as `withdrawn` and flagged by K21."""
         ws = clean_ws()
-        mutate(ws, lambda X, w: X["issues"].append({
-            "id": "I-0d0d", "question": "Is the spare row a row?", "family": "row", "who_can_answer": "PA",
-            "items": [{"ref": "context:clock source", "as": "question"}], "status": "answered", "analysis": "(a) drop; (b) left open or deferred.",
-            "answer": {"words": "drop it", "input": "syr/inputs/x.md", "span": "0:7", "who": "PA", "when": "d", "where": "w", "deferral": None},
-            "closed_how": None, "proposes": None, "by": W}))
-        row = dict(store.load(ws)["CTX"]["clock source"], status="dropped")
+        (Path(ws) / "syr/inputs/x.txt").write_text("drop it")
+        mutate(ws, lambda X, w: X["issues"].append(new_issue(
+            "I-0d0d", [{"ref": "context:clock source", "as": "question"}], question="Is the spare row a row?",
+            acts=[{"act": "answer", "words": "drop it", "input": "x.txt", "span": [0, 7], "who": "PA", "when": "d", "where": "w"}])))
+        row = dict(store.load(ws)["CTX"]["clock source"], status="withdrawn")
         p = run(ws, "put", "context", stdin=jl(row))
         self.assertNotEqual(p.returncode, 0)
         self.assertIn("only by applying an answer", p.stderr)
         p = run(ws, "put", "context", "--issue", "I-0d0d", "--activity", "A13", stdin=jl(dict(row, issue="I-0d0d")))
         self.assertEqual(p.returncode, 0, p.stderr)
-        self.assertEqual(store.load(ws)["CTX"]["clock source"]["status"], "dropped")
+        self.assertEqual(store.load(ws)["CTX"]["clock source"]["status"], "withdrawn")
         R = store.load(ws)
         self.assertNotIn("clock source", [c["name"] for c in M.live_rows(R)["context"]])
         import checks as C
-        self.assertIn(("I-0d0d", "context:clock source dropped"), C.run(ws, R)["K01"], "an issue not closed still asks")
+        self.assertIn(("I-0d0d", "context:clock source withdrawn"), C.run(ws, R)["K01"], "an issue not closed still asks")
         mutate(ws, lambda X, w: find(X["issues"], id="I-0d0d").update(status="closed", closed_how="applied"))
         self.assertEqual([x for x in C.run(ws, store.load(ws))["K01"] if x[0] == "I-0d0d"], [], "a closed issue may name it")
+        mutate(ws, lambda X, w: find(X["context"], name="clock source").update(status="dropped"))
+        R = store.load(ws)
+        self.assertEqual(R["CTX"]["clock source"]["status"], "withdrawn")
+        self.assertTrue(any("form of revision 3" in why for _, why in C.run(ws, R)["K21"]))
 
     def test_put_refuses_words_not_verbatim_and_answers(self):
         ws = clean_ws()
@@ -172,8 +181,8 @@ class Put(unittest.TestCase):
                                              "by": W}))
         self.assertIn("not verbatim", p.stderr)
         i = dict(store.load(ws)["ISS"]["I-0001"])
-        i["answer"] = {"words": "x"}
-        self.assertIn("written by `answer` only", run(ws, "put", "issues", stdin=jl(i)).stderr)
+        i["acts"] = [{"act": "answer", "words": "x"}]
+        self.assertIn("is written by `answer` only", run(ws, "put", "issues", stdin=jl(i)).stderr)
 
     def test_put_refuses_requirement_on_unclassified_statement(self):
         ws = clean_ws()
@@ -224,7 +233,10 @@ class Put(unittest.TestCase):
 
     def test_finding_kind(self):
         ws = clean_ws()
-        f = {"id": "F-0001", "rule": "SYR.R14", "items": ["FX-1-5"], "what": "no field to depend on", "items_not_done": False, "by": W}
+        f = {"id": "F-0001", "owner": "Method Engineering", "owner_id": "MF-99", "rule": "SYR.R14", "items": ["FX-1-5"],
+             "what": "no field to depend on", "by": W}
+        self.assertIn("owner None", run(ws, "put", "finding", stdin=jl({**f, "owner": None})).stderr)
+        self.assertIn("derived state", run(ws, "put", "finding", stdin=jl({**f, "items_not_done": True})).stderr)
         self.assertIn("`by` with role", run(ws, "put", "finding", stdin=jl({**f, "by": {"role": "writer"}})).stderr)
         p = run(ws, "put", "finding", stdin=jl(f))
         self.assertEqual(p.returncode, 0, p.stderr)
@@ -417,12 +429,14 @@ class Packets(unittest.TestCase):
         """L3 run: V2 of 42 blocks is 826 KB; a batch names its issues and keeps V2's order."""
         ws = clean_ws()
         import views as V
+        mutate(ws, lambda X, w: X["issues"] + [X["issues"].append(new_issue(f"I-00e{n}", [{"ref": "R-0a01", "as": "question"}]))
+                                               for n in range(3)])
         R = store.load(ws)
-        allb = [b["issue"] for b in V.v2_blocks(R)]
-        pick = list(reversed(allb[:2]))
-        v = V.build(ws, R, "V2", "fx-offer", "ids:" + ",".join(pick))
-        self.assertEqual([b["issue"] for b in v["blocks"]], allb[:2])
-        self.assertEqual(v["remaining_blocks"], len(allb) - 2)
+        alld = [d["issues"][0] for d in V.build(ws, R, "V2", "x")["decisions"]]
+        self.assertEqual(len(alld), 4)
+        pick = list(reversed(alld[:2]))
+        v = V.build(ws, R, "V2", "x", "ids:" + ",".join(pick))
+        self.assertEqual([d["issues"][0] for d in v["decisions"]], alld[:2])
 
     def test_context_reading_names_its_own_rows(self):
         """L3 run: the context reader drafts rows by name (README format); the packet cannot list them in advance."""
@@ -607,7 +621,8 @@ class ViewsHistoryAndMore(unittest.TestCase):
                 self.assertEqual(a.returncode, 0, a.stderr)
                 self.assertEqual(a.stdout, b.stdout)
                 j = json.loads(a.stdout)
-                self.assertEqual(j["revision"], "fx-offer")
+                self.assertEqual(j["revision"], store.resolve(ws, "fx-offer"))  # the full identifier (§9.2, G1-17)
+                self.assertEqual(j["methodology"], build.METH)
                 self.assertIn("count", j)
         v3 = json.loads(run(ws, "view", "V3", "--tag", "fx-offer", "--format", "json").stdout)
         ids = [r["id"] for s in v3["sections"] for r in s["requirements"]]
@@ -616,19 +631,20 @@ class ViewsHistoryAndMore(unittest.TestCase):
         md = run(ws, "view", "V3", "--tag", "fx-offer").stdout
         self.assertIn("- **held by I-0004** · R-0a02 · The output power", md)  # state before text (SYR.R41)
         v2 = json.loads(run(ws, "view", "V2", "--tag", "fx-offer", "--format", "json").stdout)
-        self.assertEqual(v2["count"], 4)
-        rel = [b["releases_count"] for b in v2["blocks"]]
-        self.assertEqual(rel, sorted(rel, reverse=True))  # ordered by what an answer releases
-        self.assertEqual(find(v2["blocks"], issue="I-0003")["proposal"]["text"], "Where mode is B, the UNIT shall output at ⟨value: I-0003⟩.")
-        self.assertTrue(all(it["content"] is not None for b in v2["blocks"] for it in b["items"]))
+        self.assertEqual(v2["count"], 1)  # the deferred issues are listed apart, not put (§9.3 V2)
+        self.assertEqual([d["issues"] for d in v2["decisions"]], [["I-0001"]])
+        self.assertEqual([x["issue"] for x in v2["apart"]["deferred"]], ["I-0002", "I-0003", "I-0004"])
+        self.assertTrue(all(w["resolves"] for d in v2["decisions"] for b in d["blocks"] for w in b["words"]))
         v6 = json.loads(run(ws, "view", "V6", "--tag", "fx-offer", "--format", "json").stdout)
         self.assertEqual(v6["count"], len(v6["items"]))
-        self.assertEqual({r["id"] for r in v6["items"]}, {"R-0a01", "R-0a02", "R-0a03"})
+        self.assertEqual({r["id"] for r in v6["items"]}, {"R-0a01", "R-0a02", "R-0a03", "I-0005"})
         v5 = json.loads(run(ws, "view", "V5", "--tag", "fx-offer", "--format", "json").stdout)
         self.assertEqual(v5["count"], 0)
         self.assertEqual(v5["counts"]["proposed"], 1)
         v1 = json.loads(run(ws, "view", "V1", "--tag", "fx-offer", "--format", "json").stdout)
-        self.assertEqual(v1["per_interface"]["REF input"][0]["requirements"], ["R-0a01"])
+        self.assertEqual(v1["per_interface"]["REF input"], {"interface characteristics": 1, "external constraints": 0,
+                                                            "assumptions": 0, "requirement parts": 1, "reading items": 0,
+                                                            "requirements citing them": 1})  # §9.3 V1, by count (G1-03)
 
     def test_v6_after_a_release(self):
         ws = clean_ws()
@@ -732,8 +748,8 @@ class Settlement(unittest.TestCase):
         ws = clean_ws()
         mutate(ws, lambda X, w: X["issues"].append({
             "id": "I-0010", "question": "q", "family": "f", "status": "closed", "closed_how": "nothing in question",
-            "items": [{"ref": "FX-1-5", "words": ["uses an FPGA"], "as": "question"}], "proposes": None,
-            "analysis": "left open or deferred", "answer": None, "by": W}))
+            "items": [{"ref": "FX-1-5", "words": ["uses an FPGA"], "as": "question"}], "proposes": [], "closed_on": ["FX-1-5"],
+            "analysis": "left open or deferred", "acts": [], "by": W}))
         rev = build.git(ws, "rev-parse", "HEAD")
         build.reading(ws, "source-2", "source", rev, build.SR, [
             {"item": "FX-1-2.2", "required": [{"words": "driven by the clock source", "entity": "REF input"}], "undecided": []},
@@ -757,13 +773,13 @@ class Settlement(unittest.TestCase):
                              "FX-1-6": "no `open` part on these words"})
         # reader-only: the requirement part added, marked; the writer's context part on the same words not yet cut
         self.put(ws, "parts", {"statement": "FX-1-2.2", "words": ["The REF input is driven by the clock source."], "type": "context",
-                               "kind": "interface condition", "names": ["REF input"], "by": W},
+                               "kind": "interface characteristic", "names": ["REF input"], "by": W},
                  {"statement": "FX-1-2.2", "words": ["driven by the clock source"], "type": "requirement", "ground": "external need",
                   "names": ["REF input"], "added_by_reading": "source-2", "by": W})
         f = {x[0]: x[1].split(" — ")[-1] for x in self.k23(ws)}
         self.assertEqual(f["FX-1-2.2"], "the writer's part of another type on these words is not cut")
         self.put(ws, "parts", {"statement": "FX-1-2.2", "words": ["The REF input is"], "type": "context",
-                               "kind": "interface condition", "names": ["REF input"], "by": W},
+                               "kind": "interface characteristic", "names": ["REF input"], "by": W},
                  {"statement": "FX-1-2.2", "words": ["driven by the clock source"], "type": "requirement", "ground": "external need",
                   "names": ["REF input"], "added_by_reading": "source-2", "by": W})
         # undecided: an `open` part, then its issue
@@ -773,8 +789,8 @@ class Settlement(unittest.TestCase):
                          {"FX-1-6": "the `open` part has no issue that is not closed"})
         self.put(ws, "issues", {"id": "I-0011", "question": "What does the figure show of the clock?", "family": "undecided by the reading",
                                 "items": [{"ref": "FX-1-6", "words": ["shows the clock"], "as": "question"}], "status": "open",
-                                "analysis": "(a) context; (b) left open or deferred. Recommendation: (b).", "answer": None,
-                                "closed_how": None, "proposes": None, "by": W})
+                                "analysis": "(a) context; (b) left open or deferred. Recommendation: (b).",
+                                **ADM, "closed_how": None, "proposes": [], "by": W})
         self.assertEqual(self.k23(ws), [])
         # writer-only words are removed only by an answer
         self.put(ws, "parts", {"statement": "FX-1-4", "words": ["5 dBm"], "type": "requirement", "ground": "external need",
@@ -796,7 +812,7 @@ class Settlement(unittest.TestCase):
         self.put(ws, "issues", {"id": "I-0012", "question": "Both texts of R-0a01?", "family": "requirement reading",
                                 "items": [{"ref": "R-0a01", "as": "question"}], "status": "open",
                                 "analysis": "(a) first text; (b) second text; (c) left open or deferred. Recommendation: (c).",
-                                "answer": None, "closed_how": None, "proposes": None, "by": W})
+                                **ADM, "closed_how": None, "proposes": [], "by": W})
         self.put(ws, "settlements", {**S, "settled": "issue I-0012"}, extra=("--activity", "A9"))
         self.assertEqual(self.k23(ws), [])
 
@@ -819,9 +835,7 @@ class Release(unittest.TestCase):
     def test_held_after_release_is_outside_and_listed(self):
         ws = clean_ws()
         self.assertEqual(release(ws).returncode, 0)
-        mutate(ws, lambda X, w: X["issues"].append({"id": "I-000b", "question": "q", "family": "f", "status": "open",
-                                                    "items": [{"ref": "R-0a01", "as": "question"}], "proposes": None,
-                                                    "analysis": "left open or deferred", "answer": None, "closed_how": None, "by": W}))
+        mutate(ws, lambda X, w: X["issues"].append(new_issue("I-000b", [{"ref": "R-0a01", "as": "question"}])))
         import model as M
         self.assertEqual(set(M.approved(str(ws), store.load(ws))), {"R-0a03"})
         build.git(ws, "tag", "-a", "fx-held", "-m", "h")
@@ -832,7 +846,8 @@ class Release(unittest.TestCase):
         ws = clean_ws()
         for how in ("source answers", "same items", "nothing in question"):
             with self.subTest(closed_how=how):
-                mutate(ws, lambda X, w: find(X["issues"], id="I-0001").update(status="closed", closed_how=how))
+                mutate(ws, lambda X, w: find(X["issues"], id="I-0001").update(status="closed", closed_how=how, closed_on=["FX-1-5"]))
                 build.git(ws, "tag", "-a", f"fx-{how.replace(' ', '-')}", "-m", how)
                 v6 = json.loads(run(ws, "view", "V6", "--tag", f"fx-{how.replace(' ', '-')}", "--format", "json").stdout)
-                self.assertEqual(find(v6["items"], id="I-0001"), {"state": "closed without an answer", "id": "I-0001", "change": how})
+                x = find(v6["items"], id="I-0001")
+                self.assertEqual((x["state"], x["change"], x["rests_on"]), ("closed", f"closed without an answer: {how}", ["FX-1-5"]))

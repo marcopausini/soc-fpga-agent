@@ -61,20 +61,17 @@ def m_K04(X, ws):
 def m_K05(X, ws): find(X["requirements"], id="R-0a01")["citations"].append(
     {"statement": "FX-1-2.2", "words": ["The REF input is driven by the clock source."], "role": "from"})
 def m_K06(X, ws): find(X["parts"], statement="FX-1-4").update(ground="imposed", names=[])
-def m_K07(X, ws): find(X["issues"], id="I-0001").update(status="closed", closed_how="nothing in question")
+def m_K07(X, ws): find(X["parts"], statement="FX-1-6").update(type="open")
 def m_K08(X, ws): find(X["context"], name="REF input")["far_end"] = None
 def m_K09(X, ws):
     find(X["context"], name="RF output")["status"] = "undecided"
-    X["issues"].append({"id": "I-0007", "question": "Which port?", "family": "port", "who_can_answer": "HW",
-                        "items": [{"ref": "context:RF output.port", "as": "question"}], "status": "open",
-                        "analysis": "(a) RF port; (b) left open or deferred. Recommendation: (b).", "answer": None,
-                        "closed_how": None, "proposes": None, "by": build.W})
+    X["issues"].append(new_issue("I-0007", [{"ref": "context:RF output.port", "as": "question"}], question="Which port?"))
 def m_K10(X, ws):
     i = copy.deepcopy(find(X["issues"], id="I-0003"))
-    i.update(id="I-0008", answer=None, status="open")
+    i.update(id="I-0008", acts=[], status="open")
     X["issues"].append(i)
 def m_K11(X, ws): find(X["requirements"], id="R-0a01")["text"] = "The UNIT shall accept a 10 MHz reference at the ⟨REF input: I-0001⟩."
-def m_K12(X, ws): find(X["issues"], id="I-0001")["items"].append({"ref": "context:REF input.governing", "as": "rests"})
+def m_K12(X, ws): find(X["issues"], id="I-0001")["recommended"]["rationale"] = ""
 def m_K13(X, ws): find(X["requirements"], id="R-0a01")["text"] = "The UNIT shall accept a 10 MHz reference at the REF input and shall lock."
 def m_K14(X, ws): find(X["requirements"], id="R-0a02")["text"] = "The output power of the UNIT shall be 5 dBm as R-0a03."
 def m_K15(X, ws):
@@ -84,15 +81,38 @@ def m_K15(X, ws):
     p.write_text("".join(json.dumps(r) + "\n" for r in rows))
 def m_K16(X, ws): X["names"] = [n for n in X["names"] if n["name"] != "Output power"]
 def m_K17(X, ws): X["sources"][0]["superseded_by"] = "SRC-FX2"
-def m_K18(X, ws): find(X["issues"], id="I-0002")["answer"]["words"] = "I-0002: defer."
-def m_K19(X, ws): X["approvals"][0]["commit"] = build.git(ws, "rev-parse", "HEAD")
-def m_K20(X, ws): find(X["issues"], id="I-0001")["analysis"] = "(a) given; (b) chosen. Recommendation: (a)."
+def m_K18(X, ws): find(X["issues"], id="I-0002")["acts"][0]["words"] = "I-0002: defer the hardware review."
+def m_K19(X, ws): X["approvals"][0]["tag"] = "fx-read"
+def m_K20(X, ws): del find(X["issues"], id="I-0001")["admissible"][0]["changes"]  # an answer without what it changes
 def m_K21(X, ws): find(X["parts"], statement="FX-1-1")["type"] = "maybe"
 def m_K23(X, ws):
     p = Path(ws) / "syr/records/readings/source-1.jsonl"
     rows = [json.loads(x) for x in p.read_text().splitlines()]
     next(r for r in rows if r.get("item") == "FX-1-6")["undecided"] = ["shows the clock"]
     p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+def m_K24(X, ws): find(X["issues"], id="I-0005")["dispositions"] = []
+def m_K25(X, ws): find(X["issues"], id="I-0002")["acts"][0]["conditions"] = []
+def m_K26(X, ws): X["findings"].append({"id": "F-0001", "owner": "Method Engineering", "owner_id": "", "rule": "§5.2",
+                                        "what": "w", "items": ["FX-1-5"], "by": build.W})
+def m_K27(X, ws): X["start"][0]["revision"] = "6860ab8"
+def m_K28(X, ws):
+    p = Path(ws) / "syr/records/readings/source-1.jsonl"
+    rows = [json.loads(x) for x in p.read_text().splitlines()]
+    rows[0]["occasion"] = {"kind": "verification failed"}
+    p.write_text("".join(json.dumps(r) + "\n" for r in rows))
+
+
+def new_issue(iid, items, status="open", question="q", **kw):
+    """An issue in the form of revision 4 with no act: admissible answers, one marked open, the recommendation (§8.1)."""
+    i = {"id": iid, "question": question, "family": "f", "who_can_answer": "HW lead", "items": items, "status": status,
+         "analysis": "the agent's analysis",
+         "admissible": [{"label": "a", "text": "a value", "changes": [{"ref": items[0]["ref"], "how": "nothing"}], "open": False},
+                        {"label": "b", "text": build.DEFER, "changes": [{"ref": items[0]["ref"], "how": "nothing"}], "open": True}],
+         "recommended": {"label": "b", "rationale": "r"}, "acts": [], "closed_how": None, "proposes": [], "by": build.W}
+    i.update(kw)
+    return i
+
+
 def m_K22(X, ws):
     p = Path(ws) / "sources/doc.html"
     p.write_text(p.read_text().replace("FPGA to process", "FPGA to handle"))
@@ -128,9 +148,8 @@ class EC03States(unittest.TestCase):
         ws = clean_ws()
 
         def f(X, ws):
-            X["issues"].append({"id": "I-0009", "question": "q", "family": "f", "items": issue_items, "status": status,
-                                "analysis": "left open or deferred", "answer": None, "closed_how": None, "proposes": None,
-                                "by": build.W, **({"closed_how": "nothing in question"} if status == "closed" else {})})
+            X["issues"].append(new_issue("I-0009", issue_items, status,
+                                         **({"closed_how": "nothing in question"} if status == "closed" else {})))
         R = mutate(ws, f)
         return {r for r, iids in M.held(R).items() if "I-0009" in iids}
 
@@ -157,10 +176,9 @@ class EC03States(unittest.TestCase):
 
         def f(X, w):
             find(X["context"], name="REF input").update(port="not stated", far_end="not stated")
-            X["issues"].append({"id": "I-0009", "question": "Which port and far end?", "family": "f", "status": "open",
-                                "items": [{"ref": "context:REF input.port", "as": "question"},
-                                          {"ref": "context:REF input.far_end", "as": "question"}],
-                                "analysis": "left open or deferred", "answer": None, "closed_how": None, "proposes": None, "by": build.W})
+            X["issues"].append(new_issue("I-0009", [{"ref": "context:REF input.port", "as": "question"},
+                                                    {"ref": "context:REF input.far_end", "as": "question"}],
+                                         question="Which port and far end?"))
         R = mutate(ws, f)
         self.assertNotIn("I-0009", [i for v in M.held(R).values() for i in v])
         self.assertEqual(C.run(ws, R)["K07"], [])  # each `not stated` field carries its issue
@@ -347,7 +365,7 @@ class EC03States(unittest.TestCase):
 
     def test_offer_blocked_by_answer_not_applied(self):
         ws = clean_ws()
-        R = mutate(ws, lambda X, w: find(X["issues"], id="I-0005").update(status="answered", closed_how=None))
+        R = mutate(ws, lambda X, w: find(X["issues"], id="I-0005").update(status="open", closed_how=None))
         self.assertTrue(any("waits to be applied" in w for w in syr.offer_blockers(str(ws), R, "all", None)))
 
     def test_offer_blocked_by_reading_not_current(self):
@@ -357,17 +375,14 @@ class EC03States(unittest.TestCase):
 
     def test_offer_blocked_by_issue_without_deferral(self):
         ws = clean_ws()
-        R = mutate(ws, lambda X, w: X["issues"].append({"id": "I-000a", "question": "q", "family": "f", "status": "open",
-                                                        "items": [{"ref": "R-0a01", "as": "question"}], "proposes": None,
-                                                        "analysis": "left open or deferred", "answer": None, "closed_how": None,
-                                                        "by": build.W}))
+        R = mutate(ws, lambda X, w: X["issues"].append(new_issue("I-000a", [{"ref": "R-0a01", "as": "question"}])))
         self.assertTrue(any("I-000a" in w for w in syr.offer_blockers(str(ws), R, "all", None)))
 
     def test_finding_with_items_not_done_blocks(self):
         ws = clean_ws()
-        R = mutate(ws, lambda X, w: X["findings"].append({"id": "F-0001", "rule": "SYR.R14", "items": ["FX-1-5"],
-                                                          "what": "rule could not be applied", "items_not_done": True,
-                                                          "by": build.W}))
+        R = mutate(ws, lambda X, w: X["findings"].append({"id": "F-0001", "owner": "Method Engineering", "owner_id": "MF-99",
+                                                          "rule": "SYR.R14", "items": ["FX-1-5"],
+                                                          "what": "rule could not be applied", "by": build.W}))
         self.assertTrue(any("F-0001" in w for w in syr.offer_blockers(str(ws), R, "all", None)))
 
     def test_units_cut(self):

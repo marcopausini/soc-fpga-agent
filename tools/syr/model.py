@@ -16,6 +16,236 @@ def not_closed(i):
     return i.get("status") != "closed"
 
 
+# ---- an issue's acts, disposition and resolution (process.md §2, §3.1, §8.3; G1-18, G1-19, G1-23)
+
+ACTS = ("answer", "deferral", "forwarding")
+DISPOSITION = {None: "none", "answer": "answered", "deferral": "deferred", "forwarding": "forwarded"}
+
+
+def acts(i):
+    return list(i.get("acts") or [])
+
+
+def last_act(i):
+    a = acts(i)
+    return a[-1] if a else None
+
+
+def disposition(i):
+    """What the project authority last did with the issue: none, answered, deferred, forwarded (derived, never recorded)."""
+    a = last_act(i)
+    return DISPOSITION[a.get("act") if a else None]
+
+
+def answer_of(i):
+    """The answer of the issue (its last act, where that is an answer), or None; a deferral is no answer."""
+    a = last_act(i)
+    return a if a and a.get("act") == "answer" else None
+
+
+def answer_words(i):
+    return (answer_of(i) or {}).get("words")
+
+
+def answer_waits(i):
+    """An answer recorded and not applied (§9.1 selection 7)."""
+    return not_closed(i) and answer_of(i) is not None
+
+
+def proposals(i):
+    p = i.get("proposes")
+    if not p:
+        return []
+    return [p] if isinstance(p, dict) else list(p)
+
+
+def admissible(i):
+    return list(i.get("admissible") or [])
+
+
+def open_answer(i):
+    """The admissible answer marked as leaving the issue open or deferring it (§8.1: the mark, not the words, is read)."""
+    return next((x for x in admissible(i) if x.get("open") is True), None)
+
+
+def chosen(R, i):
+    """The admissible answer the issue's answer names (`chosen`), or the recommended one for words "as recommended"."""
+    a = answer_of(i)
+    lab = (a or {}).get("chosen")
+    return next((x for x in admissible(i) if x.get("label") == lab), None) if lab else None
+
+
+# conditions for reconsideration the records can show (§8.3); `authority states` and `taken up again` occur only by a later
+# act of the authority, which V2 lists on every batch
+CONDITION_KINDS = ("document received", "source version", "answer", "statement classified", "authority states",
+                   "taken up again")
+
+
+def condition_occurred(R, c):
+    k, ref = c.get("kind"), c.get("ref")
+    if k == "document received":
+        return any(s.get("id") == ref and s.get("file") for s in R["sources"])
+    if k == "source version":
+        return any(s.get("id") == ref and s.get("superseded_by") for s in R["sources"])
+    if k == "answer":
+        i = R["ISS"].get(ref)
+        return bool(i and answer_of(i))
+    if k == "statement classified":
+        return ref in R["PARTS"]
+    return False
+
+
+def reconsider(R, i):
+    """The conditions for reconsideration of a deferred or forwarded issue that have occurred."""
+    a = last_act(i)
+    if not a or a.get("act") not in ("deferral", "forwarding") or not not_closed(i):
+        return []
+    return [c for c in a.get("conditions") or [] if condition_occurred(R, c)]
+
+
+def waits_for(R, i):
+    """The issue this one waits for (§8.4 "Waiting"): its analysis gives an answer of its own for some admissible answers of
+    another issue not closed and none for others."""
+    f = i.get("follows")
+    if not f or not not_closed(i):
+        return None
+    o = R["ISS"].get(f.get("issue"))
+    if not o or not not_closed(o):
+        return None
+    vals = list((f.get("map") or {}).values())
+    return o["id"] if vals and any(v is None for v in vals) and any(v is not None for v in vals) else None
+
+
+def decisions(R, issues=None):
+    """Issues put as one decision (§8.4 "One decision for several issues"): connected by `same_decision`; each group sorted."""
+    ids = [i["id"] for i in (issues if issues is not None else R["issues"])]
+    parent = {x: x for x in ids}
+
+    def root(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]
+            x = parent[x]
+        return x
+    for x in ids:
+        for d in R["ISS"][x].get("same_decision") or []:
+            if d.get("issue") in parent:
+                parent[root(x)] = root(d["issue"])
+    groups = {}
+    for x in ids:
+        groups.setdefault(root(x), []).append(x)
+    return sorted((sorted(g) for g in groups.values()), key=lambda g: g[0])
+
+
+# what an admissible answer changes, each change {ref, how} (§8.1); the class of a decision is derived from them (§8.4
+# "Consequential or routine"): a change of the context, the condition list, a start condition or the set of requirements is
+# consequential, and so is any change of an approved item
+CONSEQUENTIAL_HOW = ("write", "withdraw", "change text", "change value", "change condition", "change method",
+                     "accept proposal", "make requirement part", "end requirement part", "add row", "change row",
+                     "withdraw row", "change condition row", "change start condition", "change source")
+ROUTINE_HOW = ("record ground", "record kind", "disposition", "reject proposal", "defer", "forward", "confirm", "nothing")
+HOW = CONSEQUENTIAL_HOW + ROUTINE_HOW
+
+
+def consequential(R, i, approved_ids=()):
+    """True or False by the changes the analysis records for the recommended answer; None where it records none (not
+    derivable: the analysis lacks what §8.1 asks)."""
+    rec = (i.get("recommended") or {}).get("label")
+    x = next((a for a in admissible(i) if a.get("label") == rec), None)
+    if x is None or "changes" not in x:
+        return None
+    return any(ch.get("how") in CONSEQUENTIAL_HOW or (ch.get("ref") in approved_ids and ch.get("how") not in ("nothing", "confirm"))
+               for ch in x.get("changes") or [])
+
+
+def may_change_set(i):
+    """A decision one of whose admissible answers would change the set of requirements or the context (its block says so;
+    "as recommended" does not reach it, §8.4 "Answering")."""
+    return any(ch.get("how") in CONSEQUENTIAL_HOW for a in admissible(i) for ch in a.get("changes") or [])
+
+
+# ---- finding references (§3.1, §8.2, §10; G1-20)
+
+def settled(f):
+    s = f.get("settled_by") or {}
+    return bool(s.get("revision") and s.get("record"))
+
+
+def items_not_done(R):
+    """{item: finding ids}: the items a finding reference not settled names (§10)."""
+    out = {}
+    for f in R["findings"]:
+        if settled(f):
+            continue
+        named = f.get("items_not_done") if "items_not_done" in f else f.get("items")
+        for x in named or []:
+            out.setdefault(x, []).append(f["id"])
+    return out
+
+
+# ---- current type, kind and ground of a part (§2 "Disposition (of an item)"; G1-07, G1-08)
+
+def current_parts(R):
+    """{statement: [parts]} with each part's current type, kind and ground: those of its last disposition, by the issues
+    closed by an answer in record order, else those of its classification. A disposition on some of a part's words gives
+    those words their own piece; the recorded part is never changed. Each piece keeps `recorded` (its classification)."""
+    if "_CUR" in R:
+        return R["_CUR"]
+    disp = []
+    for i in R["issues"]:
+        if i.get("status") == "closed" and answer_of(i):
+            for d in i.get("dispositions") or []:
+                if ref_kind(str(d.get("ref", ""))) == "statement":
+                    disp.append((i["id"], d))
+    out = {}
+    for sid, ps in R["PARTS"].items():
+        ds = [(iid, d) for iid, d in disp if d.get("ref") == sid]
+        if not ds:
+            out[sid] = ps
+            continue
+        s = R["S"].get(sid)
+        res = []
+        for p in ps:
+            pieces = [dict(p, recorded={k: p.get(k) for k in ("type", "kind", "ground")})]
+            for iid, d in ds:
+                dw = words_of(d)
+                nxt = []
+                for piece in pieces:
+                    if not overlaps(s, words_of(piece), dw) or d.get("disposition") == "stands":
+                        nxt.append(piece)  # a disposition `stands` changes nothing of the part
+                        continue
+                    new = dict(piece, disposed_by=iid, disposition=d.get("disposition"))
+                    if d.get("disposition") == "changed":
+                        for k in ("type", "kind", "ground", "names"):
+                            if k in d:
+                                new[k] = d[k]
+                        if new.get("type") != "requirement":
+                            new["ground"] = None
+                        if new.get("type") != "context":
+                            new["kind"] = None
+                    if not dw or _covers(s, dw, words_of(piece)):
+                        nxt.append(new)
+                    else:
+                        new["words"] = list(dw)
+                        new.pop("at", None)
+                        nxt += [piece, new]
+                pieces = nxt
+            res += pieces
+        out[sid] = res
+    R["_CUR"] = out
+    return out
+
+
+def _covers(s, a, b):
+    A, B = store.spans(s, a), store.spans(s, b)
+    if not A or not B:
+        return all(any(y in x for x in a) for y in b)
+    return all(any(x0 <= y0 and y1 <= x1 for x0, x1 in A) for y0, y1 in B)
+
+
+def cur(R, sid):
+    return current_parts(R).get(sid, [])
+
+
 def ref_kind(ref):
     if ref.startswith("context:"):
         return "context"
@@ -92,7 +322,7 @@ def held(R):
                     hit = any(holds_name(cited_words(R, r), n) for n in names)
                     for c in r.get("citations") or []:
                         if c.get("role") == "from" and c.get("statement"):
-                            for p in R["PARTS"].get(c["statement"], []):
+                            for p in cur(R, c["statement"]):
                                 if overlaps(R["S"].get(c["statement"]), words_of(p), words_of(c)) and row in (p.get("names") or []):
                                     hit = True
                 elif k == "condition":
@@ -105,7 +335,7 @@ def held(R):
 
 
 def proposed(R):
-    return {i["proposes"]["requirement"] for i in R["issues"] if not_closed(i) and i.get("proposes")}
+    return {p.get("requirement") for i in R["issues"] if not_closed(i) for p in proposals(i)}
 
 
 def the_set(R):
@@ -286,7 +516,7 @@ def sel_req(R, rid):
                           "under": [R["S"][h] for sid, _ in cited_with_scope(R, c)[1:] for h in [sid]]})
         else:
             cited.append({"citation": c, "item": next((i for i in R["items"] if item_key(i) == c.get("item")), None)})
-    answers = [{"issue": a, "question": R["ISS"].get(a, {}).get("question"), "answer": R["ISS"].get(a, {}).get("answer")}
+    answers = [{"issue": a, "question": R["ISS"].get(a, {}).get("question"), "answer": answer_of(R["ISS"].get(a, {}))}
                for a in r.get("answers") or []]
     iss = {i["id"]: i for i in issues_on(R, rid)}
     for c in r.get("citations") or []:
@@ -317,7 +547,7 @@ def content_of(R, ref):
         return R["REQ"].get(ref)
     if k == "issue":
         i = R["ISS"].get(ref)
-        return {"issue": ref, "question": i.get("question"), "answer": i.get("answer")} if i else None
+        return {"issue": ref, "question": i.get("question"), "acts": acts(i)} if i else None
     if k == "context":
         row, _, field = ref[8:].partition(".")
         c = R["CTX"].get(row)
@@ -355,8 +585,8 @@ def sel_reverse(R):
     for i in R["issues"]:
         for it in i.get("items") or []:
             out["item->issues"].setdefault(it.get("ref"), []).append(i["id"])
-        if i.get("proposes"):
-            out["requirement->proposing_issue"][i["proposes"]["requirement"]] = i["id"]
+        for p in proposals(i):
+            out["requirement->proposing_issue"][p.get("requirement")] = i["id"]
     return out
 
 
@@ -408,12 +638,14 @@ def jdump(x):
 
 
 def live_rows(R):
-    """R without the context and condition rows an applied answer dropped (status `dropped`); the records keep them."""
-    if not any(c.get("status") == "dropped" for c in R["context"] + R["conditions"]):
+    """R without the context and condition rows an applied answer withdrew (status `withdrawn`, §4.2); the records keep
+    them, with their names."""
+    if not any(c.get("status") == "withdrawn" for c in R["context"] + R["conditions"]):
         return R
     L = dict(R)
-    L["context"] = [c for c in R["context"] if c.get("status") != "dropped"]
-    L["conditions"] = [c for c in R["conditions"] if c.get("status") != "dropped"]
+    L.pop("_CUR", None)
+    L["context"] = [c for c in R["context"] if c.get("status") != "withdrawn"]
+    L["conditions"] = [c for c in R["conditions"] if c.get("status") != "withdrawn"]
     L["CTX"] = {c["name"]: c for c in L["context"]}
     L["COND"] = {c["dimension"]: c for c in L["conditions"]}
     return L

@@ -1,6 +1,7 @@
 """Second and third readings (process.md §7.3): packets (selection 8), submission once, comparison, currency, audit."""
 import json
 import re
+import subprocess
 from pathlib import Path
 
 import model as M
@@ -17,24 +18,30 @@ SHOWN = {
     "source": ("every statement of the scope with its header row, caption and headings; the confirmed context and lists, each row "
                "with its confirmed fields only; the start conditions",
                "the writer's parts, reasons, why_not of rows, unconfirmed rows, issues",
-               "the words the system itself has to make true, with the entity or evidence where one can be named"),
+               "the words the source establishes as an obligation of the system itself, by their own words or their context "
+               "(process.md §5.2, Normative meaning: obligation wording is not needed), with the entity or evidence where one can "
+               "be named; quote each run of words as it stands in the statement's Text, and where a short run (\"and\") occurs "
+               "more than once give its place as `at` [start, end] in characters of the Text"),
     "requirement": ("per requirement: the text, the cited words by role, the header, caption and headings they stand under, the parts of "
-                    "the cited statements (words, type, kind, ground), each answer it cites (question, answer verbatim), a confirmed condition "
-                    "row whose wordings its text uses",
+                    "the cited statements (words, type, kind, ground), each answer it cites (the issue's question, the answer verbatim, "
+                    "and of the analysis of that issue only the text of the admissible answer the answer names, with the issue named), "
+                    "each condition row its `Where` clause names, with its confirmed fields",
                     "the method, the hold, issues not closed, every analysis, reasons, the other readings",
                     "added, changed, lost; not single; usable alone; each requirement part of a cited statement carried; the observation; the method"),
     "third": ("the requirements of the sample with their cited words, and the statements of the sample",
               "every writer field beyond text and cited words; the earlier readings; the hold; issues not closed",
-              "what is wrong, missing or unusable"),
+              "what is wrong, missing or unusable; with each finding every kind of the list of process.md §11.3 it is of "
+              "(words added, changed or lost; two properties in one; part not carried; typed against normative meaning; "
+              "not verifiable as written; property stated twice; question not raised), or none"),
 }
 ROLE = {"context": "context-reader", "figure": "figure-reader", "source": "source-reader",
         "requirement": "requirement-reader", "third": "third-reader"}
 RESULT = {
     "context": '{"item": "<row name>", "part": "edge|interface|outside", "side": ..., "far_end": ..., "entries": [{"what": ..., "direction": ...}], "basis": [...]}',
     "figure": '{"item": "<figure id>", "fact": ..., "labels": [...], "relation": ..., "direction": ..., "basis": ..., "sure": "yes" or "unsure: <why>"}',
-    "source": '{"item": "<statement id>", "required": [{"words": "<verbatim>", "entity": "<row or evidence>"}], "undecided": ["<verbatim>"]}',
-    "requirement": '{"item": "<requirement id>", "findings": [{"what": "added|changed|lost|not single|not usable alone|part not carried|contradicts", "words": "..."}], "observation": ..., "method": "test|demonstration|inspection|analysis"}',
-    "third": '{"item": "<id>", "findings": [{"what": "wrong|missing|unusable", "words": "..."}]}',
+    "source": '{"item": "<statement id>", "required": [{"words": "<verbatim>", "at": [<start>, <end>] (only where the words occur more than once), "entity": "<row or evidence>"}], "undecided": ["<verbatim>"]}',
+    "requirement": '{"item": "<requirement id>", "findings": [{"what": "added|changed|lost|not single|not usable alone|part not carried|contradicts|no observation", "words": "..."}], "observation": ..., "method": "test|demonstration|inspection|analysis"}',
+    "third": '{"item": "<id>", "findings": [{"what": "wrong|missing|unusable", "words": "...", "kinds": ["<kinds of process.md §11.3>"] or []}]}',
 }
 
 STRIP_ROW = ("why_not", "issue", "by", "reason", "basis_note", "status")
@@ -89,12 +96,17 @@ def packet_content(R, kind, scope):
                     it = next((i for i in R["items"] if M.item_key(i) == c["item"]), {})
                     e["item"] = {k: it.get(k) for k in ("figure", "fact", "labels", "relation", "direction")}
                 cited.append(e)
-            answers = [{"issue": a, "question": R["ISS"].get(a, {}).get("question"),
-                        "answer": (R["ISS"].get(a, {}).get("answer") or {}).get("words")} for a in r.get("answers") or []]
+            answers = []
+            for a in r.get("answers") or []:
+                i = R["ISS"].get(a, {})
+                ch = M.chosen(R, i)
+                answers.append({"issue": a, "question": i.get("question"), "answer": M.answer_words(i),
+                                "admissible answer named": ({"issue": a, "text": ch.get("text")} if ch else None)})
             x = {"id": r["id"], "text": r.get("text"), "cited": cited, "answers": answers}
-            # a condition row it names (§7.3, the reading's currency rests on it): the confirmed row whose wordings the text uses
+            # each condition row its `Where` clause names, with its confirmed fields (§7.3, G1-43)
+            dims = set(M.where_dims(r.get("text")))
             named = [_confirmed_row(c, "dimension") for c in R["conditions"] if c.get("status") == "confirmed"
-                     and _names_condition(c, r.get("text"))]
+                     and (c.get("dimension") in dims or _names_condition(c, r.get("text")))]
             if kind == "requirement" and named:
                 x["conditions"] = named
             if r.get("object"):
@@ -151,7 +163,12 @@ def first_prompt(path):
     return None
 
 
-def make_packet(ws, R, kind, scope, tag, rules_text, instance=None, model="opus"):
+# Additions to a packet by reading kind (increment 4, C4: the value-in, value-out candidates of a re-reading): each a function
+# (R, kind, scope, content) -> {key: value} merged into packet.json, and named in its README. Empty until then.
+PACKET_EXTRAS = []
+
+
+def make_packet(ws, R, kind, scope, tag, rules_text, instance=None, model="opus", reread=None, occasion=None):
     if kind not in KINDS:
         raise store.Refused(f"reading kind must be one of {', '.join(KINDS)}")
     pk = Path(ws) / "syr" / "packets"
@@ -163,6 +180,8 @@ def make_packet(ws, R, kind, scope, tag, rules_text, instance=None, model="opus"
         n += 1
         rid = f"{kind}-{n}"
     content = packet_content(M.live_rows(R), kind, scope)
+    for extra in PACKET_EXTRAS:
+        content.update(extra(R, kind, scope, content) or {})
     items = items_of(kind, content)
     if not items:
         raise store.Refused(f"the scope {scope!r} gives no item for a {kind} reading")
@@ -171,7 +190,8 @@ def make_packet(ws, R, kind, scope, tag, rules_text, instance=None, model="opus"
     body = json.dumps(content, ensure_ascii=False, sort_keys=True, indent=1) + "\n"
     (d / "packet.json").write_text(body, encoding="utf-8")
     meta = {"reading": rid, "kind": kind, "scope": scope, "tag": tag, "revision": R["rev"], "items": items,
-            "packet_sha256": store.sha256(body.encode("utf-8")), "launch": launch_text(d)}
+            "packet_sha256": store.sha256(body.encode("utf-8")), "launch": launch_text(d), "reread": reread,
+            "occasion": occasion}
     (d / "meta.json").write_text(json.dumps(meta, ensure_ascii=False, sort_keys=True, indent=1) + "\n", encoding="utf-8")
     shown, withheld, asked = SHOWN[kind]
     readme = f"""# Reading {rid}
@@ -246,7 +266,8 @@ def submit(ws, rid, lines, by):
         if not by.get(k):
             raise store.Refused(f"reader {k} missing")
     header = {"reading": rid, "kind": meta["kind"], "scope": meta["scope"], "tag": meta["tag"], "revision": meta["revision"],
-              "packet_sha256": meta["packet_sha256"], "by": by, "items": meta["items"]}
+              "packet_sha256": meta["packet_sha256"], "by": by, "items": meta["items"], "reread": meta.get("reread"),
+              "occasion": meta.get("occasion")}
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(store.dump([header] + rows), encoding="utf-8")
     return out
@@ -254,15 +275,37 @@ def submit(ws, rid, lines, by):
 
 # ---- comparison
 
+_PUNCT = ".,;:!?()[]{}\"'«»“”‘’|·—–…*"
+CONNECTIVES = {"and", "or", "as well as"}
+
+
 def _tokens(text):
-    """Word tokens of a Text; the cell separator " | " is not a word of the source."""
-    return [(m.start(), m.end()) for m in re.finditer(r"\S+", text) if m.group() != "|"]
+    """The words of a Text, each at its place (§7.3, G1-42): a separator the listing puts between labels or cells, and
+    punctuation, are no words; a token keeps the signs inside it ("10.5", "-3", "1,024")."""
+    out = []
+    for m in re.finditer(r"\S+", text):
+        a, b = m.start(), m.end()
+        while a < b and text[a] in _PUNCT:
+            a += 1
+        while b > a and text[b - 1] in _PUNCT:
+            b -= 1
+        if a < b and re.search(r"\w", text[a:b]):
+            out.append((a, b))
+    return out
+
+
+def _place(text, w):
+    """Where quoted words stand in the Text: at their place where given (`at`), else their first occurrence."""
+    at = getattr(w, "at", None)
+    if at and text[at[0]:at[1]] == w:
+        return at[0]
+    return text.find(w)
 
 
 def _chars(text, words):
     out = set()
     for w in words:
-        i = text.find(w)
+        i = _place(text, w)
         if i >= 0:
             out |= set(range(i, i + len(w)))
     return out
@@ -271,12 +314,28 @@ def _chars(text, words):
 def _cover(text, toks, words):
     idx = set()
     for w in words:
-        i = text.find(w)
+        i = _place(text, w)
         if i < 0:
             continue
         j = i + len(w)
         idx |= {k for k, (a, b) in enumerate(toks) if a < j and i < b}
     return idx
+
+
+def _lone_connectives(text, toks, idx, both):
+    """Token indexes of a connective ("and", "or", "as well as") that stands alone between two runs both readings require:
+    a difference of cut, and no difference (§7.3, G1-42)."""
+    out = set()
+    run = []
+    for k in sorted(idx) + [None]:
+        if run and (k is None or k != run[-1] + 1):
+            words = " ".join(text[a:b] for a, b in (toks[x] for x in run)).lower()
+            if words in CONNECTIVES and run[0] - 1 in both and run[-1] + 1 in both:
+                out |= set(run)
+            run = []
+        if k is not None:
+            run.append(k)
+    return out
 
 
 def _runs(text, toks, idx, chars=None):
@@ -320,8 +379,10 @@ def compare(ws, R, rd):
             t, toks = s["text"], _tokens(s["text"])
             rw = [w for q in x.get("required") or [] for w in (words_of(q) if isinstance(q, dict) else words_of(q))]
             uw = [w for q in x.get("undecided") or [] for w in (words_of(q) if isinstance(q, dict) else words_of(q))]
-            ww = [w for p in R["PARTS"].get(s["id"], []) if p.get("type") == "requirement" for w in words_of(p)]
+            ww = [w for p in M.cur(R, s["id"]) if p.get("type") == "requirement" for w in words_of(p)]
             reader, undecided, writer = _cover(t, toks, rw), _cover(t, toks, uw), _cover(t, toks, ww)
+            lone = _lone_connectives(t, toks, reader ^ writer, reader & writer)
+            reader, writer = reader - lone, writer - lone
             closed, cw = set(), []
             for i in M.issues_on(R, s["id"]):
                 if i.get("status") == "closed":
@@ -343,8 +404,15 @@ def compare(ws, R, rd):
                               "settle": "`open` part with an issue"})
     elif kind in ("requirement", "third"):
         for x in rd["results"]:
-            for f in x.get("findings") or []:
-                diffs.append({"item": x["item"], "difference": f.get("what"), "words": f.get("words"),
+            fs = x.get("findings") or []
+            whats = [f.get("what") for f in fs]
+            seen = {}
+            for f in fs:
+                w = f.get("what")
+                seen[w] = seen.get(w, 0) + 1
+                # one difference per finding: two findings of one kind on an item are two differences (pair run gap, F-317b)
+                name = w if whats.count(w) == 1 else f"{w} ({seen[w]} of {whats.count(w)})"
+                diffs.append({"item": x["item"], "difference": name, "words": f.get("words"), "kinds": f.get("kinds"),
                               "settle": "corrected once and read again, or an issue of its family" if kind == "requirement"
                               else "corrected or raised; counted as yield"})
             r = R["REQ"].get(x["item"])
@@ -404,23 +472,50 @@ def compare(ws, R, rd):
     return diffs
 
 
-# ---- currency (§7.3 table)
+# ---- currency (§7.3: three occasions)
 
-def _sig_source(R, sid):
+def _row(c):
+    return {k: v for k, v in c.items() if k != "by"} if c else None
+
+
+def _source_rows(R, sid):
+    """Context and condition rows whose change selects the statement (§4.2): its Text holds one of their names, or the ground
+    or kind of one of its parts names them."""
+    s = R["S"].get(sid)
+    if not s:
+        return set()
+    out = set()
+    for c in R["context"]:
+        if any(store.holds_name(M.stmt_all(s), n) for n in M.row_names(R, c["name"])) or any(
+                c["name"] in (p.get("names") or []) for p in M.cur(R, sid)):
+            out.add(("context", c["name"]))
+    for d in R["conditions"]:
+        if store.holds_name(M.stmt_all(s), d["dimension"]):
+            out.add(("condition", d["dimension"]))
+    return out
+
+
+def _rests(R, sid):
+    """The statements outside it on which the types of a statement's parts rest (§5.2; `rests_on`)."""
+    return {x for p in M.cur(R, sid) for x in p.get("rests_on") or []}
+
+
+def _sig_source(R, sid, rows=None, rests=None):
+    """The inputs of a source reading: the statement, what it stands under, the start conditions, the rows that select it.
+    Not its parts: a change of parts leaves the reading current (§7.3, G1-42); a row that a new part names and that did not
+    change is no input changed (pair run gap, F-0309)."""
     s = R["S"].get(sid)
     if not s:
         return None
     under = [R["S"][h].get("text") for h in (s.get("headings") or []) + [s.get("header_row"), s.get("caption")] if h and h in R["S"]]
-    rows = {}
-    for c in R["context"]:
-        if any(store.holds_name(M.stmt_all(s), n) for n in M.row_names(R, c["name"])) or any(
-                c["name"] in (p.get("names") or []) for p in R["PARTS"].get(sid, [])):
-            rows[c["name"]] = c
-    for d in R["conditions"]:
-        if store.holds_name(M.stmt_all(s), d["dimension"]):
-            rows[d["dimension"]] = d
+    rows = _source_rows(R, sid) if rows is None else rows
+    rv = {f"{k}:{n}": _row(R["CTX"].get(n) if k == "context" else R["COND"].get(n)) for k, n in sorted(rows)}
     start = [(x.get("field"), x.get("words")) for x in R["start"] if x.get("field") != "methodology"]
-    return M.jdump({"text": s.get("text"), "cells": s.get("cells"), "under": under, "rows": rows, "start": start})
+    # a statement a part's type rests on, reworded (a new source version, §7.4; G1-43): compared by its text at both
+    # revisions, so recording `rests_on` (the migration) changes nothing
+    rests = _rests(R, sid) if rests is None else rests
+    rt = {x: M.stmt_all(R["S"][x]) if x in R["S"] else None for x in sorted(rests)}
+    return M.jdump({"text": s.get("text"), "cells": s.get("cells"), "under": under, "rows": rv, "start": start, "rests_on": rt})
 
 
 def _sig_req(R, rid):
@@ -433,11 +528,16 @@ def _sig_req(R, rid):
         sid = c.get("statement")
         if sid:
             parts.setdefault(sid, sorted(M.jdump({k: p.get(k) for k in ("words", "type", "kind", "ground")})
-                                         for p in R["PARTS"].get(sid, []) if store.overlaps(R["S"].get(sid), words_of(p), words_of(c))))
-    answers = {a: (R["ISS"].get(a, {}).get("answer") or {}).get("words") for a in r.get("answers") or []}
-    conds = {d: R["COND"].get(d) for d in M.where_dims(r.get("text"))}
+                                         for p in M.cur(R, sid) if store.overlaps(R["S"].get(sid), words_of(p), words_of(c))))
+    under = {}
+    for sid in cited:
+        s = R["S"].get(sid) or {}
+        under[sid] = [R["S"][h].get("text") for h in (s.get("headings") or []) + [s.get("header_row"), s.get("caption")]
+                      if h and h in R["S"]]
+    answers = {a: M.answer_words(R["ISS"].get(a, {})) for a in r.get("answers") or []}
+    conds = {d: _row(R["COND"].get(d)) for d in M.where_dims(r.get("text"))}
     return M.jdump({"text": r.get("text"), "object": r.get("object"), "citations": r.get("citations"),
-                    "statements": {s: R["S"].get(s, {}).get("text") for s in cited}, "parts": parts,
+                    "statements": {s: R["S"].get(s, {}).get("text") for s in cited}, "parts": parts, "under": under,
                     "answers": answers, "conditions": conds})
 
 
@@ -456,13 +556,92 @@ def _sig_a10(R, name):
     sel = M.sel_name(R, name)
     f = {}
     for sid in sel["statements"]:
-        f[sid] = sorted(w for p in R["PARTS"].get(sid, []) if p.get("type") == "requirement" for w in words_of(p))
+        f[sid] = sorted(w for p in M.cur(R, sid) if p.get("type") == "requirement" for w in words_of(p))
     for rid in sel["requirements"]:
         f[rid] = [R["REQ"][rid].get("text"), M.where_dims(R["REQ"][rid].get("text"))]
     return M.jdump(f)
 
 
 SIG = {"source": _sig_source, "requirement": _sig_req, "figure": _sig_figure, "context": _sig_context, "a10": _sig_a10}
+
+# what a second reading is asked, by the kinds of a third reading's findings (§7.3 "A verification fails")
+ASKED = {"source": {"typed against normative meaning"},
+         "requirement": {"words added, changed or lost", "two properties in one", "part not carried", "not verifiable as written"}}
+FOUND_AS = {"added": "words added, changed or lost", "changed": "words added, changed or lost", "lost": "words added, changed or lost",
+            "not single": "two properties in one", "part not carried": "part not carried", "not usable alone": "not verifiable as written",
+            "no observation": "not verifiable as written"}
+
+
+def _ancestor(ws, a, b):
+    """Revision a is b or an ancestor of b."""
+    if a == b:
+        return True
+    return subprocess.run(["git", "merge-base", "--is-ancestor", a, b], cwd=ws, capture_output=True).returncode == 0
+
+
+def _standing(R, rd):
+    """The findings of a third reading that stand (§11.3): each (item, finding, settlement), settled `corrected` or raised in
+    an issue."""
+    names = {rd["file"], rd["header"].get("reading"), rd["file"][:-6]}
+    out = []
+    for x in rd["results"]:
+        fs = x.get("findings") or []
+        whats = [f.get("what") for f in fs]
+        seen = {}
+        for f in fs:
+            w = f.get("what")
+            seen[w] = seen.get(w, 0) + 1
+            name = w if whats.count(w) == 1 else f"{w} ({seen[w]} of {whats.count(w)})"
+            st = [y for y in R["settlements"] if y.get("reading") in names and y.get("item") == x.get("item")
+                  and str(y.get("difference", "")).startswith(str(name))]
+            if st and str(st[-1].get("settled", "")).startswith(("corrected", "issue ")):
+                out.append((x.get("item"), f, st[-1]))
+    return out
+
+
+def _item_changed(R_then, R_now, item):
+    if item in R_now["REQ"] or item in R_then["REQ"]:
+        a, b = R_then["REQ"].get(item) or {}, R_now["REQ"].get(item) or {}
+        return (a.get("text"), a.get("method"), a.get("withdrawn")) != (b.get("text"), b.get("method"), b.get("withdrawn"))
+    pa = sorted(M.jdump({k: p.get(k) for k in ("words", "type", "kind", "ground")}) for p in M.cur(R_then, item))
+    pb = sorted(M.jdump({k: p.get(k) for k in ("words", "type", "kind", "ground")}) for p in M.cur(R_now, item))
+    return pa != pb
+
+
+def occasions(ws, R, cache):
+    """{(reading kind, item): [why]} for the second and the third occasion of §7.3: a verification that fails, settled by a
+    change of the item; new evidence that challenges a result (a cause that can recur, with its selector; a finding reference
+    settled by a revision that changes a reading)."""
+    out = {}
+    for rd in R["readings"]:
+        if rd["header"].get("kind") != "third":
+            continue
+        rev = rd["header"].get("revision")
+        if rev not in cache:
+            cache[rev] = store.load(ws, rev)
+        for item, f, st in _standing(R, rd):
+            kinds = set(f.get("kinds") or [])
+            for rk, asked in ASKED.items():
+                if not kinds & asked:
+                    continue
+                changed = str(st.get("settled", "")).startswith("corrected") or (
+                    (lambda m: bool(m) and not M.not_closed(R["ISS"].get(m.group(1), {"status": "open"}))
+                     and _item_changed(cache[rev], R, item))(re.match(r"issue (I-[0-9a-f]{4})", str(st.get("settled", "")))))
+                if changed:
+                    out.setdefault((rk, item), []).append(("verification failed", rd["file"], rev))
+            if st.get("recurs") and st.get("selector") and st.get("reading_kind") in ("source", "requirement"):
+                try:
+                    sel = ([s["id"] for s in M.scope_stmts(R, st["selector"])] if st["reading_kind"] == "source"
+                           else [r["id"] for r in M.scope_reqs(R, st["selector"])])
+                except store.Refused:
+                    sel = []
+                for x in sel:
+                    out.setdefault((st["reading_kind"], x), []).append(("new evidence", rd["file"], rev))
+    for f in R["findings"]:
+        if M.settled(f) and f.get("reading_kind") in ("source", "requirement"):
+            for x in f.get("items") or []:
+                out.setdefault((f["reading_kind"], x), []).append(("new evidence", f["id"], f["settled_by"]["revision"]))
+    return out
 
 
 def currency(ws, R, cache=None):
@@ -473,6 +652,7 @@ def currency(ws, R, cache=None):
         kind = rd["header"].get("kind")
         for x in rd["results"]:
             latest[(kind, x.get("item"))] = rd
+    occ = occasions(ws, R, cache)
     out = []
     for (kind, item), rd in sorted(latest.items(), key=lambda kv: (kv[0][0] or "", str(kv[0][1]))):
         if kind == "third":
@@ -485,7 +665,12 @@ def currency(ws, R, cache=None):
         rev = rd["header"].get("revision")
         if rev not in cache:
             cache[rev] = store.load(ws, rev)
-        then, now = fn(cache[rev], item), fn(R, item)
+        if kind == "source":
+            rows = _source_rows(cache[rev], item) | _source_rows(R, item)
+            rests = _rests(cache[rev], item) | _rests(R, item)
+            then, now = _sig_source(cache[rev], item, rows, rests), _sig_source(R, item, rows, rests)
+        else:
+            then, now = fn(cache[rev], item), fn(R, item)
         changed = []
         if then != now:
             a, b = (json.loads(x) if x else {} for x in (then, now))
@@ -493,7 +678,11 @@ def currency(ws, R, cache=None):
                 kind not in ("figure", "a10") else [{"figure": "figure statement", "a10": "selection or its fields"}.get(kind, "item")]
             if now is None:
                 changed = ["item gone"]
-        out.append({"kind": kind, "item": item, "reading": rd["file"], "current": then == now and now is not None,
+        for why, src, srev in occ.get((kind, item), []):
+            # the occasion reaches the readings made before the evidence, not a reading made again after it
+            if rev and srev and _ancestor(ws, rev, srev):
+                changed.append(f"{why} ({src})")
+        out.append({"kind": kind, "item": item, "reading": rd["file"], "current": not changed and now is not None,
                     "inputs_changed": changed})
     return out
 
