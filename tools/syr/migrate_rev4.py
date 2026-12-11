@@ -367,7 +367,10 @@ def migrate(ws, R, sel, methodology=REV4):
             c["status"], c["issue"] = "withdrawn", iss
             done.append(("context", c.get("name") or c.get("dimension"), f"dropped -> withdrawn with {iss} (G1-13)"))
     for i in R["issues"]:
+        had_answer, had_acts = "answer" in i, "acts" in i
         a = i.pop("answer", None)
+        if had_answer and a is None:
+            done.append(("issues", i["id"], "null `answer` dropped (form)"))
         acts = list(i.get("acts") or [])
         if a:
             act = {k: a.get(k) for k in ("words", "input", "span", "who", "when", "where")}
@@ -384,11 +387,15 @@ def migrate(ws, R, sel, methodology=REV4):
                 done.append(("issues", i["id"], "act's where by the full identifier (G1-17)"))
             acts.append(act)
         i["acts"] = acts
+        if not had_acts and not acts:
+            done.append(("issues", i["id"], "`acts` [] added (form)"))
         if i.get("status") == "answered":
             i["status"] = "open"
         if isinstance(i.get("proposes"), dict):
             i["proposes"] = [i["proposes"]]
         elif not i.get("proposes"):
+            if i.get("proposes") != []:
+                done.append(("issues", i["id"], "`proposes` null -> [] (form)"))
             i["proposes"] = []
         pa = sel.parsed.get(i["id"]) or {}
         if pa.get("open") and not i.get("admissible"):
