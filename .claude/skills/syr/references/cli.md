@@ -1,5 +1,7 @@
 # syr CLI: what each verb gives
 
+Contents: [Reading the records](#reading-the-records) · [Writing](#writing) · [Readings](#readings) · [Checks](#checks)
+
 Run from the workspace root: `$SYR <verb> ...`. Read-only verbs never change anything. Every write is one commit. Every selection prints a count line first (`selection <verb> ...: N records`). The audit lists those lines as the selections a writer used (SYR.R38). A refusal exits non-zero with its reason. Report it as it is; never work around it.
 
 ## Reading the records
