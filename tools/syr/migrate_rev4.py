@@ -284,7 +284,10 @@ class Sel:
 def parse_analysis(t):
     """The admissible answers of a revision-3 analysis written "(a) …; (b) …; (c) left open or deferred …
     Recommendation: (x)": labels in order from (a), the one that leaves the issue open marked by its words, the
-    recommendation named. Returns {admissible, open, recommended}; `open` None where no answer has the words."""
+    recommendation named. Returns {admissible, open, recommended, rationale_from}; `open` None where no answer has the
+    words. The rationale is the text after the recommendation; where nothing follows it (76 issues of the L4 run, increment 4),
+    the analysis gives its reason in the recommended answer's own text ("(a) … Follows the words …"), and the rationale is
+    that text, verbatim: `rationale_from` "answer" (else "after")."""
     rec = re.search(r"(?:Recommendation:|No recommendation beyond)\s*\(([a-z])\)\s*[.:]?\s*(.*)$", t, re.S)
     body = t[: rec.start()] if rec else t
     marks, want = [], "a"
@@ -301,7 +304,16 @@ def parse_analysis(t):
     recommended = {"label": rec.group(1), "rationale": rec.group(2).strip()} if rec else None
     if recommended and not any(a["label"] == recommended["label"] for a in adm):
         recommended = None
-    return {"admissible": adm, "open": opn, "recommended": recommended}
+    frm = None
+    if recommended:
+        frm = "after"
+        if not recommended["rationale"]:
+            recommended["rationale"] = next(a["text"] for a in adm if a["label"] == recommended["label"])
+            frm = "answer"
+    return {"admissible": adm, "open": opn, "recommended": recommended, "rationale_from": frm}
+
+
+BASIS = re.compile(r"\b(?:[Ff]ollow(?:s|ing)?|[Bb]ecause|[Ss]ince)\b")
 
 
 # ---------------------------------------------------------------- the M changes
@@ -493,10 +505,14 @@ def report(ws, R, READ, sel, rows, done, packets):
           f"Commits [A13] touching parts (G1-07 expects 0): {sel.a13_parts}"]
     unparsed = [i["id"] for i in R["issues"] if not sel.parsed[i["id"]]["open"]]
     norec = [i["id"] for i in R["issues"] if sel.parsed[i["id"]]["open"] and not sel.parsed[i["id"]]["recommended"]]
-    norat = [i["id"] for i in R["issues"] if (sel.parsed[i["id"]]["recommended"] or {}).get("rationale") == ""]
+    inline = [i["id"] for i in R["issues"] if sel.parsed[i["id"]].get("rationale_from") == "answer"]
+    basis = [x for x in inline if BASIS.search(sel.parsed[x]["recommended"]["rationale"])]
+    empty = [i["id"] for i in R["issues"] if (sel.parsed[i["id"]]["recommended"] or {}).get("rationale") == ""]
     L += [f"Analyses whose admissible answers are not parsed (J under G1-24): {len(unparsed)} {unparsed}",
           f"Analyses parsed without a recommendation naming an answer: {len(norec)} {norec}",
-          f"Recommendations with no rationale after them (the analysis gives it inline; K12 lists them): {len(norat)}"]
+          f"Recommendations with nothing after them, the rationale taken from the recommended answer's text: {len(inline)} "
+          f"(a basis stated in it, 'follows', 'following', 'because' or 'since': {len(basis)}; none: {len(inline) - len(basis)})",
+          f"Empty rationales after the migration: {len(empty)}"]
     return "\n".join(L) + "\n", per_row, files
 
 

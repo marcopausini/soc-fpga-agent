@@ -120,6 +120,10 @@ class Migration(unittest.TestCase):
         self.assertEqual((i2["status"], i2["acts"][0]["act"], i2["acts"][0]["disposing"]), ("open", "deferral", "the hardware review"))
         self.assertEqual(i2["acts"][0]["where"], "reply to V2 at " + store.resolve(ws, "fx-read"))
         self.assertEqual([x["label"] for x in i2["admissible"] if x["open"]], ["b"])
+        # G1-24, increment 4: nothing follows "Recommendation: (a)." in I-0006: the rationale is the answer's own text
+        self.assertEqual(R["ISS"]["I-0006"]["recommended"], {"label": "a", "rationale": "drop it"})
+        self.assertFalse([x for x in F["K12"] if "I-0006" in x[0] and "rationale" in x[1]])
+        self.assertIn("Empty rationales after the migration: 0", p.stdout)
         self.assertEqual(R["CTX"]["spare"]["status"], "withdrawn")
         self.assertEqual(R["CTX"]["spare"]["issue"], "I-0006")
         self.assertEqual(R["PARTS"]["FX-1-2.2"][0]["rests_on"], ["FX-1-2.1"])
@@ -141,6 +145,19 @@ class Migration(unittest.TestCase):
         self.assertIsNone(MIG.parse_analysis("Admissible answers: a correction, or left open or deferred.")["open"])
         self.assertEqual(MIG.parse_analysis("(a) x. (b) left open or deferred. No recommendation beyond (b): none decides.")
                          ["recommended"]["label"], "b")
+        self.assertEqual(a["rationale_from"], "after")
+
+    def test_rationale_in_the_recommended_answer(self):
+        """G1-24 (increment 4): 76 analyses of the L4 run end "Recommendation: (a)." with their reason in the text of (a);
+        the rationale is that text, verbatim, never empty."""
+        a = MIG.parse_analysis('Admissible answers. (a) Outside: the row stays. Follows "externally-supplied" in SFU-15.10-8. '
+                               "(b) Inside. (c) left open or deferred: stays. Recommendation: (a).")
+        self.assertEqual(a["recommended"], {"label": "a", "rationale": 'Outside: the row stays. Follows "externally-supplied" in SFU-15.10-8.'})
+        self.assertEqual(a["rationale_from"], "answer")
+        self.assertTrue(MIG.BASIS.search(a["recommended"]["rationale"]))
+        b = MIG.parse_analysis("(a) `in`: images are sent. (b) left open or deferred. Recommendation: (a).")
+        self.assertEqual(b["recommended"]["rationale"], "`in`: images are sent.")
+        self.assertFalse(MIG.BASIS.search(b["recommended"]["rationale"]))
 
 
 if __name__ == "__main__":

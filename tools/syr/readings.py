@@ -1,6 +1,7 @@
 """Second and third readings (process.md §7.3): packets (selection 8), submission once, comparison, currency, audit."""
 import json
 import re
+from decimal import Decimal, InvalidOperation
 import subprocess
 from pathlib import Path
 
@@ -163,9 +164,113 @@ def first_prompt(path):
     return None
 
 
-# Additions to a packet by reading kind (increment 4, C4: the value-in, value-out candidates of a re-reading): each a function
-# (R, kind, scope, content) -> {key: value} merged into packet.json, and named in its README. Empty until then.
-PACKET_EXTRAS = []
+# ---- values of a correction (C4, specification §4; evaluation EC-24)
+# A candidate list for the reader of a requirement reading made again after a correction: computed from the fields the packet
+# shows, and nothing else; it never records an item read, passes a requirement or settles a finding.
+
+UNITS = ("Hz", "kHz", "MHz", "GHz", "THz", "s", "ms", "µs", "μs", "us", "ns", "ps", "fs", "seconds", "second", "minutes",
+         "minute", "hours", "hour", "V", "mV", "µV", "μV", "kV", "A", "mA", "µA", "μA", "W", "mW", "µW", "μW", "kW", "dB", "dBm",
+         "dBc", "dBFS", "dBi", "%", "ppm", "ppb", "bit", "bits", "kbit", "Kbit", "Mbit", "Gbit", "b", "B", "byte", "bytes", "kB",
+         "KB", "KiB", "MB", "MiB", "GB", "GiB", "TB", "kb", "Kb", "Mb", "Gb", "bps", "kbps", "Mbps", "Gbps", "Tbps", "b/s",
+         "kb/s", "Mb/s", "Gb/s", "kbit/s", "Mbit/s", "Gbit/s", "sps", "ksps", "Msps", "Gsps", "kSPS", "MSPS", "GSPS", "S/s",
+         "kS/s", "MS/s", "GS/s", "°C", "℃", "K", "Ω", "kΩ", "MΩ", "ohm", "ohms", "m", "mm", "cm", "µm", "μm", "nm", "km", "g",
+         "kg", "lanes", "lane", "channels", "channel", "bins", "bin", "samples", "sample", "cycles", "cycle", "words", "word",
+         "ports", "port", "frames", "frame", "packets", "packet", "times")
+_NUM = r"[-+−]?(?:\d{1,3}(?:[,\u2009\u202f]\d{3})+|\d+)(?:\.\d+)?"
+_VALUE = re.compile(r"(?<![\w.\-/])(?P<n>" + _NUM + r")(?:\s?(?P<u>" + "|".join(sorted(map(re.escape, UNITS), key=len, reverse=True))
+                    + r")(?![\w/]))?(?!\w|\.\d)")
+_UNIT_SAME = {"μ": "µ", "℃": "°C", "us": "µs", "ohm": "Ω", "ohms": "Ω", "seconds": "s", "second": "s", "bits": "bit",
+              "bytes": "byte", "bps": "b/s", "kbps": "kb/s", "Mbps": "Mb/s", "Gbps": "Gb/s", "Tbps": "Tb/s", "kbit/s": "kb/s",
+              "Mbit/s": "Mb/s", "Gbit/s": "Gb/s", "kbit": "kb", "Kbit": "kb", "Kb": "kb", "Mbit": "Mb", "Gbit": "Gb",
+              "minutes": "minute", "hours": "hour"}
+_SPS = {"sps": "S/s", "ksps": "kS/s", "msps": "MS/s", "gsps": "GS/s"}
+
+
+def _unit(u):
+    if not u:
+        return ""
+    u = u.replace("μ", "µ")
+    if u.lower() in _SPS:
+        return _SPS[u.lower()]
+    u = _UNIT_SAME.get(u, u)
+    if u in ("lanes", "channels", "bins", "samples", "cycles", "words", "ports", "frames", "packets"):
+        u = u[:-1]
+    return u
+
+
+def values(text):
+    """The values of a text: each number with its unit (none for a bare number), keyed so that `10 MHz`, `10MHz` and
+    `10.0 MHz` are one value and `5,760` is `5760`."""
+    out = {}
+    for m in _VALUE.finditer(text or ""):
+        n = re.sub(r"[,\u2009\u202f]", "", m.group("n")).replace("−", "-")
+        try:
+            n = format(Decimal(n).normalize(), "f")
+        except InvalidOperation:
+            continue
+        out.setdefault((n, _unit(m.group("u"))), m.group(0).strip())
+    return out
+
+
+def _texts_of_stmt(s):
+    return [s.get("text") or ""] + [str(c) for c in s.get("cells") or []] + [s.get("caption") or ""] if isinstance(s, dict) else []
+
+
+def correction_values(req):
+    """For one requirement of a packet: the values of its cited words the text lost, the values of the text found neither
+    in the cited words nor in the headings they stand under nor in a cited answer (added), and of those, a lost and an added
+    value with the same number or, alone in their unit, the same unit (changed)."""
+    cited, beside = {}, {}
+    for c in req.get("cited") or []:
+        for w in c.get("words") or []:
+            cited.update(values(w))
+        it = c.get("item") or {}
+        for w in [it.get("fact") or ""] + [str(x) for x in it.get("labels") or []]:
+            cited.update(values(w))
+        for h in c.get("under") or []:
+            for w in _texts_of_stmt(h):
+                beside.update(values(w))
+    for a in req.get("answers") or []:
+        aw = a.get("answer")
+        for w in ([aw] if isinstance(aw, str) else list(aw or [])):
+            beside.update(values(w))
+        named = a.get("admissible answer named") or {}
+        beside.update(values(named.get("text") or ""))
+    text = values(req.get("text"))
+    lost = {k: v for k, v in cited.items() if k not in text}
+    added = {k: v for k, v in text.items() if k not in cited and k not in beside}
+    out = []
+    for k in sorted(lost):
+        a = next((x for x in sorted(added) if x[0] == k[0] and x[1] != k[1]), None)
+        if a:
+            out.append({"what": "changed", "from": lost.pop(k), "to": added.pop(a), "differs in": "unit"})
+    for u in sorted({k[1] for k in lost} & {k[1] for k in added} - {""}):
+        ls, ad = [k for k in lost if k[1] == u], [k for k in added if k[1] == u]
+        if len(ls) == 1 and len(ad) == 1:
+            out.append({"what": "changed", "from": lost.pop(ls[0]), "to": added.pop(ad[0]), "differs in": "number"})
+    out += [{"what": "lost", "value": v, "from": "cited words"} for _, v in sorted(lost.items())]
+    out += [{"what": "added", "value": v, "in": "text"} for _, v in sorted(added.items())]
+    return out
+
+
+VALUES_NOTE = ("Candidates computed by the tool from the fields shown in this packet, not findings: per requirement, a value "
+               "(a number with its unit) of the cited words not in the text (lost), a value of the text found neither in the "
+               "cited words, the headings they stand under nor a cited answer (added), and a lost and an added value with the "
+               "same number or alone in their unit (changed). Read each requirement as asked; a candidate decides nothing, and "
+               "a requirement with no candidate is read the same way.")
+
+
+def values_of_correction(R, kind, scope, content, reread=None):
+    """C4: for a requirement reading made again after a correction (`--reread`), the candidate list of each requirement."""
+    if kind != "requirement" or not reread:
+        return {}
+    per = [{"requirement": r["id"], "values": v} for r in content.get("requirements") or [] for v in [correction_values(r)] if v]
+    return {"values_of_correction": {"note": VALUES_NOTE, "requirements": per}}
+
+
+# Additions to a packet by reading kind: each a function (R, kind, scope, content, reread=None) -> {key: value} merged into
+# packet.json and named in its README. It reads only `content`, the shown fields (selection 8), and adds no item.
+PACKET_EXTRAS = [values_of_correction]
 
 
 def make_packet(ws, R, kind, scope, tag, rules_text, instance=None, model="opus", reread=None, occasion=None):
@@ -180,9 +285,11 @@ def make_packet(ws, R, kind, scope, tag, rules_text, instance=None, model="opus"
         n += 1
         rid = f"{kind}-{n}"
     content = packet_content(M.live_rows(R), kind, scope)
+    extras = {}
     for extra in PACKET_EXTRAS:
-        content.update(extra(R, kind, scope, content) or {})
+        extras.update(extra(R, kind, scope, content, reread=reread) or {})
     items = items_of(kind, content)
+    content.update(extras)
     if not items:
         raise store.Refused(f"the scope {scope!r} gives no item for a {kind} reading")
     d = pk / rid
@@ -201,8 +308,9 @@ Kind: {kind} reading (process.md §7.3). Revision read: tag `{tag}` ({R['rev']})
 ## What you are shown
 
 {shown}. All of it is in `packet.json` in this directory; read nothing else. Put any working file (a script, a draft of
-your result) in `work/` of this directory, never elsewhere: every path you open is audited.
-
+your result) in `work/` of this directory, never elsewhere. A hook blocks every call outside this directory before it runs:
+read with Read, and begin each shell command with `cd {d.resolve()} && `. Every path you open is also audited.
+{_extras_text(extras)}
 ## What is withheld from you
 
 {withheld}. This packet omits them on purpose (selection 8 of process.md §9.1).
@@ -234,6 +342,15 @@ Pipe the lines to the tool, once (a second submit is refused):
     (d / "work").mkdir()
     (d / "README.md").write_text(readme, encoding="utf-8")
     return rid, d, items
+
+
+def _extras_text(extras):
+    if not extras:
+        return ""
+    out = "\n## Candidates computed by the tool\n\n"
+    for k, v in extras.items():
+        out += f"`packet.json` \"{k}\": {v.get('note') if isinstance(v, dict) else ''}\n"
+    return out
 
 
 def submit(ws, rid, lines, by):
