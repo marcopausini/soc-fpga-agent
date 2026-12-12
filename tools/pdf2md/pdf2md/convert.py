@@ -6,7 +6,7 @@ import base64, datetime, json, os, pathlib, shutil, subprocess, sys, tempfile
 import pdfplumber
 
 from . import DEFAULT_CONFIG
-from .common import environment, inside, iou, sha256_file, sha256_text, table_markdown, to_topleft
+from .common import environment, flat, inside, iou, sha256_file, sha256_text, table_markdown, to_topleft
 
 SKIP_LABELS = {"page_header", "page_footer"}
 
@@ -233,6 +233,23 @@ def gap_text(pdf_path, heights, items, exclusions):
             boxes.setdefault(p, []).append(it["bbox"])
     for e in exclusions:
         boxes.setdefault(e["page"], []).append(e["bbox"])
+    def item_text(it):
+        if it["kind"] == "table":
+            return " ".join(c["text"] for c in it["table"]["cells"])
+        return it.get("md") or it.get("caption") or ""
+
+    page_text = {}
+    for it in items:
+        for p in range(it["page"][0], it["page"][1] + 1):
+            page_text[p] = page_text.get(p, "") + " " + item_text(it)
+
+    def already_there(txt, p):
+        """Most three-word sequences of the region already in the page's blocks: a repeat (a caption, a label), not a gap."""
+        w = txt.split()
+        f = flat(page_text.get(p, ""))
+        grams = [flat("".join(w[i:i + 3])) for i in range(max(1, len(w) - 2))]
+        return sum(1 for g in grams if g and g in f) >= 0.8 * len(grams)
+
     for p in range(1, len(heights) + 1):
         h, tp = heights[p - 1], pdf[p - 1].get_textpage()
         runs = []
@@ -249,15 +266,12 @@ def gap_text(pdf_path, heights, items, exclusions):
         group = []
         for box, txt in runs + [(None, None)]:
             if group and (box is None or box[1] - group[-1][0][3] > 1.5 * (group[-1][0][3] - group[-1][0][1])):
-                lines, cur = [], None
-                for gb, gt in group:  # runs on one line joined by a space, lines by a newline
-                    if cur is not None and abs(gb[1] - cur) < 3:
-                        lines[-1] += " " + gt
-                    else:
-                        lines.append(gt)
-                        cur = gb[1]
                 bb = [min(g[0][0] for g in group), min(g[0][1] for g in group), max(g[0][2] for g in group), max(g[0][3] for g in group)]
-                out.append({"kind": "text", "page": [p, p], "bbox": bb, "md": "\n".join(lines), "gap": True})
+                # the region read whole, in the PDF backend's order (runs joined one by one scramble sub- and superscripts)
+                raw = tp.get_text_bounded(left=bb[0] - 1, bottom=h - bb[3] - 1, right=bb[2] + 1, top=h - bb[1] + 1)
+                txt = "\n".join(" ".join(l.split()) for l in raw.replace("\r", "").splitlines() if l.strip())
+                if txt and not already_there(txt, p):
+                    out.append({"kind": "text", "page": [p, p], "bbox": bb, "md": txt, "gap": True})
                 group = []
             if box is not None:
                 group.append((box, txt))

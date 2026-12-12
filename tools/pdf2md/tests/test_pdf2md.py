@@ -205,3 +205,18 @@ def test_check_regressions_of_the_reading():
         done = subprocess.CompletedProcess([], 0, stdout="", stderr=notice + '\nopenjdk version "21.0.1" 2025-01-01 LTS\n')
         with mock.patch("subprocess.run", return_value=done):
             assert java_version() == 'openjdk version "21.0.1" 2025-01-01 LTS'
+
+
+def test_gap_text_skips_repeats(tmp_path):
+    """A region whose text a block already holds (a caption outside its block's box) is not added again."""
+    from reportlab.pdfgen import canvas as rl_canvas
+    from pdf2md.convert import gap_text
+    pdf = tmp_path / "rep.pdf"
+    c = rl_canvas.Canvas(str(pdf), pagesize=A4)
+    c.setFont("Helvetica", 10)
+    c.drawString(72, A4[1] - 100, "Table 3: Output divider settings of the example widget")
+    c.drawString(72, A4[1] - 200, "The divider must be set before the output is enabled.")
+    c.save()
+    items = [{"kind": "caption", "page": [1, 1], "bbox": [70, 300, 400, 400], "md": "Table 3: Output divider settings of the example widget"}]
+    gaps = gap_text(pdf, [A4[1]], items, [])
+    assert [g["md"] for g in gaps] == ["The divider must be set before the output is enabled."]
