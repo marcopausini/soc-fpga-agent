@@ -80,7 +80,15 @@ def text_md(label, item, pdf_name):
     return t
 
 
-def walk_docling(doc, heights, items, exclusions, pdf_name):
+def region_text(pdf_path, page, box, heights):
+    import pypdfium2
+    pg = pypdfium2.PdfDocument(str(pdf_path))[page - 1]
+    h = heights[page - 1]
+    t = pg.get_textpage().get_text_bounded(left=box[0], bottom=h - box[3], right=box[2], top=h - box[1])
+    return "\n".join(l.strip() for l in t.replace("\r", "").splitlines() if l.strip())
+
+
+def walk_docling(doc, heights, items, exclusions, pdf_path):
     """Items in Docling's reading order; page headers, page footers and text inside figures go to the exclusions."""
     caption_refs = set()
     for coll in ("tables", "pictures"):
@@ -118,7 +126,7 @@ def walk_docling(doc, heights, items, exclusions, pdf_name):
             if label in SKIP_LABELS:
                 exclusions.append({"kind": label.replace("_", " "), "page": first, "bbox": box})
                 return
-            md = text_md(label, x, pdf_name)
+            md = text_md(label, x, pdf_path.name)
             if md.strip():
                 it = {"kind": "heading" if label in ("title", "section_header") else label, "page": [first, last], "bbox": box, "md": md}
                 if it["kind"] == "heading":
@@ -129,7 +137,11 @@ def walk_docling(doc, heights, items, exclusions, pdf_name):
             cap = captions(x)
             if cap:
                 items.append({"kind": "caption", "page": [first, first], "bbox": box, "md": cap})
-            items.append({"kind": "table", "page": [first, last], "bbox": box, "table": docling_table(x), "source": "docling"})
+            model = docling_table(x)
+            if any(c["text"] for c in model["cells"]):
+                items.append({"kind": "table", "page": [first, last], "bbox": box, "table": model, "source": "docling"})
+            else:  # a table without cell text (a table of contents): the text of its region, from Docling's PDF backend
+                items.append({"kind": "text", "page": [first, last], "bbox": box, "md": region_text(pdf_path, first, box, heights)})
         elif kind == "pictures":
             uri = (x.get("image") or {}).get("uri", "")
             png = base64.b64decode(uri.split(",", 1)[1]) if uri.startswith("data:image/png;base64,") else None
@@ -158,7 +170,8 @@ def odl_tables(pdf_path, heights, work):
 
     def text(x):
         t = x.get("content") if isinstance(x.get("content"), str) else ""
-        return " ".join(s for s in [t.strip()] + [text(k) for k in x.get("kids", [])] if s).strip()
+        kids = x.get("kids", []) + x.get("list items", [])  # a cell may hold a list: its items are its text
+        return " ".join(s for s in [t.strip()] + [text(k) for k in kids] if s).strip()
 
     parts = []
 
@@ -212,7 +225,7 @@ def convert(pdf_path, derived, config=None):
     with tempfile.TemporaryDirectory(prefix="pdf2md-") as tmp:
         work = pathlib.Path(tmp)
         for doc in run_docling(pdf_path, n, config, work):
-            walk_docling(doc, heights, items, exclusions, pdf_path.name)
+            walk_docling(doc, heights, items, exclusions, pdf_path)
         from_odl = 0
         if not tagged and config["untagged_tables"] == "opendataloader":
             for pg, box, model in odl_tables(pdf_path, heights, work):
@@ -264,8 +277,8 @@ def convert(pdf_path, derived, config=None):
         md_parts.append(f"<!-- b:{bid} p:{prange} -->\n{body}")
         records.append(rec)
         prev = (rec, it["table"]["cols"] if it["kind"] == "table" else None)
-    md = "\n\n".join(md_parts) + "\n"
-    (out / f"{stem}.md").write_text(md)
+    md = ("\n\n".join(md_parts) + "\n").replace("\r\n", "\n").replace("\r", " ")
+    (out / f"{stem}.md").write_bytes(md.encode("utf-8"))
     (out / f"{stem}.blocks.json").write_text(json.dumps(records, ensure_ascii=False, sort_keys=True, indent=1) + "\n")
     manifest = {
         "source": {"file": pdf_path.name, "sha256": sha256_file(pdf_path), "pages": n, "tagged": tagged},
@@ -291,7 +304,7 @@ def write_index(derived):
         man = json.load(open(m))
         blocks = json.load(open(m.parent / f"{m.parent.name}.blocks.json"))
         lines += [f"## {man['source']['file']}", "",
-                  f"Folder [{m.parent.name}/]({m.parent.name}/{m.parent.name}.md) · {man['source']['pages']} pages · converted {man['date']} · SHA-256 `{man['source']['sha256'][:12]}`", ""]
+                  f"Folder [{m.parent.name}/]({m.parent.name}/{m.parent.name}.md) · {man['source']['pages']} pages · state: current when converted on {man['date']}; `pdf2md check` reports staleness · SHA-256 `{man['source']['sha256'][:12]}`", ""]
         for b in blocks:
             if b["kind"] == "heading":
                 lines.append(f"{'  ' * max(0, b['level'] - 1)}- {b['text']} — p.{b['page'][0]} (b:{b['id']})")

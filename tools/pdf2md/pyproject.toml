@@ -14,11 +14,18 @@ dependencies = [
     "pdfplumber==0.11.11",
 ]
 
+[project.scripts]
+pdf2md = "pdf2md.__main__:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["pdf2md"]
+
 [dependency-groups]
 test = ["pytest", "reportlab"]
-
-[tool.uv]
-package = false
 
 [tool.uv.sources]
 torch = { index = "pytorch-cpu" }
@@ -29,5 +36,3 @@ name = "pytorch-cpu"
 url = "https://download.pytorch.org/whl/cpu"
 explicit = true
 
-[tool.pytest.ini_options]
-pythonpath = ["."]

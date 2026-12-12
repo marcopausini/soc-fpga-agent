@@ -956,7 +956,7 @@ wheels = [
 [[package]]
 name = "pdf2md"
 version = "0.1.0"
-source = { virtual = "." }
+source = { editable = "." }
 dependencies = [
     { name = "docling" },
     { name = "docling-core" },

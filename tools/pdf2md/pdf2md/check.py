@@ -1,9 +1,10 @@
 """pdf2md check: a derived folder against its PDF (specification PDS.R12 to PDS.R20).
 The page count, the text layer and the second table extraction come from pdfplumber, a library other than the converters."""
-import collections, json, pathlib, re
+import collections, html, json, pathlib, re
 
 import pdfplumber
 
+from . import DEFAULT_CONFIG
 from .common import environment, flat, grid, coverage_holes, inside, iou, row_sig, sha256_file, sha256_text, words
 
 
@@ -11,7 +12,7 @@ def load(folder):
     folder = pathlib.Path(folder)
     man = json.load(open(folder / "manifest.json"))
     blocks = json.load(open(folder / f"{folder.name}.blocks.json"))
-    md = (folder / f"{folder.name}.md").read_text()
+    md = (folder / f"{folder.name}.md").read_bytes().decode("utf-8")
     return man, blocks, md
 
 
@@ -27,7 +28,7 @@ def plain(text):
     """Markdown or HTML table text without markup, for word search."""
     text = re.sub(r"<[^>]+>", " ", text)
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
-    return text
+    return html.unescape(text)
 
 
 def page_words(page, exclusions, crop=None):
@@ -124,7 +125,9 @@ def check(folder, source=None):
         return report
     if sha256_file(src) != man["source"]["sha256"]:
         find.append("PDS.R19 stale: the PDF differs from the manifest")
-    now = environment(config, "opendataloader-pdf" in man["environment"]["converters"])
+    # the configuration the tool uses now: its defaults with the rule sets chosen at conversion (PDS.R19)
+    current = dict(DEFAULT_CONFIG, rules=config.get("rules", []))
+    now = environment(current, "opendataloader-pdf" in man["environment"]["converters"])
     for key in ("tool", "converters", "runtimes", "config_sha256", "model_revisions"):
         if now[key] != man["environment"][key]:
             find.append(f"PDS.R19 stale: {key} differs from the manifest ({man['environment'][key]} -> {now[key]})")
