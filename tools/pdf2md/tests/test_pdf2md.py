@@ -179,3 +179,13 @@ def test_dot_leaders_separate_words():
     ref = words("Glossary......................119")
     assert ref == ["glossary", "119"]
     assert found_share(ref, "Glossary ..... 119") == (1.0, 0)
+
+
+def test_check_still_reports_lost_words():
+    """The check fixes keep losses visible: a word missing between comparison signs or next to a dot leader is reported."""
+    from pdf2md.check import found_share, plain
+    from pdf2md.common import words
+    ref = words("SYSREF < 10 MHz where n is an integer > 6")
+    assert found_share(ref, plain("SYSREF < 10 MHz where n is an > 6"))[1] == 1  # "integer" lost
+    ref = words("Glossary......................119 Index......121")
+    assert found_share(ref, "Glossary ..... 119 Index")[1] == 1  # "121" lost
