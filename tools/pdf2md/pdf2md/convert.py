@@ -411,4 +411,4 @@ def write_index(derived):
             if b["kind"] == "heading":
                 lines.append(f"{'  ' * max(0, b['level'] - 1)}- {b['text']} — p.{b['page'][0]} (b:{b['id']})")
         lines.append("")
-    (derived / "INDEX.md").write_text("\n".join(lines))
+    (derived / "INDEX.md").write_bytes(("\n".join(lines)).replace("\r\n", " ").replace("\r", " ").encode("utf-8"))  # heading text can hold carriage returns
