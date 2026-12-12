@@ -220,3 +220,20 @@ def test_gap_text_skips_repeats(tmp_path):
     items = [{"kind": "caption", "page": [1, 1], "bbox": [70, 300, 400, 400], "md": "Table 3: Output divider settings of the example widget"}]
     gaps = gap_text(pdf, [A4[1]], items, [])
     assert [g["md"] for g in gaps] == ["The divider must be set before the output is enabled."]
+
+
+def test_grid_captions(tmp_path):
+    """Captions inside one figure box (several figures detected as one) go into the figure's caption line."""
+    from reportlab.pdfgen import canvas as rl_canvas
+    from pdf2md.convert import grid_captions
+    pdf = tmp_path / "grid.pdf"
+    c = rl_canvas.Canvas(str(pdf), pagesize=A4)
+    c.setFont("Helvetica", 9)
+    c.rect(72, A4[1] - 300, 200, 150)
+    c.rect(300, A4[1] - 300, 200, 150)
+    c.drawString(80, A4[1] - 320, "Figure 7. Output power across frequency")
+    c.drawString(310, A4[1] - 320, "Figure 8. Output power versus temperature")
+    c.save()
+    items = [{"kind": "figure", "page": [1, 1], "bbox": [60, 140, 520, 330], "caption": ""}]
+    grid_captions(pdf, [A4[1]], items)
+    assert items[0]["caption"] == "Figure 7. Output power across frequency; Figure 8. Output power versus temperature"

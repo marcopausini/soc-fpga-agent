@@ -1,7 +1,7 @@
 """pdf2md convert: PDF -> derived folder (specification PDS.R1 to PDS.R11).
 Text, headings, figures and tables from Docling in page batches; for a PDF without a tag structure, the tables
 from OpenDataLoader where its table matches Docling's on the same page (decision D10)."""
-import base64, datetime, json, os, pathlib, shutil, subprocess, sys, tempfile
+import base64, datetime, json, os, pathlib, re, shutil, subprocess, sys, tempfile
 
 import pdfplumber
 
@@ -278,6 +278,23 @@ def gap_text(pdf_path, heights, items, exclusions):
     return out
 
 
+CAPTION = re.compile(r"^\s*(Figure|Table)\s+\d+(\.\d+)*\s*[.:]\s*\S")
+
+
+def grid_captions(pdf_path, heights, items):
+    """PDS.R8: a figure box that holds caption lines of the text layer ("Figure 15. …"), as when several figures of a page
+    are detected as one, gets those captions in its caption line when its caption lacks them."""
+    for it in items:
+        if it["kind"] != "figure" or it.get("whole_page"):
+            continue
+        lines = region_text(pdf_path, it["page"][0], it["bbox"], heights).splitlines()
+        # two captions side by side are one text line: split at each "Figure n." or "Table n." after the first
+        caps = [c.strip() for l in lines if CAPTION.match(l) for c in re.split(r"(?=\b(?:Figure|Table)\s+\d+(?:\.\d+)*\s*[.:]\s)", l) if c.strip()]
+        new = [c for c in caps if flat(c) not in flat(it["caption"] or "")]
+        if new:
+            it["caption"] = "; ".join(([it["caption"]] if it["caption"] else []) + new)
+
+
 def place(items, extra):
     """Insert each gap item before the first block of its page that starts below it (Docling's order kept otherwise)."""
     for g in extra:
@@ -323,6 +340,7 @@ def convert(pdf_path, derived, config=None):
         if p not in pages_with_block and not has_text[p - 1]:
             items.append({"kind": "figure", "page": [p, p], "bbox": [0, 0, 0, 0], "caption": "", "png": render_page(pdf_path, p), "whole_page": True})
     items.sort(key=lambda it: it["page"][0])  # stable: Docling's reading order kept within a page
+    grid_captions(pdf_path, heights, items)
     place(items, gap_text(pdf_path, heights, items, exclusions))
 
     out = derived / stem
