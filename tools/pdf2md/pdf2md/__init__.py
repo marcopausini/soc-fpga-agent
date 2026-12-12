@@ -1,5 +1,5 @@
 """pdf2md: derived Markdown copy of a PDF source, every block with its PDF page, and the check of the copy against the PDF."""
-VERSION = "0.1.0"
+VERSION = "0.2.0"
 
 DEFAULT_CONFIG = {
     "batch_pages": 20,          # Docling converts this many pages per process (memory bound of the machine)

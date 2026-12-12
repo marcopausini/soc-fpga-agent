@@ -26,7 +26,7 @@ def block_texts(md):
 
 def plain(text):
     """Markdown or HTML table text without markup, for word search."""
-    text = re.sub(r"<[^>]+>", " ", text)
+    text = re.sub(r"</?(?:table|thead|tbody|tr|th|td)\b[^>]*>", " ", text)  # only the tags of PDS.R5 tables: "<" and ">" of the text stay
     text = re.sub(r"!\[[^\]]*\]\([^)]*\)", " ", text)
     return html.unescape(text)
 
@@ -44,7 +44,7 @@ def page_words(page, exclusions, crop=None):
 
 
 def found_share(ref_words, text):
-    f = flat(text)
+    f = flat(re.sub(r"\.{3,}", " ", text))  # dot leaders as in words()
     need = collections.Counter(ref_words)
     got = sum(min(n, f.count(w)) for w, n in need.items())
     return got / len(ref_words) if ref_words else None, len(ref_words) - got

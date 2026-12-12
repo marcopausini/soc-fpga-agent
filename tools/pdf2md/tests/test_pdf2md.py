@@ -142,3 +142,40 @@ def test_table_check_flags_a_damaged_table(project, tmp_path):
     (folder / "widget.blocks.json").write_text(json.dumps(blocks))
     r = check(folder)
     assert any(s["block"] == t["id"] for s in r["suspect_tables"]), r["suspect_tables"]  # PDS.R16, PDS.R17
+
+
+def test_gap_text_and_place(tmp_path):
+    """Text outside every block and exclusion is recovered from the text layer and placed by its position."""
+    from reportlab.pdfgen import canvas as rl_canvas
+    from pdf2md.convert import gap_text, place
+    pdf = tmp_path / "gap.pdf"
+    c = rl_canvas.Canvas(str(pdf), pagesize=A4)
+    c.setFont("Helvetica", 10)
+    c.drawString(72, A4[1] - 100, "Detected paragraph of the example widget.")
+    c.drawString(72, A4[1] - 200, "Divider value N shall be an integer.")
+    c.drawString(72, A4[1] - 300, "Last detected paragraph.")
+    c.drawString(72, 30, "Footer 1")
+    c.save()
+    h = [A4[1]]
+    items = [{"kind": "text", "page": [1, 1], "bbox": [70, 90, 400, 104], "md": "Detected paragraph of the example widget."},
+             {"kind": "text", "page": [1, 1], "bbox": [70, 290, 400, 304], "md": "Last detected paragraph."}]
+    excl = [{"kind": "page footer", "page": 1, "bbox": [70, A4[1] - 40, 200, A4[1] - 25]}]
+    gaps = gap_text(pdf, h, items, excl)
+    assert [g["md"] for g in gaps] == ["Divider value N shall be an integer."]
+    place(items, gaps)
+    assert [it["md"] for it in items] == ["Detected paragraph of the example widget.", "Divider value N shall be an integer.", "Last detected paragraph."]
+
+
+def test_plain_keeps_comparison_signs():
+    """Only the table tags are markup: "<" and ">" of the text (n > 6, f < 10 MHz) are text of the page."""
+    from pdf2md.check import plain
+    assert plain("n is an integer > 6 (for f < 10 MHz) and m < 3") == "n is an integer > 6 (for f < 10 MHz) and m < 3"
+    assert plain('<table><tr><td colspan="2">a &lt; b</td></tr></table>').split() == ["a", "<", "b"]
+
+
+def test_dot_leaders_separate_words():
+    from pdf2md.common import words
+    from pdf2md.check import found_share
+    ref = words("Glossary......................119")
+    assert ref == ["glossary", "119"]
+    assert found_share(ref, "Glossary ..... 119") == (1.0, 0)

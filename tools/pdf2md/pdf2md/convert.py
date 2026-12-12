@@ -6,7 +6,7 @@ import base64, datetime, json, os, pathlib, shutil, subprocess, sys, tempfile
 import pdfplumber
 
 from . import DEFAULT_CONFIG
-from .common import environment, iou, sha256_file, sha256_text, table_markdown, to_topleft
+from .common import environment, inside, iou, sha256_file, sha256_text, table_markdown, to_topleft
 
 SKIP_LABELS = {"page_header", "page_footer"}
 
@@ -73,8 +73,9 @@ def text_md(label, item, pdf_name):
         return "# " + t
     if label == "section_header":
         return "#" * min(6, item.get("level", 1) + 1) + " " + t
-    if label == "list_item":
-        return "- " + t
+    if label == "list_item":  # an enumerated item keeps its number (1., a), …): it is text of the page
+        m = (item.get("marker") or "").strip()
+        return (m + " " + t) if item.get("enumerated") and m else "- " + t
     if label == "code":
         return "```\n" + t + "\n```"
     return t
@@ -98,9 +99,23 @@ def walk_docling(doc, heights, items, exclusions, pdf_path):
     def captions(x):
         return " ".join((resolve(doc, c)[1].get("text") or "").strip() for c in x.get("captions", [])).strip()
 
+    footnote_refs = set()
+    for coll in ("tables", "pictures"):
+        for x in doc[coll]:
+            footnote_refs.update(c["$ref"] for c in x.get("footnotes", []))
+
+    def footnotes(x):
+        """The footnotes Docling holds under a table or a figure, as text blocks after it."""
+        for c in x.get("footnotes", []):
+            _, y = resolve(doc, c)
+            t = (y.get("text") or "").strip()
+            if t and y.get("prov"):
+                first, last = prov_pages(y)
+                items.append({"kind": "footnote", "page": [first, last], "bbox": prov_box(y, heights), "md": t})
+
     def figure_text(x):
         for c in x.get("children", []):
-            if c["$ref"] in caption_refs:
+            if c["$ref"] in caption_refs or c["$ref"] in footnote_refs:
                 continue
             kind, y = resolve(doc, c)
             if y.get("prov"):
@@ -113,7 +128,7 @@ def walk_docling(doc, heights, items, exclusions, pdf_path):
             for c in x.get("children", []):
                 visit(c)
             return
-        if ref["$ref"] in caption_refs:
+        if ref["$ref"] in caption_refs or ref["$ref"] in footnote_refs:
             return
         if not x.get("prov"):
             for c in x.get("children", []):
@@ -142,12 +157,14 @@ def walk_docling(doc, heights, items, exclusions, pdf_path):
                 items.append({"kind": "table", "page": [first, last], "bbox": box, "table": model, "source": "docling"})
             else:  # a table without cell text (a table of contents): the text of its region, from Docling's PDF backend
                 items.append({"kind": "text", "page": [first, last], "bbox": box, "md": region_text(pdf_path, first, box, heights)})
+            footnotes(x)
         elif kind == "pictures":
             uri = (x.get("image") or {}).get("uri", "")
             png = base64.b64decode(uri.split(",", 1)[1]) if uri.startswith("data:image/png;base64,") else None
             items.append({"kind": "figure", "page": [first, last], "bbox": box, "caption": captions(x), "png": png})
             exclusions.append({"kind": "text inside figure", "page": first, "bbox": box})
             figure_text(x)
+            footnotes(x)
         for c in x.get("children", []) if kind == "texts" else []:
             visit(c)
 
@@ -205,6 +222,56 @@ def odl_tables(pdf_path, heights, work):
     return parts
 
 
+def gap_text(pdf_path, heights, items, exclusions):
+    """Text-layer runs outside every block and every exclusion of their page: regions the layout model did not detect.
+    Read with pypdfium2 (Docling's PDF backend), not with pdfplumber, the library of the check. Returns new text items."""
+    import pypdfium2
+    pdf = pypdfium2.PdfDocument(str(pdf_path))
+    boxes, out = {}, []
+    for it in items:
+        for p in range(it["page"][0], it["page"][1] + 1):
+            boxes.setdefault(p, []).append(it["bbox"])
+    for e in exclusions:
+        boxes.setdefault(e["page"], []).append(e["bbox"])
+    for p in range(1, len(heights) + 1):
+        h, tp = heights[p - 1], pdf[p - 1].get_textpage()
+        runs = []
+        for i in range(tp.count_rects()):
+            l, b, r, t = tp.get_rect(i)
+            box = [round(l, 2), round(h - t, 2), round(r, 2), round(h - b, 2)]
+            cx, cy = (box[0] + box[2]) / 2, (box[1] + box[3]) / 2
+            if any(inside(cx, cy, bb, pad=2) for bb in boxes.get(p, [])):
+                continue
+            txt = " ".join(tp.get_text_bounded(left=l, bottom=b, right=r, top=t).replace("\r", " ").split())
+            if txt:
+                runs.append((box, txt))
+        runs.sort(key=lambda x: (round(x[0][1]), x[0][0]))
+        group = []
+        for box, txt in runs + [(None, None)]:
+            if group and (box is None or box[1] - group[-1][0][3] > 1.5 * (group[-1][0][3] - group[-1][0][1])):
+                lines, cur = [], None
+                for gb, gt in group:  # runs on one line joined by a space, lines by a newline
+                    if cur is not None and abs(gb[1] - cur) < 3:
+                        lines[-1] += " " + gt
+                    else:
+                        lines.append(gt)
+                        cur = gb[1]
+                bb = [min(g[0][0] for g in group), min(g[0][1] for g in group), max(g[0][2] for g in group), max(g[0][3] for g in group)]
+                out.append({"kind": "text", "page": [p, p], "bbox": bb, "md": "\n".join(lines), "gap": True})
+                group = []
+            if box is not None:
+                group.append((box, txt))
+    return out
+
+
+def place(items, extra):
+    """Insert each gap item before the first block of its page that starts below it (Docling's order kept otherwise)."""
+    for g in extra:
+        p, top = g["page"][0], g["bbox"][1]
+        at = next((i for i, it in enumerate(items) if it["page"][0] > p or (it["page"][0] == p and it["page"][1] == p and it["bbox"][1] > top)), len(items))
+        items.insert(at, g)
+
+
 def render_page(pdf_path, page, scale=2.0):
     import io
     import pypdfium2
@@ -242,6 +309,7 @@ def convert(pdf_path, derived, config=None):
         if p not in pages_with_block and not has_text[p - 1]:
             items.append({"kind": "figure", "page": [p, p], "bbox": [0, 0, 0, 0], "caption": "", "png": render_page(pdf_path, p), "whole_page": True})
     items.sort(key=lambda it: it["page"][0])  # stable: Docling's reading order kept within a page
+    place(items, gap_text(pdf_path, heights, items, exclusions))
 
     out = derived / stem
     if out.exists():
@@ -274,6 +342,8 @@ def convert(pdf_path, derived, config=None):
             body = it["md"]
             if it["kind"] == "heading":
                 rec.update(text=it["text"], level=it["level"])
+            if it.get("gap"):
+                rec["source"] = "text layer"
         md_parts.append(f"<!-- b:{bid} p:{prange} -->\n{body}")
         records.append(rec)
         prev = (rec, it["table"]["cols"] if it["kind"] == "table" else None)

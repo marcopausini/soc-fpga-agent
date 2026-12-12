@@ -23,7 +23,8 @@ def config_hash(config):
 def java_version():
     try:
         out = subprocess.run(["java", "-version"], capture_output=True, text=True, timeout=30)
-        return (out.stderr or out.stdout).splitlines()[0].strip()
+        lines = [l.strip() for l in (out.stderr or out.stdout).splitlines() if l.strip() and not l.startswith("Picked up ")]
+        return lines[0]  # the version line; a notice such as "Picked up JAVA_TOOL_OPTIONS" is not the runtime
     except (OSError, subprocess.SubprocessError, IndexError):
         return None
 
@@ -68,7 +69,7 @@ def flat(s):
 def words(s):
     """Words of two characters or more, stripped of surrounding punctuation, case folded (PDS.R13)."""
     out = []
-    for t in norm(s).split():
+    for t in re.sub(r"\.{3,}", " ", norm(s)).split():  # a dot leader (contents, revision history) separates words
         w = re.sub(r"^\W+|\W+$", "", t).lower()
         if len(w) >= 2:
             out.append(w)
