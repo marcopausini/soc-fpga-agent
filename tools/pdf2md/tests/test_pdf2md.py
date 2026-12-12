@@ -189,3 +189,19 @@ def test_check_still_reports_lost_words():
     assert found_share(ref, plain("SYSREF < 10 MHz where n is an > 6"))[1] == 1  # "integer" lost
     ref = words("Glossary......................119 Index......121")
     assert found_share(ref, "Glossary ..... 119 Index")[1] == 1  # "121" lost
+
+
+def test_check_regressions_of_the_reading():
+    """Findings of the independent reading: no join across a dot run; ranges stay words; Java notices skipped."""
+    import subprocess
+    from unittest import mock
+    from pdf2md.check import found_share, plain
+    from pdf2md.common import java_version, words
+    assert found_share(["range", "0x10", "to", "0x1020"], "range 0x10...20 to")[1] == 1
+    assert found_share(words("ratio 1…4"), "ratio 14")[1] == 1
+    assert words("Glossary......119") == ["glossary", "119"]
+    assert "continues" not in plain("(continues b:0012)\n\n| a | b |")
+    for notice in ("Picked up JAVA_TOOL_OPTIONS: -Xmx1g", "NOTE: Picked up JDK_JAVA_OPTIONS: -Xmx1g"):
+        done = subprocess.CompletedProcess([], 0, stdout="", stderr=notice + '\nopenjdk version "21.0.1" 2025-01-01 LTS\n')
+        with mock.patch("subprocess.run", return_value=done):
+            assert java_version() == 'openjdk version "21.0.1" 2025-01-01 LTS'
