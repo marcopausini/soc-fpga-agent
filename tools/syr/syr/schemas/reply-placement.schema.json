@@ -1,0 +1,138 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Reply of the placement call",
+ "type": "object",
+ "required": [
+  "items"
+ ],
+ "properties": {
+  "items": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "key",
+     "kind",
+     "text"
+    ],
+    "properties": {
+     "key": {
+      "type": "string",
+      "minLength": 1
+     },
+     "from": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "kind": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string"
+     },
+     "source": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "passage",
+        "exact"
+       ],
+       "properties": {
+        "passage": {
+         "type": [
+          "string",
+          "integer"
+         ]
+        },
+        "role": {
+         "type": "string"
+        },
+        "exact": {
+         "type": "string",
+         "minLength": 1
+        },
+        "prefix": {
+         "type": "string"
+        },
+        "suffix": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "uses": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "derives-from": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "realizes": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "concerns": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    }
+   }
+  },
+  "issues_applied": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "iss"
+    ],
+    "properties": {
+     "iss": {
+      "type": "string"
+     },
+     "state": {
+      "type": "string"
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "effect": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "dropped": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "key"
+    ],
+    "properties": {
+     "key": {
+      "type": "string",
+      "minLength": 1
+     },
+     "reason": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ }
+}

@@ -1,0 +1,79 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Rulings of the project authority (SYRA.R46, SYRA.R74)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "rulings"
+ ],
+ "properties": {
+  "rulings": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "gate",
+     "question",
+     "items",
+     "answer",
+     "date",
+     "applied"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "minLength": 1
+     },
+     "gate": {
+      "type": "string",
+      "minLength": 1
+     },
+     "question": {
+      "type": "string",
+      "minLength": 1
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "answer": {
+      "type": "string"
+     },
+     "date": {
+      "type": "string",
+      "minLength": 1
+     },
+     "applied": {
+      "type": "string"
+     },
+     "supersede": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "old",
+       "new",
+       "done"
+      ],
+      "properties": {
+       "old": {
+        "type": "string",
+        "pattern": "^[A-Z2-9]{6}$"
+       },
+       "new": {
+        "type": "string",
+        "pattern": "^[A-Z2-9]{6}$"
+       },
+       "done": {
+        "type": "boolean"
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+}

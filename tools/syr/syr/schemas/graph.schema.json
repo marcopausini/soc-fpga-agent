@@ -1,0 +1,535 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Chapter graph (specification §2.4, SYRA.R7, SYRA.R8)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "chapter",
+  "items"
+ ],
+ "properties": {
+  "chapter": {
+   "type": "string",
+   "minLength": 1
+  },
+  "items": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "kind",
+     "text",
+     "source",
+     "status",
+     "level"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Z2-9]{6}$"
+     },
+     "iss": {
+      "type": "string",
+      "minLength": 1
+     },
+     "kind": {
+      "$ref": "#/$defs/vocab-kind"
+     },
+     "subtype": {
+      "type": "string"
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1
+     },
+     "type": {
+      "$ref": "#/$defs/vocab-type"
+     },
+     "area": {
+      "type": "string",
+      "minLength": 1
+     },
+     "source": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "version",
+        "section",
+        "exact",
+        "role"
+       ],
+       "properties": {
+        "version": {
+         "type": "string",
+         "minLength": 1
+        },
+        "section": {
+         "type": "string",
+         "pattern": "^(?:[0-9]+(?:\\.[0-9]+)*|[A-Z](?:\\.[0-9]+)*)$"
+        },
+        "exact": {
+         "type": "string",
+         "minLength": 1
+        },
+        "prefix": {
+         "type": "string"
+        },
+        "suffix": {
+         "type": "string"
+        },
+        "role": {
+         "$ref": "#/$defs/vocab-role"
+        }
+       }
+      }
+     },
+     "uses": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{6}$"
+      }
+     },
+     "derives-from": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{6}$"
+      }
+     },
+     "realizes": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{6}$"
+      }
+     },
+     "concerns": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "string",
+       "pattern": "^[A-Z2-9]{6}$"
+      }
+     },
+     "element": {
+      "type": "string",
+      "pattern": "^[A-Z2-9]{6}$"
+     },
+     "rationale": {
+      "type": "string",
+      "minLength": 1
+     },
+     "note": {
+      "type": "string",
+      "minLength": 1
+     },
+     "status": {
+      "$ref": "#/$defs/vocab-status"
+     },
+     "tbx": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "value"
+      ],
+      "properties": {
+       "value": {
+        "$ref": "#/$defs/vocab-tbx"
+       },
+       "issue": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     },
+     "verification": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "method"
+      ],
+      "properties": {
+       "method": {
+        "$ref": "#/$defs/vocab-verification"
+       },
+       "detail": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     },
+     "apply": {
+      "type": "string",
+      "minLength": 1
+     },
+     "level": {
+      "$ref": "#/$defs/vocab-level"
+     },
+     "value": {
+      "oneOf": [
+       {
+        "type": "string",
+        "minLength": 1
+       },
+       {
+        "type": "object",
+        "minProperties": 1,
+        "additionalProperties": {
+         "type": "string",
+         "minLength": 1
+        }
+       }
+      ]
+     },
+     "unit": {
+      "type": "string",
+      "minLength": 1
+     },
+     "ext-ref": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "doc"
+       ],
+       "properties": {
+        "doc": {
+         "type": "string",
+         "minLength": 1
+        },
+        "section": {
+         "type": "string",
+         "minLength": 1
+        }
+       }
+      }
+     }
+    },
+    "allOf": [
+     {
+      "if": {
+       "required": [
+        "kind"
+       ],
+       "properties": {
+        "kind": {
+         "const": "requirement"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "type"
+       ]
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "kind",
+        "type"
+       ],
+       "properties": {
+        "kind": {
+         "const": "requirement"
+        },
+        "type": {
+         "const": "interface"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "element"
+       ]
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "kind",
+        "subtype"
+       ],
+       "properties": {
+        "kind": {
+         "const": "decision"
+        },
+        "subtype": {
+         "const": "allocation"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "element"
+       ]
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "kind"
+       ],
+       "properties": {
+        "kind": {
+         "not": {
+          "const": "requirement"
+         }
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "type": false
+       }
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "kind"
+       ],
+       "properties": {
+        "kind": {
+         "const": "decision"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "subtype"
+       ]
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "kind"
+       ],
+       "properties": {
+        "kind": {
+         "const": "context"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "subtype"
+       ]
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "kind"
+       ],
+       "properties": {
+        "kind": {
+         "enum": [
+          "requirement",
+          "parameter",
+          "issue"
+         ]
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "subtype": false
+       }
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "kind"
+       ],
+       "properties": {
+        "kind": {
+         "const": "parameter"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "value"
+       ]
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "kind"
+       ],
+       "properties": {
+        "kind": {
+         "not": {
+          "const": "parameter"
+         }
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "value": false,
+        "unit": false
+       }
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "kind"
+       ],
+       "properties": {
+        "kind": {
+         "const": "issue"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "iss"
+       ]
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "kind"
+       ],
+       "properties": {
+        "kind": {
+         "not": {
+          "const": "issue"
+         }
+        }
+       }
+      },
+      "then": {
+       "properties": {
+        "iss": false
+       }
+      }
+     }
+    ]
+   }
+  },
+  "without_item": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "version",
+     "section",
+     "exact"
+    ],
+    "properties": {
+     "version": {
+      "type": "string",
+      "minLength": 1
+     },
+     "section": {
+      "type": "string",
+      "pattern": "^(?:[0-9]+(?:\\.[0-9]+)*|[A-Z](?:\\.[0-9]+)*)$"
+     },
+     "exact": {
+      "type": "string",
+      "minLength": 1
+     },
+     "prefix": {
+      "type": "string"
+     },
+     "suffix": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ },
+ "$defs": {
+  "vocab-kind": {
+   "enum": [
+    "requirement",
+    "parameter",
+    "decision",
+    "context",
+    "issue"
+   ]
+  },
+  "vocab-subtype-decision": {
+   "enum": [
+    "architecture",
+    "design",
+    "allocation"
+   ]
+  },
+  "vocab-subtype-context": {
+   "enum": [
+    "assumption",
+    "other"
+   ]
+  },
+  "vocab-type": {
+   "enum": [
+    "functional",
+    "performance",
+    "interface",
+    "operational",
+    "quality",
+    "environmental",
+    "design-constraint",
+    "compliance"
+   ]
+  },
+  "vocab-status": {
+   "enum": [
+    "draft",
+    "approved",
+    "baselined",
+    "frozen",
+    "rejected",
+    "superseded"
+   ]
+  },
+  "vocab-verification": {
+   "enum": [
+    "inspection",
+    "analysis",
+    "demonstration",
+    "test"
+   ]
+  },
+  "vocab-role": {
+   "enum": [
+    "text",
+    "requirement-table-row",
+    "parameters-index-row",
+    "open-issue-row"
+   ]
+  },
+  "vocab-tbx": {
+   "enum": [
+    "TBD",
+    "TBR"
+   ]
+  },
+  "vocab-level": {
+   "enum": [
+    "system"
+   ]
+  }
+ }
+}

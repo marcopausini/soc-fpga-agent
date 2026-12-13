@@ -1,0 +1,22 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Reply of the triage call",
+ "type": "object",
+ "required": [
+  "triage"
+ ],
+ "properties": {
+  "triage": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string"
+   }
+  },
+  "notes": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  }
+ }
+}

@@ -1,0 +1,70 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Reply of the comparison call",
+ "type": "object",
+ "required": [
+  "pairs"
+ ],
+ "properties": {
+  "pairs": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "old",
+     "difference"
+    ],
+    "properties": {
+     "old": {
+      "type": "string"
+     },
+     "new": {
+      "oneOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      ]
+     },
+     "difference": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "new_only": {
+   "type": "array",
+   "items": {
+    "anyOf": [
+     {
+      "type": "string",
+      "minLength": 1
+     },
+     {
+      "type": "object",
+      "required": [
+       "new"
+      ],
+      "properties": {
+       "new": {
+        "type": "string",
+        "minLength": 1
+       },
+       "note": {
+        "type": "string"
+       }
+      }
+     }
+    ]
+   }
+  }
+ }
+}

@@ -1,0 +1,80 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Questions of a review page (SYRA.R39, SYRA.R74)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "questions"
+ ],
+ "properties": {
+  "questions": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "required": [
+     "id",
+     "doubt",
+     "items",
+     "options",
+     "recommendation"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^Q[0-9]+$"
+     },
+     "doubt": {
+      "type": "string",
+      "minLength": 1
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "issue": {
+      "type": "string",
+      "minLength": 1
+     },
+     "category": {
+      "type": "string",
+      "minLength": 1
+     },
+     "options": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "required": [
+        "letter",
+        "text",
+        "effect"
+       ],
+       "properties": {
+        "letter": {
+         "type": "string",
+         "pattern": "^[a-z]$"
+        },
+        "text": {
+         "type": "string",
+         "minLength": 1
+        },
+        "effect": {
+         "type": "string",
+         "pattern": "^(keep|issue|approve|none|reject( [A-Z2-9]{6})+|amend( [A-Z2-9]{6})+|supersede [A-Z2-9]{6} by [A-Z2-9]{6})$"
+        }
+       }
+      }
+     },
+     "recommendation": {
+      "type": "string",
+      "minLength": 1
+     }
+    }
+   }
+  }
+ }
+}
