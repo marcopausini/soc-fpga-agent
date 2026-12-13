@@ -46,15 +46,15 @@ When an activity closes, or the architect asks:
 1. Run `python3 ../aeo-agent/.claude/skills/aeo-checkup/scripts/checkup.py --wiki ../soc-fpga-brain/<store>`: the index lists every page of the folder, every claim is dated and sourced, no page holds "shall". It reads neither `items/` nor `decisions/`.
 2. Read the rest: every item and decision page has its line in `index.md` and every line of the index its file (no orphan); every item has the header fields; every decision page its status, date and item; no page restates a rule or a decision of an authoritative document, and every page that bears on one links to it (KB.R4 to KB.R6, KB.R18).
 3. Mark superseded a claim that a later claim of the store replaces; report every contradiction to the architect (KB.R10, KB.R13).
-4. Fix what the checks find, and add a `maintenance` line to `log.md`.
+4. Fix what the checks find. Add a `maintenance` line to `log.md` that links each page it changed, or `index.md` when it changed none; then run the check of step 1 again.
 
 ## Remove an item
 
 On the architect's direction only (KB.R11):
 
 1. Find what cites it: `grep -rln '<item file name>' ../soc-fpga-brain/<store>`.
-2. Delete the item file and every claim derived from it. A decision page that comes from the item: name it to the architect, who decides whether it goes too.
-3. Delete its line from `index.md`. In `log.md`, add a `removal` line that links to the record of the architect's direction and holds none of the removed content; earlier lines that link the item keep their date and operation, their link and words replaced by `removed:` and the same link to that record.
+2. Keep the architect's direction as an item with the channel `note` (Ingest). Delete the item file and every claim derived from it. A claim that a deleted claim superseded keeps its `Superseded` mark: tell the architect. A decision page that comes from the item: name it to the architect, who decides whether it goes too.
+3. Delete its line from `index.md`. In `log.md`, add a `removal` line that links to the note item of the architect's direction and holds none of the removed content; earlier lines that link the item keep their date and operation, their link and words replaced by `removed:` and the same link to that note item.
 4. Report the copies that remain: the commits that hold the item (`git -C ../soc-fpga-brain log --exclude='*evaluation' --branches --remotes --format='%h %ad %s' --date=short -- <store>/items/<file>`), the branch `evaluation` as a possible copy (named, not read), the other work trees (`git -C ../soc-fpga-brain worktree list`) and clones, and the host (`git -C ../soc-fpga-brain branch -r --contains <commit>`). A purge of the history is the architect's decision (GOV.R19).
 
 ## Keep
