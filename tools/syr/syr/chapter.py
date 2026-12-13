@@ -580,7 +580,7 @@ class ChapterRun:
         write(self.p("summary.md"), "\n".join(L))
 
     def stop(self, e):
-        resume = f"uv run syr chapter {self.n} --project {self.ws.project}" + (f" --out {self.ws.out}" if self.ws.out else "")
+        resume = f"uv run --project {PKG.parent} syr chapter {self.n} --project {self.ws.project}" + (f" --out {self.ws.out}" if self.ws.out else "")
         stop_report(self.dir, str(e), e.evidence, self.tokens(), resume)
         self.write_summary(stopped=str(e))
 

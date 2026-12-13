@@ -1,7 +1,7 @@
-<!-- syr prompt: call `border-2` (zoom 2, parts inside elements); version 1 (WI-019 I3) -->
+<!-- syr prompt: call `border-2` (zoom 2, parts inside elements); version 2 (WI-019 I3) -->
 # Task: parts inside the elements (zoom 2)
 
-The first call wrote the system context and the product tree; the tree so far is in `tree-for-border-2.yaml`. Add, from the documents of this call (data sheets of the devices the tree names), the parts inside each element that one of them describes, and the interfaces of those parts. Write only new items. Keep the answer short: about 3 to 6 parts per device, and the interfaces they need.
+The first call wrote the system context and the product tree; the tree so far is in `tree-for-border-2.yaml`. Add, from the documents of this call (data sheets of the devices the tree names), the parts inside each element that one of them describes, and the interfaces of those parts. Write only new items. Keep the answer short: the main functional blocks of each device, and the interfaces they need.
 
 ## The inputs
 

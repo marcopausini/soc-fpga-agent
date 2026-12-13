@@ -169,6 +169,7 @@ def test_tc_59_rulings_and_issue_rows(pj):
     assert "| closed |" in row7 and "Two ports \\| no more." in row7
     row5 = [ln for ln in new.splitlines() if ln.startswith("| ISS-5 ")]
     assert len(row5) == 1 and "Is the buffer size fixed?" in row5[0] and "| closed |" in row5[0] and "Yes, 64 frames." in row5[0]
+    assert "| RQ-2 §2.1 |" in row5[0]  # the raiser read through the other file's configured column (`Statements`)
     assert pj.read("reference/earlier-issues.md") == earlier
 
 

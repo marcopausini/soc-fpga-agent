@@ -1,4 +1,4 @@
-<!-- syr prompt: call `amendment` (a ruling applied after a gate); version 1 (WI-019 I3) -->
+<!-- syr prompt: call `amendment` (a ruling applied after a gate); version 2 (WI-019 I3) -->
 # Task: apply a ruling of the project authority to the items of a chapter
 
 The project authority answered a question of the chapter's review page. Apply the answer to the items of the question, and nothing else.
@@ -41,7 +41,7 @@ items:
     type: 'performance'
     text: 'The system shall ...'
     source:
-      - passage: '731'
+      - passage: '64'
         role: 'requirement-table-row'
         exact: 'copied from the row'
         prefix: 'up to 30 characters before'

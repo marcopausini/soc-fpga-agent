@@ -1,4 +1,4 @@
-<!-- syr prompt: call `items` (iteration 2, candidate items); version 1 (WI-019 I3) -->
+<!-- syr prompt: call `items` (iteration 2, candidate items); version 2 (WI-019 I3) -->
 # Task: candidate items with their quotes
 
 Write the candidate items of the chapter, each with the exact words of the source it rests on.
@@ -35,7 +35,7 @@ items:
     kind: 'requirement'
     text: 'Candidate wording, close to the source, one property.'
     source:
-      - passage: '448'
+      - passage: '27'
         role: 'text'
         exact: 'copied from the passage'
         prefix: 'up to 30 characters before'
@@ -48,7 +48,7 @@ items:
     kind: 'parameter'
     text: 'Name of the quantity as the source writes it.'
     source:
-      - passage: '731'
+      - passage: '64'
         role: 'parameters-index-row'
         exact: 'copied from the row'
     value: {'<variant>': '<value as written>', '<other variant>': '<value as written>'}
@@ -58,11 +58,11 @@ items:
     iss: '<id of the earlier issue>'
     text: 'The question the earlier issue asks.'
     source:
-      - passage: '452'
+      - passage: '31'
         role: 'text'
         exact: 'copied from the passage the issue is about'
 no_item:
-  - passage: '450'
+  - passage: '29'
     reason: 'Why a passage or row that is not information gives no item.'
 ```
 

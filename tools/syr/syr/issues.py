@@ -198,8 +198,10 @@ class IssueBook:
         in another file gets a row there first, with its number and question."""
         f = self.new_file
         if not f.get(num):
-            other = next((r for g in self.files for r in g.rows if r["id"] == num), None)
-            self.append(num, question or (other or {}).get("question") or "", (other or {}).get("row", {}).get("Raised by", ""),
+            src = next(((g, r) for g in self.files for r in g.rows if r["id"] == num), None)
+            other = src[1] if src else None
+            raised_col = {**DEFAULT_COLS, **src[0].conf.get("columns", {})}["raised_by"] if src else None
+            self.append(num, question or (other or {}).get("question") or "", (other or {}).get("row", {}).get(raised_col, ""),
                         status="open")
             self.created.discard(num)
             f = self.new_file

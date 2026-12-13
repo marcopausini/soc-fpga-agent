@@ -5,7 +5,7 @@ Implementation of the SoC-FPGA agent of AEO (`aeo-core/architecture/system-archi
 ## State
 
 - Implemented: the capability `pdf-sources` (specification `../soc-fpga-engineering/agent/pdf-sources/specification.md`): the tool `tools/pdf2md/` (convert a PDF source into a derived Markdown copy, check the copy; locked environment, tests on generated PDFs) and the skill `.claude/skills/pdf-sources/`.
-- The `syr` skill, the statement tools and their tests of the first `SYR` phase were removed for the requirements re-spin of 2026-12-12 (work item WI-013); they are kept in tag `pre-respin`.
+- Implemented, not yet accepted: the agent `syr` (specification `../soc-fpga-engineering/agent/syr/specification.md`): the driver package `tools/syr/` (commands, checks, call adapter, prompts, schemas), its tests `tests/syr/` and the skill `.claude/skills/syr/`. The `syr` skill and tools of the first `SYR` phase, removed for the re-spin of 2026-12-12 (work item WI-013), stay in tag `pre-respin`.
 
 ## Constraints
 

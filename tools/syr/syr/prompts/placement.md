@@ -1,4 +1,4 @@
-<!-- syr prompt: call `placement` (iteration 3); version 1 (WI-019 I3) -->
+<!-- syr prompt: call `placement` (iteration 3); version 2 (WI-019 I3) -->
 # Task: placement of the items
 
 Place the candidate items in the graph: kind, subtype or type, functional area, wording, fields and links; apply the closed answers of earlier issues; make the issue items.
@@ -70,7 +70,7 @@ items:
     text: 'The question.'
     concerns: ['r1']
     source:
-      - passage: '448'
+      - passage: '27'
         role: 'text'
         exact: 'copied from the passage'
         prefix: 'up to 30 characters before'

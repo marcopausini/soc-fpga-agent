@@ -17,7 +17,7 @@ from syr import ids as I
 from syr import packet as PK
 from syr.adapter import Adapter, Call
 from syr.chapter import FIELDS, LINK_FIELDS, PROMPTS, system_prompt
-from syr.common import Refused, Stop, collapse, dump_yaml, load_yaml, write
+from syr.common import PKG, Refused, Stop, collapse, dump_yaml, load_yaml, write
 from syr.issues import IssueBook
 from syr.runstate import Run, stop_report
 
@@ -347,7 +347,7 @@ class AnswersRun:
         except Stop as e:
             self.save()
             stop_report(rd, str(e), e.evidence, {"run sum": self.adapter.total(), "run bound (bounds.run.answers)": self.cfg.bounds_run["answers"]},
-                        f"uv run syr answers {self.gate} --project {self.ws.project}" + (f" --out {self.ws.out}" if self.ws.out else ""))
+                        f"uv run --project {PKG.parent} syr answers {self.gate} --project {self.ws.project}" + (f" --out {self.ws.out}" if self.ws.out else ""))
             self.summary(stopped=str(e))
             raise
         self.run.data.setdefault("applied_files", []).append(sha)  # SYRA.R78: recorded on exit 0 only

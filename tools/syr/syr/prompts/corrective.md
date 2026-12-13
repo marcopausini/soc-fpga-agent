@@ -1,4 +1,4 @@
-<!-- syr prompt: call `corrective` (corrective call of a chapter stage or an amendment); version 1 (WI-019 I3) -->
+<!-- syr prompt: call `corrective` (corrective call of a chapter stage or an amendment); version 2 (WI-019 I3) -->
 # Task: correct what the checks found in the previous answer
 
 A check script found failures in the answer of the previous call. The failures file names them: `triage-fix.yaml`, `items-fix.yaml`, `placement-fix.yaml` or `comparison-fix.yaml` for the call of that stage, `amendment-<question>-fix.yaml` for an amendment call. It holds `failures` (each with its `check`, the `key` or `item` it is on or the `passage` or `row` it names, and the check's `message`), `rules` (the text of each failing check's rule), and the failing items as written (`items`) or the previous answer (`previous`). The other inputs are those of the previous call.
@@ -25,12 +25,12 @@ items:
     kind: 'requirement'
     text: 'The wording as before.'
     source:
-      - passage: '448'
+      - passage: '27'
         role: 'text'
-        exact: 'the quote copied again from passage 448'
+        exact: 'the quote copied again from passage 27'
         prefix: 'up to 30 characters before'
         suffix: 'up to 30 characters after'
 no_item:
-  - passage: '450'
+  - passage: '29'
     reason: 'Why the passage gives no item.'
 ```

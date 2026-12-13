@@ -1,4 +1,4 @@
-<!-- syr prompt: call `border-1` (system context and product tree, zoom 0 and 1); version 1 (WI-019 I3) -->
+<!-- syr prompt: call `border-1` (system context and product tree, zoom 0 and 1); version 2 (WI-019 I3) -->
 # Task: system context and product tree
 
 Write the system context and the product tree of the system of interest from the inputs below. The views drawn from your answer show, black box first: zoom 0, the system of interest and its external systems; zoom 1, the elements of the system of interest; zoom 2, the parts inside each element of zoom 1.
@@ -18,7 +18,7 @@ Each input follows this task, in an `input` element named for its file.
 1. **The system of interest.** One element, `soi: true`, `origin: 'given'`: the system of interest as the closed issues state it. Cite the answer of the issue that states it.
 2. **External systems** (`kind: 'external'`): every system outside the system of interest that the inputs state it exchanges signals, data, clocks, power or control with. The closed issues decide what is outside the system of interest.
 3. **Elements** (`kind: 'element'`), each with `parent`, the element it is part of:
-   - Zoom 1, parent the system of interest: its main parts, grouped as the guide's block diagram and overview group them, so that zoom 1 stays readable (at most about 25 elements). A component of the guide's lists sits under the zoom-1 element that holds it, or is covered by an interface (a connector is covered by the interface that uses it).
+   - Zoom 1, parent the system of interest: its main parts, grouped as the guide's block diagram and overview group them, so that zoom 1 stays readable. A component of the guide's lists sits under the zoom-1 element that holds it, or is covered by an interface (a connector is covered by the interface that uses it).
    - Zoom 2, parent an element of zoom 1: the parts the inputs state inside it.
    - `origin: 'given'` for hardware as purchased; `origin: 'developed'` for what the project develops: programmable-logic design, processor-system software, device configuration. A developed element is a part of the given element that hosts it.
    - On a given element, write in `constraint` what an input states about its physical structure (part number, count, width, rate, form), copied from a cited source.

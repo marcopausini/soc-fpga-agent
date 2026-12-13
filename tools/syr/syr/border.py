@@ -276,7 +276,7 @@ class BorderBuild:
     def stop(self, e):
         stop_report(self.dir, str(e), e.evidence, {"border sum (every build)": logged_sum(all_logs(self.ws)),
                                                   "border bound (bounds.run.border)": self.cfg.bounds_run["border"]},
-                    f"uv run syr border --form {self.form} --build {self.k} --project {self.ws.project}" + (f" --out {self.ws.out}" if self.ws.out else ""))
+                    f"uv run --project {PKG.parent} syr border --form {self.form} --build {self.k} --project {self.ws.project}" + (f" --out {self.ws.out}" if self.ws.out else ""))
         self.summary(stopped=str(e))
 
 

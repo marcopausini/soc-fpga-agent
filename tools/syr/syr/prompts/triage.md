@@ -1,4 +1,4 @@
-<!-- syr prompt: call `triage` (iteration 1); version 1 (WI-019 I3) -->
+<!-- syr prompt: call `triage` (iteration 1); version 2 (WI-019 I3) -->
 # Task: triage of the passages of a chapter
 
 Give every passage of `passages.yaml` exactly one category.
@@ -28,8 +28,8 @@ One YAML block:
 
 ```yaml
 triage:
-  '435': 'context'
-  '436': 'information'
+  '12': 'context'
+  '13': 'information'
 notes:
   - 'Agent: a remark, one per line, only where a passage was hard to place.'
 ```

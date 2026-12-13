@@ -204,7 +204,7 @@ def test_tc_47_stop_and_summary_written(pj, tmp_path):
             code = pj.run_chapter(replies, out=out)
         assert code in (3, 4), case
         assert stopped(rd), case
-        assert "uv run syr chapter 2" in (rd / "stop.md").read_text(), case
+        assert "uv run --project " + str(PKG.parent) + " syr chapter 2" in (rd / "stop.md").read_text(), case
         assert "Checks:" not in (rd / "summary.md").read_text(), case  # no graph of this run yet
 
 
