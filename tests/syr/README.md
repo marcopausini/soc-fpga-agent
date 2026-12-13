@@ -84,7 +84,7 @@ cd tools/syr && uv run pytest ../../tests/syr -q
 | TC-72 | `test_answers.py::test_tc_72_amend_and_issue_options` |
 | TC-73 | `test_answers.py::test_tc_73_order` |
 | TC-74 | `test_answers.py::test_tc_74_ruling_adds_items_to_approved` |
-| TC-75 | `test_answers.py::test_tc_75_answers_file_applied_once`, `test_answers.py::test_tc_75_stopped_run_resumed` |
+| TC-75 | `test_answers.py::test_tc_75_answers_file_applied_once`, `test_answers.py::test_tc_75_stopped_run_resumed`, `test_answers.py::test_tc_75_changed_answer_after_stop`, `test_answers.py::test_tc_75_stop_on_corrective_restores` |
 
 TC-47 (`stop.md` and `summary.md` at each stop) is also asserted in the tests of TC-31 to TC-34.
 

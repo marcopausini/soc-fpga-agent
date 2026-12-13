@@ -221,20 +221,31 @@ def test_tc_73_order(pj):
 
 
 def test_tc_74_ruling_adds_items_to_approved(pj):
-    g = setup(pj, [Q("Q1", "a doubt", ["RAAAA2"], ("keep", "Keep")), Q("Q2", "a doubt", ["XAAAA6"], ("keep", "Keep"))],
-              status={"RAAAA2": "approved", "XAAAA6": "baselined"})
+    g = setup(pj, [Q("Q1", "a doubt", ["RAAAA2"], ("keep", "Keep")), Q("Q2", "a doubt", ["XAAAA6"], ("keep", "Keep")),
+                   Q("Q3", "a doubt", ["RAAAA3", "XAAAA6"], ("keep", "Keep")), Q("Q4", "a doubt", ["DAAAA5"], ("keep", "Keep"))],
+              status={"RAAAA2": "approved", "RAAAA3": "approved", "XAAAA6": "baselined", "DAAAA5": "frozen"})
     changed = amended("RAAAA2", "The router shall provide four frame ports.", type="functional", area="ports")
     added = amended("new-1", "The router shall count the frames of each port.", type="functional", area="ports")
-    text = "Q1: Add a requirement that counts the frames.\nQ2: The buffer holds 32 frames.\n"
-    assert answer(pj, text, {"amendment-Q1": reply(changed, added)}) == 0
-    assert called(pj) == ["amendment-Q1"]  # Q2, baselined only: no call
+    ch3 = amended("RAAAA3", "The router shall drop malformed frames silently.", type="functional", area="ports")
+    ch6 = {**item(g, "XAAAA6"), "text": "A changed text."}
+    for k in ("status", "level"):
+        ch6.pop(k, None)
+    text = ("Q1: Add a requirement that counts the frames.\nQ2: The buffer holds 32 frames.\nQ3: Change both.\n"
+            "Q4: The buffer holds 32 frames.\n")
+    assert answer(pj, text, {"amendment-Q1": reply(changed, added), "amendment-Q3": reply(ch3, ch6)}) == 0
+    assert called(pj) == ["amendment-Q1", "amendment-Q3"]  # Q2 baselined only, Q4 frozen only: no call (SYRA.R77)
     out = pj.graph()
     assert item(out, "RAAAA2") == item(g, "RAAAA2")  # the approved item unchanged
     new = [i for i in out["items"] if i["id"] not in {x["id"] for x in g["items"]}]
     assert len(new) == 1 and new[0]["text"] == "The router shall count the frames of each port." and new[0]["status"] == "draft"
+    assert new[0]["level"] == "system"
+    assert item(out, "RAAAA3") == item(g, "RAAAA3") and item(out, "XAAAA6") == item(g, "XAAAA6")
     rep = json.loads((rd(pj) / "run.json").read_text())["applied"]
     assert any(r.startswith("Q1:") and "not applied: RAAAA2 is approved" in r for r in rep)
     assert any(r.startswith("Q2:") and "not applied: XAAAA6 is baselined: the change needs a change request" in r for r in rep)
+    assert any(r.startswith("Q3:") and "not applied: RAAAA3 is approved" in r for r in rep)
+    assert any(r.startswith("Q3:") and "not applied: XAAAA6 is baselined" in r for r in rep)
+    assert any(r.startswith("Q4:") and "not applied: DAAAA5 is frozen: the change needs a change request" in r for r in rep)
 
 
 def test_tc_75_answers_file_applied_once(pj, capsys):
@@ -256,7 +267,7 @@ def test_tc_75_stopped_run_resumed(pj):
     text = "Q1b\nQ2: Make it a requirement.\n"
     assert answer(pj, text, {"amendment-Q2": big}) == 3  # Q1 applied, then stopped after the call of Q2
     run = json.loads((rd(pj) / "run.json").read_text())
-    assert "applied_files" not in run and run["questions_applied"] == ["Q1"]
+    assert "applied_files" not in run and run["questions_applied"] == {"Q1": "Q1b"}
     rows = lambda: [ln for ln in pj.read("syr/issues.md").splitlines() if ln.startswith("| ISS-13 ")]  # noqa: E731
     assert len(rows()) == 1
     pj.config["bounds"]["run"]["answers"] = 10 ** 10
@@ -268,3 +279,36 @@ def test_tc_75_stopped_run_resumed(pj):
     run = json.loads((rd(pj) / "run.json").read_text())
     assert len(run["applied_files"]) == 1
     assert sum(1 for r in pj.yaml("syr/rulings.yaml")["rulings"] if r["question"] == "Q2") == 1
+
+
+def test_tc_75_changed_answer_after_stop(pj, capsys):
+    setup(pj, [Q("Q1", "d", ["RAAAA3"], ("keep", "Keep"), ("issue", "Raise an issue on it")),
+               Q("Q2", "d", ["DAAAA5"], ("keep", "Keep"))])
+    good = amended("DAAAA5", "The controller block shall hold the port buffer.", type="functional", area="ports")
+    big = {"replies": [{"yaml": {"items": [good]}, "usage": {**U, "output_tokens": 10 ** 9}}]}
+    assert answer(pj, "Q1b\nQ2: Make it a requirement.\n", {"amendment-Q2": big}) == 3
+    graph = pj.read("syr/graph/2.yaml")
+    capsys.readouterr()
+    assert answer(pj, "Q1a\nQ2: Make it a requirement.\n", {}) == 1  # SYRA.R81
+    assert "SYRA.R81" in capsys.readouterr().err and pj.read("syr/graph/2.yaml") == graph
+
+
+def test_tc_75_stop_on_corrective_restores(pj):
+    setup(pj, [Q("Q1", "A source shall placed as a decision", ["DAAAA5"], ("keep", "Keep"))])
+    bad = amended("DAAAA5", "The controller block shall hold the port buffer.")  # no type: a check fails
+    add = amended("new-1", "The router shall count the frames of each port.", type="functional", area="ports")
+    iss = amended("new-2", "Is the frame count reset at start-up?", kind="issue", concerns=["RAAAA3"])
+    good = amended("DAAAA5", "The controller block shall hold the port buffer.", type="functional", area="ports")
+    graph, issues = pj.read("syr/graph/2.yaml"), pj.read("syr/issues.md")
+    big_fix = {"replies": [{"yaml": {"items": [good]}, "usage": {**U, "output_tokens": 10 ** 9}}]}
+    text = "Q1: Make it a requirement.\n"
+    assert answer(pj, text, {"amendment-Q1": reply(bad, add, iss), "amendment-Q1-fix": big_fix}) == 3
+    assert pj.read("syr/graph/2.yaml") == graph and pj.read("syr/issues.md") == issues  # SYRA.R82
+    assert not pj.path("syr/rulings.yaml").exists() or not pj.yaml("syr/rulings.yaml")["rulings"]
+    pj.config["bounds"]["run"]["answers"] = 10 ** 10
+    pj.save_config()
+    assert answer(pj, text, {}) == 0  # both recorded calls replayed (SYRA.R83)
+    g = pj.graph()
+    assert sum(1 for i in g["items"] if i["text"] == "The router shall count the frames of each port.") == 1
+    assert sum(1 for i in g["items"] if i.get("kind") == "issue" and i["text"] == "Is the frame count reset at start-up?") == 1
+    assert sum(1 for ln in pj.read("syr/issues.md").splitlines() if "Is the frame count reset at start-up?" in ln) == 1

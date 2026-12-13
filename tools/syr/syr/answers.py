@@ -6,6 +6,7 @@ architect's words (the rest of its line), `time: <minutes>` the review time. A f
 question or option, a question answered twice or a review time that is not a whole number is refused whole, and
 nothing is written (exit 1).
 """
+import copy
 import datetime
 import hashlib
 import json
@@ -67,6 +68,15 @@ def parse(text, questions):
     if errs:
         raise Refused("answers refused, nothing written (SYRA.R71): " + "; ".join(errs), errs)
     return choices, rulings, time
+
+
+def answer_of(qid, choices, rulings):
+    """The answer to a question as the file gives it: the choice token or the ruling's words; None when unanswered."""
+    if qid in choices:
+        return f"{qid}{choices[qid]}"
+    if qid in rulings:
+        return f"{qid}: {rulings[qid]}"
+    return None
 
 
 class AnswersRun:
@@ -316,12 +326,16 @@ class AnswersRun:
         if prior.is_file() and sha in (json.loads(prior.read_text(encoding="utf-8")).get("applied_files") or []):  # SYRA.R76
             raise Refused(f"answers refused, nothing written (SYRA.R76): the answers file of {self.gate} (SHA-256 {sha}) "
                           f"is already applied in full", [sha])
+        rec = (json.loads(prior.read_text(encoding="utf-8")).get("questions_applied") if prior.is_file() else None) or {}
+        rec = rec if isinstance(rec, dict) else {}
+        changed = [q for q, a in rec.items() if answer_of(q, choices, rulings) != a]
+        if changed:  # SYRA.R81
+            raise Refused(f"answers refused, nothing written (SYRA.R81): the answer to {', '.join(changed)} differs from the one "
+                          f"applied before the run stopped", changed)
         rd = self.ws.write(Path("syr", "answers", f"{self.gate}-run"))
         self.run = Run(rd, f"answers {self.gate}", self.cfg)
-        if self.run.data.get("stopped_file") != sha:  # SYRA.R79: a resume only of the same file
-            self.run.data["questions_applied"] = []
-        self.run.data["stopped_file"] = sha
-        done_qs = set(self.run.data["questions_applied"])
+        self.run.data["questions_applied"] = dict(rec)  # SYRA.R79, SYRA.R80
+        done_qs = rec
         self.run.data.update({"gate": self.gate, "answers_file": str(Path("syr", "answers", f"{self.gate}.md")),
                               "time": time, "choices": choices, "rulings": rulings})
         self.run.save()
@@ -351,8 +365,7 @@ class AnswersRun:
             self.summary(stopped=str(e))
             raise
         self.run.data.setdefault("applied_files", []).append(sha)  # SYRA.R78: recorded on exit 0 only
-        self.run.data.pop("stopped_file", None)
-        self.run.data["questions_applied"] = []
+        self.run.data["questions_applied"] = {}
         self.save()
         self.summary()
         return 0
@@ -360,16 +373,26 @@ class AnswersRun:
     def one(self, q, choices, rulings, done_qs):
         """Apply the answer to one question; on a resume, skip a question applied before the stop (SYRA.R79)."""
         qid = q["id"]
-        if qid in done_qs:
+        ans = answer_of(qid, choices, rulings)
+        if ans is None:
+            return
+        if done_qs.get(qid) == ans:  # SYRA.R79
             self.note(qid, "applied before the stop; not applied again")
             return
-        if qid in choices:
-            self.effect(q, next(o for o in q["options"] if o["letter"] == choices[qid]))
-        elif qid in rulings:
-            self.ruling(q, rulings[qid])
-        else:
-            return
-        self.run.data["questions_applied"].append(qid)
+        issues_path = self.ws.read(self.cfg["issues"]["new"])
+        before = (copy.deepcopy(self.graph), copy.deepcopy(self.rulings), self.rulings_rel,
+                  issues_path.read_text(encoding="utf-8") if issues_path.is_file() else None)
+        try:
+            if qid in choices:
+                self.effect(q, next(o for o in q["options"] if o["letter"] == choices[qid]))
+            else:
+                self.ruling(q, rulings[qid])
+        except Stop:  # SYRA.R82: the question's partial writes undone
+            self.graph, self.rulings, self.rulings_rel, text = before
+            if text is not None:
+                write(self.ws.write(self.cfg["issues"]["new"], copy=True), text)
+            raise
+        self.run.data["questions_applied"][qid] = ans  # SYRA.R80
         self.save()
 
     def save(self):
