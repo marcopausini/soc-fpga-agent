@@ -272,6 +272,13 @@ def test_tc_42_issue_numbers(pj, tmp_path):
     assert r13 == "| ISS-13 | Is a third port needed? | syr chapter 2, call placement | architect | open |  |"
     assert r14.startswith("| ISS-14 | A second made-up issue. | syr chapter 2, call placement | architect | open |")
     assert "| ISS-5 |" not in (out / "syr" / "issues.md").read_text()
+    pj.config["issues"]["number_format"] = "ISS-{n:03d}"
+    pj.save_config()
+    out2 = tmp_path / "o2"
+    assert pj.run_chapter(good_replies(pj, placement=[{"yaml": place(pj, edit), "usage": U}]), out=out2) == 0
+    km = yaml.safe_load((pj.rundir(out=out2) / "keymap.yaml").read_text())
+    g = {i["id"]: i for i in pj.graph(out=out2)["items"]}
+    assert [g[km[k]]["iss"] for k in ("q6", "q7", "q8")] == ["ISS-013", "ISS-014", "ISS-5"]
 
 
 def test_tc_43_assembly(pj, tmp_path):

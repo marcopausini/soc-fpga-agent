@@ -248,9 +248,22 @@ def test_tc_75_answers_file_applied_once(pj, capsys):
 
 
 def test_tc_75_stopped_run_resumed(pj):
-    setup(pj, [Q("Q1", "d", ["DAAAA5"], ("keep", "Keep"))])
+    setup(pj, [Q("Q1", "d", ["RAAAA3"], ("keep", "Keep"), ("issue", "Raise an issue on it")),
+               Q("Q2", "d", ["DAAAA5"], ("keep", "Keep"))])
     good = amended("DAAAA5", "The controller block shall hold the port buffer.", type="functional", area="ports")
     big = {"replies": [{"yaml": {"items": [good]}, "usage": {**U, "output_tokens": 10 ** 9}}]}
-    assert answer(pj, "Q1: Make it a requirement.\n", {"amendment-Q1": big}) == 3  # stopped at the run bound
-    assert "applied_files" not in json.loads((rd(pj) / "run.json").read_text())
-    assert answer(pj, "Q1: Make it a requirement.\n", {"amendment-Q1": reply(good)}) != 1  # resumed, not refused
+    text = "Q1b\nQ2: Make it a requirement.\n"
+    assert answer(pj, text, {"amendment-Q2": big}) == 3  # Q1 applied, then stopped after the call of Q2
+    run = json.loads((rd(pj) / "run.json").read_text())
+    assert "applied_files" not in run and run["questions_applied"] == ["Q1"]
+    rows = lambda: [ln for ln in pj.read("syr/issues.md").splitlines() if ln.startswith("| ISS-13 ")]  # noqa: E731
+    assert len(rows()) == 1
+    pj.config["bounds"]["run"]["answers"] = 10 ** 10
+    pj.save_config()
+    assert answer(pj, text, {}) == 0  # resumed, not refused; no reply scripted: the recorded call is not issued again
+    assert len(rows()) == 1 and not any(ln.startswith("| ISS-14 ") for ln in pj.read("syr/issues.md").splitlines())
+    assert called(pj) == ["amendment-Q2"]
+    assert item(pj.graph(), "DAAAA5")["kind"] == "requirement"
+    run = json.loads((rd(pj) / "run.json").read_text())
+    assert len(run["applied_files"]) == 1
+    assert sum(1 for r in pj.yaml("syr/rulings.yaml")["rulings"] if r["question"] == "Q2") == 1

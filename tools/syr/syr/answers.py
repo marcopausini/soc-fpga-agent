@@ -311,13 +311,17 @@ class AnswersRun:
     # -------------------------------------------------------------- run
     def apply(self):
         choices, rulings, time = parse(self.text, self.questions)  # refused before any write
-        sha = hashlib.sha256(self.text.encode("utf-8")).hexdigest()
+        sha = hashlib.sha256(self.afile.read_bytes()).hexdigest()  # SYRA.R76, SYRA.R78: the bytes of the file
         prior = self.ws.read(Path("syr", "answers", f"{self.gate}-run", "run.json"))
         if prior.is_file() and sha in (json.loads(prior.read_text(encoding="utf-8")).get("applied_files") or []):  # SYRA.R76
             raise Refused(f"answers refused, nothing written (SYRA.R76): the answers file of {self.gate} (SHA-256 {sha}) "
                           f"is already applied in full", [sha])
         rd = self.ws.write(Path("syr", "answers", f"{self.gate}-run"))
         self.run = Run(rd, f"answers {self.gate}", self.cfg)
+        if self.run.data.get("stopped_file") != sha:  # SYRA.R79: a resume only of the same file
+            self.run.data["questions_applied"] = []
+        self.run.data["stopped_file"] = sha
+        done_qs = set(self.run.data["questions_applied"])
         self.run.data.update({"gate": self.gate, "answers_file": str(Path("syr", "answers", f"{self.gate}.md")),
                               "time": time, "choices": choices, "rulings": rulings})
         self.run.save()
@@ -337,14 +341,8 @@ class AnswersRun:
             for q in self.questions:  # SYRA.R69: every question but Q0, in order, then Q0
                 if q["id"] == "Q0":
                     continue
-                if q["id"] in choices:
-                    self.effect(q, next(o for o in q["options"] if o["letter"] == choices[q["id"]]))
-                elif q["id"] in rulings:
-                    self.ruling(q, rulings[q["id"]])
-            if "Q0" in choices:
-                self.effect(qs["Q0"], next(o for o in qs["Q0"]["options"] if o["letter"] == choices["Q0"]))
-            elif "Q0" in rulings:
-                self.ruling(qs["Q0"], rulings["Q0"])
+                self.one(q, choices, rulings, done_qs)
+            self.one(qs["Q0"], choices, rulings, done_qs)
             self.supersede_pending()
         except Stop as e:
             self.save()
@@ -352,10 +350,27 @@ class AnswersRun:
                         f"uv run syr answers {self.gate} --project {self.ws.project}" + (f" --out {self.ws.out}" if self.ws.out else ""))
             self.summary(stopped=str(e))
             raise
-        self.run.data.setdefault("applied_files", []).append(sha)  # SYRA.R76: recorded on exit 0 only
+        self.run.data.setdefault("applied_files", []).append(sha)  # SYRA.R78: recorded on exit 0 only
+        self.run.data.pop("stopped_file", None)
+        self.run.data["questions_applied"] = []
         self.save()
         self.summary()
         return 0
+
+    def one(self, q, choices, rulings, done_qs):
+        """Apply the answer to one question; on a resume, skip a question applied before the stop (SYRA.R79)."""
+        qid = q["id"]
+        if qid in done_qs:
+            self.note(qid, "applied before the stop; not applied again")
+            return
+        if qid in choices:
+            self.effect(q, next(o for o in q["options"] if o["letter"] == choices[qid]))
+        elif qid in rulings:
+            self.ruling(q, rulings[qid])
+        else:
+            return
+        self.run.data["questions_applied"].append(qid)
+        self.save()
 
     def save(self):
         write(self.ws.write(self.graph_rel), dump_yaml(self.graph))
