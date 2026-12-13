@@ -39,7 +39,7 @@ def test_tc_29_cli_flags_and_message(pj, tmp_path):
     assert len(p) == 3 and all(c["argv"][0] == "claude" for c in runner.calls)
     system = (PKG / "prompts" / "system-chapter.md").read_text()
     want = ["claude", "-p", "--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
-            "--no-session-persistence", "--output-format", "json", "--model", "test-model", "--effort", "low", "--system-prompt", system]
+            "--no-session-persistence", "--output-format", "stream-json", "--verbose", "--model", "test-model", "--effort", "low", "--system-prompt", system]
     for c in p:
         assert c["argv"] == want and "--fallback-model" not in c["argv"]
     first = p[0]["input"]
@@ -51,6 +51,34 @@ def test_tc_29_cli_flags_and_message(pj, tmp_path):
     assert first == body  # the prompt and the named inputs only
     log = pj.usage(out=tmp_path / "o")
     assert {e["backend"] for e in log} == {"cli"} and {e["cli_version"] for e in log} == {"9.9.9 (Claude Code)"}
+
+
+class TwoTurnRunner(StubRunner):
+    """A `stream-json` stream in which the reply runs over one turn: the result object holds only the last turn's text."""
+
+    def __call__(self, argv, input=None, **kw):
+        r = super().__call__(argv, input=input, **kw)
+        if "-p" not in argv:
+            return r
+        out = json.loads(r.stdout)
+        text = out["result"]
+        cut = len(text) // 2
+        lines = [{"type": "system", "subtype": "init"},
+                 {"type": "assistant", "message": {"id": "m1", "content": [{"type": "text", "text": text[:cut]}]}},
+                 {"type": "user", "message": {"content": [{"type": "text", "text": "Output token limit hit. Resume directly."}]}},
+                 {"type": "assistant", "message": {"id": "m2", "content": [{"type": "text", "text": text[cut:]}]}},
+                 {**out, "result": text[cut:], "num_turns": 2}]
+        return subprocess.CompletedProcess(argv, 0, stdout="\n".join(json.dumps(x) for x in lines) + "\n", stderr="")
+
+
+def test_tc_29_reply_over_two_turns(pj, tmp_path):
+    """A reply continued in a second turn is read whole, from every assistant message of the stream."""
+    out = tmp_path / "o"
+    assert pj.syr("chapter", "2", "--backend", "cli", runner=TwoTurnRunner(pj), out=out) == 0
+    assert {e["outcome"] for e in pj.usage(out=out)} == {"ok"}
+    calls = pj.rundir(out=out) / "calls"
+    assert json.loads((calls / "triage.cli.json").read_text())["num_turns"] == 2
+    assert (calls / "triage.stream.jsonl").is_file()
 
 
 def test_tc_30_log_entry(pj, tmp_path):

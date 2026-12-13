@@ -1,7 +1,7 @@
 """Call adapter (specification §2.5): issues and logs each call.
 
 Backends (SYRA.R17): `cli` issues `claude -p` (SYRA.R10) through the process runner it is given, the only route
-to a process; `replay` reads a recorded reply in place from a map of call name to reply file; `fake` gives the
+to a process, and reads its `stream-json` output: the reply is the text of every assistant message, in order; `replay` reads a recorded reply in place from a map of call name to reply file; `fake` gives the
 scripted replies of a test. `replay` and `fake` start no process and are logged as such. The map or script is one
 YAML file, `calls:` name -> entry; an entry may name its own `backend`, so that one run mixes replayed and fake
 calls. Replay entry: `reply` (a file holding the reply text, or its YAML block), `usage` (the four counts) or
@@ -25,7 +25,7 @@ from syr.config import schema
 
 COUNTS = ("input_tokens", "cache_creation_input_tokens", "cache_read_input_tokens", "output_tokens")
 FLAGS = ["--tools", "", "--setting-sources", "", "--strict-mcp-config", "--disable-slash-commands",
-         "--no-session-persistence", "--output-format", "json"]
+         "--no-session-persistence", "--output-format", "stream-json", "--verbose"]
 TIMEOUT = 3600
 
 
@@ -52,6 +52,7 @@ class Result:
     duration_ms: int = 0
     cli_version: str = None
     raw: str = None
+    stream: str = None
     note: str = ""
 
 
@@ -137,6 +138,41 @@ def parse_reply(text, form):
     return reply, "ok"
 
 
+def read_cli_output(out):
+    """The result object and the reply text of `claude -p` output: one JSON object, or a `stream-json` stream.
+
+    In a stream, the reply text is the text of every assistant message in order: a reply over the CLI's output limit
+    of one turn is continued in a further turn, and the result object holds only the last turn's text.
+    Returns (None, None) when no result object is found."""
+    out = out.strip()
+    if not out:
+        return None, None
+    try:
+        d = json.loads(out)
+        return (d, None) if isinstance(d, dict) else (None, None)
+    except json.JSONDecodeError:
+        pass
+    result, texts, seen = None, [], False
+    for line in out.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        try:
+            e = json.loads(line)
+        except json.JSONDecodeError:
+            return None, None
+        if e.get("type") == "assistant":
+            seen = True
+            for c in (e.get("message") or {}).get("content") or []:
+                if c.get("type") == "text":
+                    texts.append(c.get("text") or "")
+        elif e.get("type") == "result":
+            result = e
+    if result is None:
+        return None, None
+    return result, ("".join(texts) if seen else None)
+
+
 class Backends:
     def __init__(self, default, calls_map=None, runner=None):
         self.default = default
@@ -176,14 +212,17 @@ class Backends:
             r = self.runner(argv, input=msg, capture_output=True, text=True, timeout=TIMEOUT)
         except subprocess.TimeoutExpired:
             return Result(timeout=True, cli_version=ver, duration_ms=int((time.monotonic() - t0) * 1000), note="timeout")
-        res = Result(exit=r.returncode, cli_version=ver, raw=r.stdout, duration_ms=int((time.monotonic() - t0) * 1000))
-        try:
-            d = json.loads(r.stdout or "{}")
-        except json.JSONDecodeError:
-            d = {}
+        res = Result(exit=r.returncode, cli_version=ver, duration_ms=int((time.monotonic() - t0) * 1000))
+        d, text = read_cli_output(r.stdout or "")
+        if d is None:
+            d, res.raw = {}, r.stdout
             if not r.returncode:
                 res.is_error, res.note = True, "output is not JSON"
-        res.text = d.get("result") or ""
+        else:
+            res.raw = json.dumps(d, ensure_ascii=False, indent=1)
+        if text is not None:
+            res.stream = r.stdout
+        res.text = text if text is not None else (d.get("result") or "")
         res.usage = {k: int((d.get("usage") or {}).get(k) or 0) for k in COUNTS}
         res.cost = d.get("total_cost_usd")
         res.is_error = res.is_error or bool(d.get("is_error"))
@@ -273,6 +312,8 @@ class Adapter:
             write(self.dir / f"{call.name}.reply{suffix}.md", res.text or "")
             if res.raw is not None:
                 write(self.dir / f"{call.name}.cli{suffix}.json", res.raw)
+            if res.stream is not None:
+                write(self.dir / f"{call.name}.stream{suffix}.jsonl", res.stream)
             reply, outcome = None, None
             if res.timeout:
                 outcome = "failed: timeout"
