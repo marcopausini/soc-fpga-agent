@@ -61,7 +61,7 @@ cd tools/syr && uv run pytest ../../tests/syr -q
 | TC-44 | `test_chapter.py::test_tc_44_without_item` |
 | TC-45 | `test_chapter.py::test_tc_45_area_of_the_section` |
 | TC-46 | `test_chapter.py::test_tc_46_resume` |
-| TC-47 | `test_adapter.py::test_tc_47_stop_and_summary_written` |
+| TC-47 | `test_adapter.py::test_tc_47_stop_and_summary_written`, `test_adapter.py::test_tc_47_summary_ignores_project_graph` |
 | TC-48 | `test_chapter.py::test_tc_48_dry_run` |
 | TC-49 | `test_views.py::test_tc_49_views` |
 | TC-50 | `test_views.py::test_tc_50_review_page` |

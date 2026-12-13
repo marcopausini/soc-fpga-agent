@@ -569,7 +569,8 @@ class ChapterRun:
             L.append(f"| {c.get('name')} | {c.get('backend')} | {c.get('outcome')} | {c.get('summed')} | {self.cfg.call_bound(key)} |")
         t = self.tokens()
         L += ["", f"Run: {t['run sum']} summed tokens of the run bound {self.cfg.bounds_run['chapter']}.", ""]
-        if self.ws.read(self.graph_rel).is_file() and self.p("packet.json").is_file():
+        placed = str(self.stage_outcome.get("placement", "")).startswith("done")  # the checks of this run's graph only
+        if placed and self.ws.read(self.graph_rel).is_file() and self.p("packet.json").is_file():
             g = load_yaml(self.ws.read(self.graph_rel))
             f = C.graph_checks(g, PK.graph_context(self.cfg, self.ws, self.n, self.packet()))
             L += [f"Checks: {len(C.failures(f))} failures, {sum(1 for x in f if x.level == 'HELD')} held.", ""]

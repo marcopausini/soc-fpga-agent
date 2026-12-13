@@ -205,3 +205,13 @@ def test_tc_47_stop_and_summary_written(pj, tmp_path):
         assert code in (3, 4), case
         assert stopped(rd), case
         assert "uv run syr chapter 2" in (rd / "stop.md").read_text(), case
+        assert "Checks:" not in (rd / "summary.md").read_text(), case  # no graph of this run yet
+
+
+def test_tc_47_summary_ignores_project_graph(pj, tmp_path):
+    """A run stopped before placement under `--out` reports no checks of the project's own graph file."""
+    pj.write_yaml("syr/graph/2.yaml", {"chapter": "2", "items": [{"id": "BAD"}], "without_item": []})
+    out = tmp_path / "o"
+    replies = good_replies(pj, triage=[{"yaml": good_triage(pj), "usage": {**U, "output_tokens": 200000}}])
+    assert pj.run_chapter(replies, out=out) == 3
+    assert "Checks:" not in (pj.rundir(out=out) / "summary.md").read_text()
