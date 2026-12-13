@@ -7,6 +7,7 @@ question or option, a question answered twice or a review time that is not a who
 nothing is written (exit 1).
 """
 import datetime
+import hashlib
 import json
 import re
 from pathlib import Path
@@ -189,7 +190,8 @@ class AnswersRun:
         qid = q["id"]
         q_items = list(ids or q["items"])
         barred = [(i, self.allowed(i, q)[1]) for i in q_items if not self.allowed(i, q)[0]]
-        if q_items and len(barred) == len(q_items):  # SYRA.R44, SYRA.R65: nothing the ruling may change; no call
+        approved = [i for i, _ in barred if (self.item(i) or {}).get("status") == "approved"]
+        if q_items and len(barred) == len(q_items) and not approved:  # SYRA.R65: all baselined, frozen or unknown; no call
             for _, why in barred:
                 self.note(qid, f"not applied: {why}")
             self.add_ruling(qid, q_items, token or text, "not applied: " + "; ".join(w for _, w in barred))
@@ -309,6 +311,11 @@ class AnswersRun:
     # -------------------------------------------------------------- run
     def apply(self):
         choices, rulings, time = parse(self.text, self.questions)  # refused before any write
+        sha = hashlib.sha256(self.text.encode("utf-8")).hexdigest()
+        prior = self.ws.read(Path("syr", "answers", f"{self.gate}-run", "run.json"))
+        if prior.is_file() and sha in (json.loads(prior.read_text(encoding="utf-8")).get("applied_files") or []):  # SYRA.R76
+            raise Refused(f"answers refused, nothing written (SYRA.R76): the answers file of {self.gate} (SHA-256 {sha}) "
+                          f"is already applied in full", [sha])
         rd = self.ws.write(Path("syr", "answers", f"{self.gate}-run"))
         self.run = Run(rd, f"answers {self.gate}", self.cfg)
         self.run.data.update({"gate": self.gate, "answers_file": str(Path("syr", "answers", f"{self.gate}.md")),
@@ -345,6 +352,7 @@ class AnswersRun:
                         f"uv run syr answers {self.gate} --project {self.ws.project}" + (f" --out {self.ws.out}" if self.ws.out else ""))
             self.summary(stopped=str(e))
             raise
+        self.run.data.setdefault("applied_files", []).append(sha)  # SYRA.R76: recorded on exit 0 only
         self.save()
         self.summary()
         return 0

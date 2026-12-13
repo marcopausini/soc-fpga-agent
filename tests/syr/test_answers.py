@@ -1,4 +1,4 @@
-"""Test cases TC-54 to TC-60, TC-72 and TC-73 (evaluation §3): answers of a gate (§3.5)."""
+"""Test cases TC-54 to TC-60, TC-72 to TC-75 (evaluation §3): answers of a gate (§3.5)."""
 import copy
 import datetime
 import json
@@ -112,15 +112,18 @@ def test_tc_57_approved_and_baselined(pj):
                Q("Q2", "new issue ISS-7: Is a third port needed?", ["QAAAA7", "RAAAA2"], ("keep", "Leave the issue open"), issue="ISS-7", category="new-issue"),
                Q("Q3", "new issue ISS-8: Section 2.2 is a stub", ["XAAAA6"], ("keep", "Leave the issue open"), issue="ISS-8", category="new-issue"),
                Q("Q4", "a doubt", ["RAAAA3"], ("keep", "Keep"), ("reject RAAAA3", "Reject the item")),
-               Q("Q5", "a doubt", ["XAAAA6"], ("keep", "Keep"), ("supersede XAAAA6 by DAAAA5", "Supersede it"))],
-          g=g, status={"RAAAA2": "approved", "RAAAA3": "approved", "XAAAA6": "baselined"})
+               Q("Q5", "a doubt", ["XAAAA6"], ("keep", "Keep"), ("supersede XAAAA6 by DAAAA5", "Supersede it")),
+               Q("Q6", "new issue ISS-9: Is the buffer size fixed?", ["DAAAA5"], ("keep", "Leave the issue open"), issue="ISS-9", category="new-issue")],
+          g=g, status={"RAAAA2": "approved", "RAAAA3": "approved", "XAAAA6": "baselined", "DAAAA5": "frozen"})
     new2 = {**item(g, "RAAAA2"), "text": "The router shall provide two frame ports and no third."}
     for k in ("id", "status", "level"):
         new2.pop(k, None)
     new2["id"] = "RAAAA2"
-    text = "Q1: The router has three ports.\nQ2: No third port; say so in the requirement.\nQ3: The buffer holds 32 frames.\nQ4b\nQ5b\n"
-    assert answer(pj, text, {"amendment-Q2": reply(new2)}) == 0
-    assert called(pj) == ["amendment-Q2"]
+    new1 = {**new2, "text": "The router shall provide three frame ports."}
+    text = ("Q1: The router has three ports.\nQ2: No third port; say so in the requirement.\nQ3: The buffer holds 32 frames.\nQ4b\nQ5b\n"
+            "Q6: The buffer holds 32 frames.\n")
+    assert answer(pj, text, {"amendment-Q1": reply(new1), "amendment-Q2": reply(new2)}) == 0
+    assert called(pj) == ["amendment-Q1", "amendment-Q2"]  # Q1: SYRA.R75; Q3, Q6: no call (SYRA.R65)
     out = pj.graph()
     assert item(out, "RAAAA2")["text"].endswith("and no third.")  # the second applied
     assert item(out, "RAAAA3")["status"] == "approved" and item(out, "XAAAA6") == {**item(g, "XAAAA6"), "status": "baselined"}
@@ -130,6 +133,8 @@ def test_tc_57_approved_and_baselined(pj):
     assert has("Q3", "not applied: XAAAA6 is baselined: the change needs a change request")
     assert has("Q4", "not applied: RAAAA3 is approved")
     assert has("Q5", "not applied: XAAAA6 is baselined: the change needs a change request")
+    assert has("Q6", "not applied: DAAAA5 is frozen: the change needs a change request")
+    assert item(out, "DAAAA5") == {**item(g, "DAAAA5"), "status": "frozen"}
     assert "supersede" not in json.dumps(pj.yaml("syr/rulings.yaml"))
 
 
@@ -212,3 +217,40 @@ def test_tc_73_order(pj):
     d = item(pj.graph(), "DAAAA5")
     assert d["text"] == "The port buffer sits inside the controller block." and d["status"] == "approved"
     assert all(i["status"] == "approved" for i in pj.graph()["items"])
+
+
+def test_tc_74_ruling_adds_items_to_approved(pj):
+    g = setup(pj, [Q("Q1", "a doubt", ["RAAAA2"], ("keep", "Keep")), Q("Q2", "a doubt", ["XAAAA6"], ("keep", "Keep"))],
+              status={"RAAAA2": "approved", "XAAAA6": "baselined"})
+    changed = amended("RAAAA2", "The router shall provide four frame ports.", type="functional", area="ports")
+    added = amended("new-1", "The router shall count the frames of each port.", type="functional", area="ports")
+    text = "Q1: Add a requirement that counts the frames.\nQ2: The buffer holds 32 frames.\n"
+    assert answer(pj, text, {"amendment-Q1": reply(changed, added)}) == 0
+    assert called(pj) == ["amendment-Q1"]  # Q2, baselined only: no call
+    out = pj.graph()
+    assert item(out, "RAAAA2") == item(g, "RAAAA2")  # the approved item unchanged
+    new = [i for i in out["items"] if i["id"] not in {x["id"] for x in g["items"]}]
+    assert len(new) == 1 and new[0]["text"] == "The router shall count the frames of each port." and new[0]["status"] == "draft"
+    rep = json.loads((rd(pj) / "run.json").read_text())["applied"]
+    assert any(r.startswith("Q1:") and "not applied: RAAAA2 is approved" in r for r in rep)
+    assert any(r.startswith("Q2:") and "not applied: XAAAA6 is baselined: the change needs a change request" in r for r in rep)
+
+
+def test_tc_75_answers_file_applied_once(pj, capsys):
+    setup(pj, [Q("Q1", "d", ["DAAAA5"], ("keep", "Keep")), Q("Q2", "d", ["RAAAA3"], ("keep", "Keep"), ("reject RAAAA3", "Reject"))])
+    assert answer(pj, "Q2b\n") == 0
+    graph, rulings = pj.read("syr/graph/2.yaml"), (rd(pj) / "run.json").read_text()
+    capsys.readouterr()
+    assert answer(pj, "Q2b\n") == 1  # the same file again
+    assert "SYRA.R76" in capsys.readouterr().err
+    assert pj.read("syr/graph/2.yaml") == graph and (rd(pj) / "run.json").read_text() == rulings
+    assert answer(pj, "Q2b \n") == 0  # one byte changed: applied
+
+
+def test_tc_75_stopped_run_resumed(pj):
+    setup(pj, [Q("Q1", "d", ["DAAAA5"], ("keep", "Keep"))])
+    good = amended("DAAAA5", "The controller block shall hold the port buffer.", type="functional", area="ports")
+    big = {"replies": [{"yaml": {"items": [good]}, "usage": {**U, "output_tokens": 10 ** 9}}]}
+    assert answer(pj, "Q1: Make it a requirement.\n", {"amendment-Q1": big}) == 3  # stopped at the run bound
+    assert "applied_files" not in json.loads((rd(pj) / "run.json").read_text())
+    assert answer(pj, "Q1: Make it a requirement.\n", {"amendment-Q1": reply(good)}) != 1  # resumed, not refused
