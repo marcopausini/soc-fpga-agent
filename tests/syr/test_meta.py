@@ -2,7 +2,7 @@
 import re
 from pathlib import Path
 
-L1 = set(range(1, 66)) | {70, 72, 73}
+L1 = set(range(1, 66)) | {70, 72, 73, 74, 75}
 
 
 def test_every_l1_case_has_a_test():

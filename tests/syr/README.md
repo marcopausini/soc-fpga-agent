@@ -8,7 +8,7 @@ Run:
 cd tools/syr && uv run pytest ../../tests/syr -q
 ```
 
-`test_meta.py` fails when an L1 case (TC-1 to TC-65, TC-70, TC-72, TC-73) has no test. TC-0 is not a case of the evaluation: it checks that the base graph of the check tests passes every check.
+`test_meta.py` fails when an L1 case (TC-1 to TC-65, TC-70, TC-72 to TC-75) has no test. TC-0 is not a case of the evaluation: it checks that the base graph of the check tests passes every check.
 
 ## Test cases and their tests
 
@@ -83,6 +83,8 @@ cd tools/syr && uv run pytest ../../tests/syr -q
 | TC-70 | `test_chapter.py::test_tc_70_unclosed_element_refused` |
 | TC-72 | `test_answers.py::test_tc_72_amend_and_issue_options` |
 | TC-73 | `test_answers.py::test_tc_73_order` |
+| TC-74 | `test_answers.py::test_tc_74_ruling_adds_items_to_approved` |
+| TC-75 | `test_answers.py::test_tc_75_answers_file_applied_once`, `test_answers.py::test_tc_75_stopped_run_resumed` |
 
 TC-47 (`stop.md` and `summary.md` at each stop) is also asserted in the tests of TC-31 to TC-34.
 
