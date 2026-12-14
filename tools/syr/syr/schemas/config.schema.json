@@ -1,0 +1,765 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Project configuration `<project>/syr/config.yaml` (specification §2.3, SYRA.R73)",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "source": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "file": {
+     "type": "string",
+     "minLength": 1
+    },
+    "version": {
+     "type": "string",
+     "minLength": 1
+    },
+    "sha256": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$"
+    },
+    "form": {
+     "const": "html"
+    }
+   },
+   "required": [
+    "file",
+    "version",
+    "sha256",
+    "form"
+   ]
+  },
+  "tables": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "requirement": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "type": "string",
+       "minLength": 1,
+       "format": "regex"
+      },
+      "cite": {
+       "type": "string",
+       "minLength": 1,
+       "format": "regex"
+      },
+      "heading": {
+       "type": "string",
+       "minLength": 1,
+       "format": "regex"
+      },
+      "columns": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "requirement": {
+         "type": "string",
+         "minLength": 1
+        },
+        "value": {
+         "type": "string",
+         "minLength": 1
+        },
+        "apply": {
+         "type": "string",
+         "minLength": 1
+        },
+        "source_cell": {
+         "type": "string",
+         "minLength": 1
+        },
+        "status": {
+         "type": "string",
+         "minLength": 1
+        }
+       },
+       "required": [
+        "requirement",
+        "value",
+        "apply",
+        "source_cell",
+        "status"
+       ]
+      },
+      "withdrawn": {
+       "type": "string",
+       "minLength": 1,
+       "format": "regex"
+      },
+      "code_pattern": {
+       "type": "string",
+       "minLength": 1,
+       "format": "regex"
+      }
+     },
+     "required": [
+      "id",
+      "cite",
+      "columns",
+      "withdrawn"
+     ]
+    },
+    "parameter": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "type": "string",
+       "minLength": 1,
+       "format": "regex"
+      },
+      "cite": {
+       "type": "string",
+       "minLength": 1,
+       "format": "regex"
+      },
+      "heading": {
+       "type": "string",
+       "minLength": 1,
+       "format": "regex"
+      },
+      "columns": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "name": {
+         "type": "string",
+         "minLength": 1
+        },
+        "value": {
+         "type": "string",
+         "minLength": 1
+        },
+        "unit": {
+         "type": "string",
+         "minLength": 1
+        },
+        "resolution": {
+         "type": "string",
+         "minLength": 1
+        },
+        "apply": {
+         "type": "string",
+         "minLength": 1
+        },
+        "notes": {
+         "type": "string",
+         "minLength": 1
+        },
+        "source_cell": {
+         "type": "string",
+         "minLength": 1
+        }
+       },
+       "required": [
+        "name",
+        "value",
+        "unit",
+        "resolution",
+        "apply",
+        "notes",
+        "source_cell"
+       ]
+      }
+     },
+     "required": [
+      "id",
+      "cite",
+      "columns"
+     ]
+    },
+    "open-issue": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "id": {
+       "type": "string",
+       "minLength": 1,
+       "format": "regex"
+      },
+      "cite": {
+       "type": "string",
+       "minLength": 1,
+       "format": "regex"
+      },
+      "heading": {
+       "type": "string",
+       "minLength": 1,
+       "format": "regex"
+      },
+      "columns": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "number": {
+         "type": "string",
+         "minLength": 1
+        },
+        "question": {
+         "type": "string",
+         "minLength": 1
+        },
+        "status": {
+         "type": "string",
+         "minLength": 1
+        }
+       },
+       "required": [
+        "number",
+        "question",
+        "status"
+       ]
+      },
+      "open": {
+       "type": "string",
+       "minLength": 1,
+       "format": "regex"
+      }
+     },
+     "required": [
+      "id",
+      "cite",
+      "columns",
+      "open"
+     ]
+    }
+   },
+   "required": [
+    "requirement",
+    "parameter",
+    "open-issue"
+   ]
+  },
+  "cite_patterns": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "minLength": 1,
+    "format": "regex"
+   },
+   "minItems": 1
+  },
+  "stub_pattern": {
+   "type": "string",
+   "minLength": 1,
+   "format": "regex"
+  },
+  "config_item_pattern": {
+   "type": "string",
+   "minLength": 1,
+   "format": "regex"
+  },
+  "system_names": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "minLength": 1
+   },
+   "minItems": 1
+  },
+  "issues": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "files": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "path": {
+        "type": "string",
+        "minLength": 1
+       },
+       "columns": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+         "id": {
+          "type": "string",
+          "minLength": 1
+         },
+         "question": {
+          "type": "string",
+          "minLength": 1
+         },
+         "raised_by": {
+          "type": "string",
+          "minLength": 1
+         },
+         "owner": {
+          "type": "string",
+          "minLength": 1
+         },
+         "status": {
+          "type": "string",
+          "minLength": 1
+         },
+         "answer": {
+          "type": "string",
+          "minLength": 1
+         }
+        },
+        "required": [
+         "id",
+         "status"
+        ]
+       },
+       "cite": {
+        "type": "string",
+        "minLength": 1,
+        "format": "regex"
+       }
+      },
+      "required": [
+       "path",
+       "columns"
+      ]
+     },
+     "minItems": 1
+    },
+    "new": {
+     "type": "string",
+     "minLength": 1
+    },
+    "owner": {
+     "type": "string",
+     "minLength": 1
+    },
+    "number_pattern": {
+     "type": "string",
+     "minLength": 1,
+     "format": "regex"
+    }
+   },
+   "required": [
+    "files",
+    "new",
+    "owner",
+    "number_pattern"
+   ]
+  },
+  "tree": {
+   "type": "string",
+   "minLength": 1
+  },
+  "lists": {
+   "type": "string",
+   "minLength": 1
+  },
+  "areas": {
+   "type": "string",
+   "minLength": 1
+  },
+  "graph": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "areas": {
+     "type": "object",
+     "minProperties": 1,
+     "additionalProperties": {
+      "type": "string",
+      "minLength": 1
+     },
+     "required": [
+      "none"
+     ]
+    },
+    "parameters": {
+     "type": "string",
+     "minLength": 1
+    },
+    "issues": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "areas",
+    "parameters",
+    "issues"
+   ]
+  },
+  "adopt": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "passages": {
+     "type": "string",
+     "minLength": 1
+    },
+    "graph": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "namespace": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "minLength": 1
+   }
+  },
+  "earlier": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "replace": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "findings": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "files": {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "minLength": 1
+        },
+        "minItems": 1
+       },
+       "answers": {
+        "type": "string",
+        "minLength": 1
+       },
+       "unanswered": {
+        "enum": [
+         "open",
+         "recommendation"
+        ]
+       }
+      },
+      "required": [
+       "files",
+       "answers",
+       "unanswered"
+      ]
+     }
+    },
+    "rulings": {
+     "type": "string",
+     "minLength": 1
+    },
+    "graphs": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "file": {
+        "type": "string",
+        "minLength": 1
+       },
+       "chapter": {
+        "type": "string",
+        "minLength": 1
+       }
+      },
+      "required": [
+       "file",
+       "chapter"
+      ]
+     }
+    }
+   }
+  },
+  "calls": {
+   "type": "string",
+   "minLength": 1
+  },
+  "git": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "branch": {
+     "type": "string",
+     "minLength": 1
+    },
+    "base": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "branch",
+    "base"
+   ]
+  },
+  "split": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "rows": {
+     "type": "integer",
+     "minimum": 1
+    }
+   },
+   "required": [
+    "rows"
+   ]
+  },
+  "model": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "split": {
+     "type": "string",
+     "minLength": 1
+    },
+    "reconcile": {
+     "type": "string",
+     "minLength": 1
+    },
+    "propose": {
+     "type": "string",
+     "minLength": 1
+    },
+    "corrective": {
+     "type": "string",
+     "minLength": 1
+    },
+    "areas": {
+     "type": "string",
+     "minLength": 1
+    },
+    "areas-corrective": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "split",
+    "reconcile",
+    "propose",
+    "corrective",
+    "areas",
+    "areas-corrective"
+   ]
+  },
+  "effort": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "split": {
+     "enum": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+     ]
+    },
+    "reconcile": {
+     "enum": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+     ]
+    },
+    "propose": {
+     "enum": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+     ]
+    },
+    "corrective": {
+     "enum": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+     ]
+    },
+    "areas": {
+     "enum": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+     ]
+    },
+    "areas-corrective": {
+     "enum": [
+      "low",
+      "medium",
+      "high",
+      "xhigh",
+      "max"
+     ]
+    }
+   },
+   "required": [
+    "split",
+    "reconcile",
+    "propose",
+    "corrective",
+    "areas",
+    "areas-corrective"
+   ]
+  },
+  "dry_run": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "tree_factor": {
+     "type": "number",
+     "exclusiveMinimum": 0
+    },
+    "output": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "split": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "reconcile": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "propose": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "corrective": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "areas": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "areas-corrective": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "split",
+      "reconcile",
+      "propose",
+      "corrective",
+      "areas",
+      "areas-corrective"
+     ]
+    }
+   },
+   "required": [
+    "tree_factor",
+    "output"
+   ]
+  },
+  "bounds": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "run": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "split": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "reconcile": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "propose": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "areas": {
+       "type": "integer",
+       "minimum": 0
+      }
+     },
+     "required": [
+      "split",
+      "reconcile",
+      "propose",
+      "areas"
+     ]
+    },
+    "call": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "split": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "reconcile": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "propose": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "corrective": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "areas": {
+       "type": "integer",
+       "minimum": 0
+      },
+      "areas-corrective": {
+       "type": "integer",
+       "minimum": 0
+      }
+     }
+    }
+   },
+   "required": [
+    "run"
+   ]
+  },
+  "seed": {
+   "type": "integer"
+  }
+ },
+ "required": [
+  "source",
+  "tables",
+  "cite_patterns",
+  "stub_pattern",
+  "config_item_pattern",
+  "system_names",
+  "issues",
+  "tree",
+  "areas",
+  "graph",
+  "namespace",
+  "calls",
+  "git",
+  "split",
+  "model",
+  "effort",
+  "dry_run",
+  "bounds"
+ ]
+}

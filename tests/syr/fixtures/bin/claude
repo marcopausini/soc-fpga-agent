@@ -1,0 +1,51 @@
+#!/usr/bin/env python3
+"""A fake `claude` executable for the tests of the call adapter (no model call).
+
+`claude --version` prints a version. Any other call records its argument list and standard input as one JSON line in
+`$SYR_FAKE_CLAUDE_LOG`, then answers with the next response of the scenario `$SYR_FAKE_CLAUDE` (a JSON list; the
+count of responses used is kept beside it in `<scenario>.n`). A response:
+
+  {"exit": 0, "messages": [{"text": "...", "stop_reason": "end_turn"}, ...], "usage": {...}, "is_error": false,
+   "stop_reason": "end_turn", "stdout": "<literal output, replaces the stream>", "cost": 0.01}
+
+The output is a `stream-json` stream: an init line, one assistant message per entry of `messages` (a user line
+between two, as the CLI writes when it continues a reply), and the result object, whose `result` is the last
+message's text only.
+"""
+import json
+import os
+import sys
+
+if sys.argv[1:] == ["--version"]:
+    print("9.9.9 (Claude Code)")
+    sys.exit(0)
+
+stdin = sys.stdin.read()
+with open(os.environ["SYR_FAKE_CLAUDE_LOG"], "a", encoding="utf-8") as f:
+    f.write(json.dumps({"argv": sys.argv[1:], "stdin": stdin}) + "\n")
+scenario = os.environ["SYR_FAKE_CLAUDE"]
+responses = json.load(open(scenario, encoding="utf-8"))
+counter = scenario + ".n"
+k = int(open(counter).read()) if os.path.exists(counter) else 0
+open(counter, "w").write(str(k + 1))
+if k >= len(responses):
+    print("no scripted response", file=sys.stderr)
+    sys.exit(1)
+r = responses[k]
+if "stdout" in r:
+    sys.stdout.write(r["stdout"])
+    sys.exit(int(r.get("exit", 0)))
+usage = r.get("usage") or {"input_tokens": 60, "cache_creation_input_tokens": 0, "cache_read_input_tokens": 20,
+                           "output_tokens": 20}
+msgs = r.get("messages") or []
+lines = [{"type": "system", "subtype": "init", "model": "fake"}]
+for i, m in enumerate(msgs):
+    if i:
+        lines.append({"type": "user", "message": {"content": [{"type": "text", "text": "Output token limit hit. Resume directly."}]}})
+    lines.append({"type": "assistant", "message": {"id": f"m{i + 1}", "content": [{"type": "text", "text": m.get("text", "")}],
+                                                   "stop_reason": m.get("stop_reason", "end_turn")}})
+lines.append({"type": "result", "subtype": "success", "is_error": bool(r.get("is_error")),
+              "result": msgs[-1].get("text", "") if msgs else "", "stop_reason": r.get("stop_reason", "end_turn"),
+              "usage": usage, "total_cost_usd": r.get("cost", 0.01), "duration_ms": 5, "num_turns": max(1, len(msgs))})
+sys.stdout.write("\n".join(json.dumps(x) for x in lines) + "\n")
+sys.exit(int(r.get("exit", 0)))

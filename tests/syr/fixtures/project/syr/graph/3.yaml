@@ -1,0 +1,64 @@
+chapter: '3'
+items:
+- id: 92VNY4
+  kind: parameter
+  area: none
+  text: P_VMIN
+  level: system
+  status: draft
+  source:
+  - version: '1'
+    section: '3.1'
+    exact: P_VMIN
+    prefix: ''
+    suffix: ' | 3.0 | V | 0.1 | Immediate |'
+    role: parameters-index-row
+- id: 7M8857
+  kind: requirement
+  type: functional
+  area: none
+  level: system
+  status: draft
+  text: The DUT shall load the values of section 3.1 at reset
+  source:
+  - version: '1'
+    section: '3.2'
+    exact: The DUT shall load the values of section 3.1 at reset
+    prefix: 'DUT-GEN-08 | '
+    suffix: ' for every requirement of sect'
+    role: requirement-table-row
+- id: 4TJN8D
+  kind: issue
+  subtype: other
+  iss: ISS-4
+  concerns:
+  - 92VNY4
+  area: none
+  level: system
+  status: draft
+  text: Is the minimum supply measured at the pin?
+  source:
+  - version: '1'
+    section: '3.1'
+    exact: P_VMIN
+    prefix: ''
+    suffix: ' | 3.0 | V | 0.1 | Immediate |'
+    role: parameters-index-row
+- id: DVI3VR
+  kind: issue
+  subtype: other
+  iss: ISS-5
+  concerns:
+  - 7M8857
+  area: none
+  level: system
+  status: draft
+  text: Does the load at reset include the defaults?
+  source:
+  - version: '1'
+    section: '3.2'
+    exact: at reset
+    prefix: 'oad the values of section 3.1 '
+    suffix: ' for every requirement of sect'
+    role: requirement-table-row
+without_item: []

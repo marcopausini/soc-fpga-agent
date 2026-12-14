@@ -1,0 +1,32 @@
+findings:
+- id: F1
+  rows:
+  - DUT-PWR-05
+  kind: tbx
+  quotes:
+  - ref: DUT-PWR-05
+    exact: at most TBD mA
+  question: Which current limit replaces TBD?
+  options:
+  - key: a
+    text: Keep TBD open
+  - key: b
+    text: 50 mA
+  recommendation: a
+  reason: No value is given.
+- id: F2
+  rows:
+  - DUT-IF-03
+  kind: ambiguous
+  quotes:
+  - ref: DUT-IF-03
+    exact: keep the serial ports disabled
+  question: Are the ports disabled or held in reset?
+  options:
+  - key: a
+    text: Disabled
+  - key: b
+    text: Held in reset
+  recommendation: a
+  reason: The row says disabled.
+rows: []

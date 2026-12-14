@@ -1,0 +1,135 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Graph file of the parameters (specification §2.4, SYRA-18, SYRA.R103)",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "header": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "source": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "version": {
+       "type": "string",
+       "minLength": 1
+      },
+      "sha256": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$"
+      }
+     },
+     "required": [
+      "version",
+      "sha256"
+     ]
+    },
+    "level": {
+     "const": "system"
+    },
+    "status": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "source",
+    "level",
+    "status"
+   ]
+  },
+  "parameters": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/parameter"
+   }
+  }
+ },
+ "required": [
+  "header"
+ ],
+ "$defs": {
+  "anchor": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "section": {
+     "type": "string",
+     "minLength": 1
+    },
+    "exact": {
+     "type": "string",
+     "minLength": 1
+    },
+    "prefix": {
+     "type": "string"
+    },
+    "suffix": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "section",
+    "exact",
+    "role"
+   ]
+  },
+  "anchors": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/anchor"
+   },
+   "minItems": 1
+  },
+  "parameter": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Z2-9]{6}$"
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "value": {
+     "type": "string"
+    },
+    "unit": {
+     "type": "string"
+    },
+    "resolution": {
+     "type": "string"
+    },
+    "apply": {
+     "type": "string"
+    },
+    "notes": {
+     "type": "string"
+    },
+    "source_cell": {
+     "type": "string"
+    },
+    "source": {
+     "$ref": "#/$defs/anchors"
+    },
+    "status": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "value",
+    "source"
+   ]
+  }
+ }
+}

@@ -1,0 +1,76 @@
+documents:
+  spec:
+    file: sources/spec.html
+    sha256: b67f4cc44c1bd96acf7ef6f641283d875f794503e6ebe5094c8ad7fe4fce7a5e
+    form: html
+items:
+- id: SYSDUT
+  kind: element
+  name: DUT
+  soi: true
+  origin: given
+  sources:
+  - doc: spec
+    quote: This document specifies the DUT.
+    section: '1.1'
+- id: EXTHST
+  kind: external
+  name: Host controller
+  sources:
+  - doc: spec
+    quote: The host controller drives the host link.
+    section: '2'
+- id: EXTPSU
+  kind: external
+  name: Power supply
+  sources:
+  - doc: spec
+    quote: The DUT is powered from one supply.
+    section: '4'
+- id: IFHOST
+  kind: interface
+  name: Host link
+  ends:
+  - SYSDUT
+  - EXTHST
+  note: Serial link at board level.
+  sources:
+  - doc: spec
+    quote: The DUT has a host link and two serial ports.
+    section: '2'
+- id: DEVCTL
+  kind: element
+  name: Control logic
+  origin: developed
+  parent: SYSDUT
+  owner: SYA
+  note: Holds the registers of the host link.
+  sources:
+  - doc: spec
+    quote: The clock divider P_CLKDIV sets the link rate.
+    section: '2.1'
+- id: DEVPWR
+  kind: element
+  name: Power monitor
+  origin: developed
+  parent: SYSDUT
+  owner: SYA
+  sources:
+  - doc: spec
+    quote: The supply voltage shall stay above P_VMIN.
+    section: '4.1'
+- id: DRAFTE
+  kind: element
+  name: Port switch
+  origin: developed
+  parent: SYSDUT
+  owner: SYR
+  status: draft
+  sources:
+  - doc: spec
+    quote: Each serial port runs at P_BAUD.
+    section: '2.2'
+exclusions:
+- list: components
+  name: Fan
+  reason: Not part of the DUT.

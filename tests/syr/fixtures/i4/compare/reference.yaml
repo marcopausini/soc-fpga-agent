@@ -1,0 +1,20 @@
+# A made-up reference functional-area file of the fixture source (TC-152). No project content.
+areas:
+- {id: ctl, name: Control, subject: The control of the DUT., basis: [DEVCTL]}
+- {id: io, name: Interfaces, subject: The host link and the ports., basis: [IFHOST, EXTHST]}
+- {id: pwr, name: Power, subject: The supply., basis: [DEVPWR, EXTPSU]}
+sections:
+  '0': {area: none, note: front matter}
+  '1': {area: none, note: chapter header}
+  '1.1': {area: ctl}
+  '1.2': {area: ctl}
+  '2': {area: io}
+  '2.1': {area: io}
+  '2.2': {area: io}
+  '3': {area: none, note: chapter header}
+  '3.1': {area: none, note: table section}
+  '3.2': {area: none, note: table section}
+  '3.3': {area: none, note: table section}
+  '4': {area: pwr}
+  '4.1': {area: pwr}
+  '4.2': {area: pwr}

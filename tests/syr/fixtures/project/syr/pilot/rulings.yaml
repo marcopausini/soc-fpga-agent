@@ -1,0 +1,9 @@
+rulings:
+- id: R1
+  gate: pilot-review
+  question: Q3
+  items:
+  - 765HSU
+  answer: The response time is measured at the pin.
+  date: '2026-01-10'
+  applied: recorded

@@ -1,0 +1,43 @@
+# A made-up reply of the areas call (iteration 0) on the fixture source: every section mapped once, two areas, one
+# question of the call. No project content.
+areas:
+- id: link
+  name: Host link and ports
+  subject: The exchange with the host and the serial ports.
+  basis: [IFHOST, EXTHST, DEVCTL]
+- id: supply
+  name: Supply
+  subject: The supply of the DUT and its monitor.
+  basis: [DEVPWR, EXTPSU]
+sections:
+  '0': {area: none, note: front matter}
+  '1': {area: none, note: chapter header}
+  '1.1': {area: link}
+  '1.2': {area: none, note: stub}
+  '2': {area: link}
+  '2.1': {area: link}
+  '2.2': {area: link}
+  '3': {area: none, note: chapter header}
+  '3.1': {area: none, note: table section}
+  '3.2': {area: none, note: table section}
+  '3.3': {area: none, note: table section}
+  '4': {area: supply}
+  '4.1': {area: supply}
+  '4.2': {area: supply}
+questions:
+- question: Does section 1.1 belong to the link?
+  sections: ['1.1']
+  areas: [link]
+  options:
+  - {key: a, text: Map 1.1 to supply, effect: map 1.1 supply}
+  - {key: b, text: Keep it, effect: keep}
+  recommendation: b
+  reason: It states the scope of the DUT.
+- question: Is link the right name?
+  sections: []
+  areas: [link]
+  options:
+  - {key: a, text: Rename link, effect: rename link Firmware}
+  - {key: b, text: Keep the name, effect: keep}
+  recommendation: b
+  reason: The name states the subject.

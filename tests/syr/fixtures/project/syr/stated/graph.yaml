@@ -1,0 +1,179 @@
+source:
+  version: '1'
+  sha256: e0cddbc6bb4b12957bdd085653760998e9cadb252c0e70c4f20c65d5b6b5fb2d
+level: system
+status: draft
+items:
+- id: 765HSU
+  kind: requirement
+  basis: stated
+  sid: DUT-IF-01
+  text: When the host link is enabled, the DUT shall answer each host request within 10 µs.
+  value: 10 µs
+  apply: Immediate
+  source_cell: §2.1
+  source:
+  - version: '1'
+    section: '3.2'
+    exact: When the host link is enabled, the DUT shall answer each host request within 10 µs.
+    prefix: 'DUT-IF-01 | '
+    suffix: ' | 10 µs | Immediate | §2.1 | '
+    role: requirement-table-row
+- id: S829ZV
+  kind: requirement
+  basis: stated
+  sid: DUT-IF-02
+  text: The DUT shall provide two serial ports and shall hold their settings after reset.
+  value: '2'
+  apply: Reset
+  source_cell: §2.1, §2.2; OI-3
+  source:
+  - version: '1'
+    section: '3.2'
+    exact: The DUT shall provide two serial ports and shall hold their settings after reset.
+    prefix: 'DUT-IF-02 | '
+    suffix: ' | 2 | Reset | §2.1, §2.2; OI-'
+    role: requirement-table-row
+- id: 6FR5ID
+  kind: requirement
+  basis: stated
+  sid: DUT-IF-03
+  text: While the supply is below P_VMIN, the DUT shall keep the serial ports disabled.
+  value: P_VMIN
+  apply: Immediate
+  source_cell: §2.2, §4.1
+  source:
+  - version: '1'
+    section: '3.2'
+    exact: While the supply is below P_VMIN, the DUT shall keep the serial ports disabled.
+    prefix: 'DUT-IF-03 | '
+    suffix: ' | P_VMIN | Immediate | §2.2, '
+    role: requirement-table-row
+- id: GLZAYU
+  kind: requirement
+  basis: stated
+  sid: DUT-DBG-04
+  text: The DUT shall log debug events.
+  value: —
+  apply: —
+  source_cell: §1.2
+  source:
+  - version: '1'
+    section: '3.2'
+    exact: The DUT shall log debug events.
+    prefix: 'DUT-DBG-04 | '
+    suffix: ' | — | — | §1.2 | Live'
+    role: requirement-table-row
+- id: CE6U43
+  kind: requirement
+  basis: stated
+  sid: DUT-PWR-05
+  text: The DUT shall draw at most TBD mA from the supply.
+  value: TBD
+  apply: —
+  source_cell: §4.1
+  source:
+  - version: '1'
+    section: '3.2'
+    exact: The DUT shall draw at most TBD mA from the supply.
+    prefix: 'DUT-PWR-05 | '
+    suffix: ' | TBD | — | §4.1 | Live'
+    role: requirement-table-row
+- id: 7OUVF4
+  kind: requirement
+  basis: stated
+  sid: DUT-IF-06
+  text: The DUT shall drive the status pin high within 1 ms of power-up.
+  value: 1 ms
+  apply: Power-up
+  source_cell: §2.1a
+  source:
+  - version: '1'
+    section: '3.2'
+    exact: The DUT shall drive the status pin high within 1 ms of power-up.
+    prefix: 'DUT-IF-06 | '
+    suffix: ' | 1 ms | Power-up | §2.1a | L'
+    role: requirement-table-row
+- id: SJB6AG
+  kind: requirement
+  basis: stated
+  sid: DUT-GEN-08
+  text: The DUT shall load the values of section 3.1 at reset for every requirement of section 3.2.
+  value: —
+  apply: Reset
+  source_cell: §1, §3.1
+  source:
+  - version: '1'
+    section: '3.2'
+    exact: The DUT shall load the values of section 3.1 at reset for every requirement of section 3.2.
+    prefix: 'DUT-GEN-08 | '
+    suffix: ' | — | Reset | §1, §3.1 | Live'
+    role: requirement-table-row
+- id: DAF2VY
+  kind: requirement
+  basis: sentence-child
+  text: The DUT shall provide two serial ports
+  derives-from:
+  - S829ZV
+  source:
+  - version: '1'
+    section: '3.2'
+    exact: The DUT shall provide two serial ports
+    prefix: 'DUT-IF-02 | '
+    suffix: ' and shall hold their settings'
+    role: requirement-table-row
+- id: E52JVO
+  kind: requirement
+  basis: sentence-child
+  text: shall hold their settings after reset
+  derives-from:
+  - S829ZV
+  source:
+  - version: '1'
+    section: '3.2'
+    exact: shall hold their settings after reset
+    prefix: ' provide two serial ports and '
+    suffix: . | 2 | Reset | §2.1, §2.2; OI
+    role: requirement-table-row
+- id: L5RN79
+  kind: parameter
+  name: P_VMIN
+  value: '3.0'
+  resolution: '0.1'
+  units: V
+  notes: Minimum supply
+  source:
+  - version: '1'
+    section: '3.1'
+    exact: P_VMIN
+    prefix: ''
+    suffix: ' | 3.0 | V | 0.1 | Immediate |'
+    role: parameter-index-row
+- id: MVFI5F
+  kind: parameter
+  name: P_BAUD
+  value: 9600 (variant A); 115200 (variant B)
+  resolution: —
+  units: Bd
+  notes: Two variants
+  source:
+  - version: '1'
+    section: '3.1'
+    exact: P_BAUD
+    prefix: ''
+    suffix: ' | 9600 (variant A); 115200 (v'
+    role: parameter-index-row
+- id: DRD9MQ
+  kind: parameter
+  name: P_CLKDIV
+  value: '4'
+  resolution: '1'
+  units: —
+  notes: —
+  source:
+  - version: '1'
+    section: '3.1'
+    exact: P_CLKDIV
+    prefix: ''
+    suffix: ' | 4 | — | 1 | Reset | — | §2.'
+    role: parameter-index-row

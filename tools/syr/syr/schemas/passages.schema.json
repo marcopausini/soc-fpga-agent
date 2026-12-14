@@ -1,0 +1,81 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Passage index (specification §2.4, §3.2.2, SYRA.R107)",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "source": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "version": {
+     "type": "string",
+     "minLength": 1
+    },
+    "sha256": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$"
+    }
+   },
+   "required": [
+    "version",
+    "sha256"
+   ]
+  },
+  "passages": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Z2-9]{6}$"
+     },
+     "n": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "section": {
+      "type": "string",
+      "minLength": 1
+     },
+     "block": {
+      "type": "string",
+      "minLength": 1
+     },
+     "text": {
+      "type": "string"
+     },
+     "anchor": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "prefix": {
+        "type": "string"
+       },
+       "exact": {
+        "type": "string"
+       }
+      },
+      "required": [
+       "exact"
+      ]
+     }
+    },
+    "required": [
+     "id",
+     "n",
+     "section",
+     "block",
+     "text",
+     "anchor"
+    ]
+   }
+  }
+ },
+ "required": [
+  "source",
+  "passages"
+ ]
+}

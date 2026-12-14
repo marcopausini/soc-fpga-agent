@@ -1,0 +1,9 @@
+model: architecture definition
+nodes:
+- id: OM6QNI
+  name: Host link controller
+  allocates:
+  - 765HSU
+- id: JGAIDI
+  name: Supply monitor
+  allocates: []

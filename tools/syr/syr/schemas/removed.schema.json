@@ -1,0 +1,18 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Files removed under `--out` that only the project holds (SYRA.R218)",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "removed": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "minLength": 1
+   }
+  }
+ },
+ "required": [
+  "removed"
+ ]
+}

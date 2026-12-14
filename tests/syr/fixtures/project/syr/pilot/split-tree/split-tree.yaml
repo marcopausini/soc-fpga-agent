@@ -1,0 +1,11 @@
+rows:
+- row: DUT-IF-02
+  tree:
+  - id: '1'
+    text: The DUT shall
+    children:
+    - id: '1.1'
+      text: provide two serial ports
+    - id: '1.2'
+      text: hold their settings after reset
+  kept_in_parent: []
