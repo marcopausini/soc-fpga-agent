@@ -260,7 +260,7 @@ def test_tc_110_split_dry_run(project, tmp_path, capsys):
     printed = capsys.readouterr().out
     assert (f"dry run: 4 split requests, {total} characters (the system prompt counted once per call); outputs "
             "estimated at 16000 tokens") in printed
-    assert f"the largest request {largest} characters" in printed  # the call bound of SYRA-39 is 2 x this
+    assert f"the largest request {largest} characters" in printed  # with the output estimate, the size of SYRA-39
     assert not (out / "syr").exists() or not list((out / "syr").rglob("*.yaml"))  # nothing written
 
 
