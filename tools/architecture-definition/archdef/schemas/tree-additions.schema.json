@@ -25,21 +25,7 @@
     "pattern": "^[A-Z2-9]{6}$"
    },
    "additionalProperties": {
-    "type": "object",
-    "minProperties": 1,
-    "propertyNames": {
-     "not": {
-      "enum": [
-       "id",
-       "kind",
-       "name",
-       "parent",
-       "ends",
-       "origin",
-       "soi"
-      ]
-     }
-    }
+    "$ref": "urn:archdef:product-tree#/$defs/fields"
    },
    "description": "Identifier of an item of the approved file -> the fields this process adds to it."
   }

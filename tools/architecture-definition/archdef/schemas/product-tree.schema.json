@@ -1047,6 +1047,86 @@
      }
     }
    ]
+  },
+  "fields": {
+   "type": "object",
+   "minProperties": 1,
+   "additionalProperties": false,
+   "description": "Fields added by identifier to an item of the approved file (tree additions): each field in the form of the item schema; never its identity, kind, name, place or origin.",
+   "properties": {
+    "level": {
+     "$ref": "#/$defs/item/properties/level"
+    },
+    "owner": {
+     "$ref": "#/$defs/item/properties/owner"
+    },
+    "key": {
+     "$ref": "#/$defs/item/properties/key"
+    },
+    "instance-of": {
+     "$ref": "#/$defs/item/properties/instance-of"
+    },
+    "role": {
+     "$ref": "#/$defs/item/properties/role"
+    },
+    "base_address": {
+     "$ref": "#/$defs/item/properties/base_address"
+    },
+    "class": {
+     "$ref": "#/$defs/item/properties/class"
+    },
+    "hsi": {
+     "$ref": "#/$defs/item/properties/hsi"
+    },
+    "methods": {
+     "$ref": "#/$defs/item/properties/methods"
+    },
+    "functions": {
+     "$ref": "#/$defs/item/properties/functions"
+    },
+    "ports": {
+     "$ref": "#/$defs/item/properties/ports"
+    },
+    "oracle": {
+     "$ref": "#/$defs/item/properties/oracle"
+    },
+    "register_list": {
+     "$ref": "#/$defs/item/properties/register_list"
+    },
+    "clock": {
+     "$ref": "#/$defs/item/properties/clock"
+    },
+    "clocks": {
+     "$ref": "#/$defs/item/properties/clocks"
+    },
+    "resets": {
+     "$ref": "#/$defs/item/properties/resets"
+    },
+    "crossings": {
+     "$ref": "#/$defs/item/properties/crossings"
+    },
+    "modes": {
+     "$ref": "#/$defs/item/properties/modes"
+    },
+    "domains": {
+     "$ref": "#/$defs/item/properties/domains"
+    },
+    "crossing": {
+     "$ref": "#/$defs/item/properties/crossing"
+    },
+    "constraint": {
+     "$ref": "#/$defs/item/properties/constraint"
+    },
+    "status": {
+     "$ref": "#/$defs/item/properties/status"
+    },
+    "sources": {
+     "$ref": "#/$defs/item/properties/sources"
+    },
+    "note": {
+     "$ref": "#/$defs/item/properties/note"
+    }
+   }
   }
  }
 }
