@@ -1,0 +1,5 @@
+# A made-up corrective reply: area spare given a basis (carried), and section 1.1 moved (not carried: rejected).
+areas:
+- {id: spare, basis: [EXTPSU]}
+sections:
+  '1.1': {area: supply}

@@ -1,7 +1,7 @@
 """Run folders, resume and reports (SYRA.R29, SYRA.R30, SYRA.R168), and the exit statuses of the driver (SYRA.R18).
 
 Test cases: TC-109 (the run state's part, on the minimal driver standing in for `syr reconcile`), TC-142, TC-36 (the
-exit statuses the foundation gives: 0, 1 for a configuration, a usage and a handler not built, 2 from the check
+exit statuses the foundation gives: 0, 1 for a configuration, a usage and a handler refused, 2 from the check
 runner, 3 and 4 from the adapter)."""
 import datetime
 
@@ -94,15 +94,16 @@ def test_tc_142_runs_without_commit(project, tmp_path, monkeypatch):
 
 
 def test_tc_36_exit_statuses(project, tmp_path, monkeypatch, capsys):
-    """TC-36, the foundation's part (SYRA.R18): 0 done; 1 a configuration refused, a usage error, a handler not built;
+    """TC-36, the foundation's part (SYRA.R18): 0 done; 1 a configuration refused, a usage error, a handler refused;
     2 check failures from the check runner; 3 a bound; 4 a failed call."""
     assert project.syr("config", "--check") == 0
     assert project.syr("reconcile") == 1  # neither --all nor a section
     assert project.syr("split") == 1  # neither --all nor --rows
-    # `import` and `check` are built by I2b, `review` and `answers` by I2d, `split`, `reconcile`, `propose` by I2c.
-    for cmd in (("areas", "--build", "1"), ("areas-compare", "--reference", "x.yaml")):
-        assert project.syr(*cmd) == 1, cmd
-        assert "not built" in capsys.readouterr().err, cmd
+    # `import` and `check` are built by I2b, `review` and `answers` by I2d, `split`, `reconcile`, `propose` by I2c,
+    # `areas` and `areas-compare` by I4: refused, exit 1, before any call.
+    assert project.syr("areas", "--build", "0") == 1  # the build is a whole number from 1
+    assert project.syr("areas-compare", "--reference", "x.yaml") == 1  # no such file
+    capsys.readouterr()
 
     monkeypatch.setattr(C, "_REGISTRY", {})
 

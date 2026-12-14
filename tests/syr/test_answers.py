@@ -383,9 +383,9 @@ def test_tc_136_answers_under_out(state, tmp_path):
     assert load_yaml(out / "syr/graph/io.yaml")["rows"][0]["status"] == "approved"
 
 
-def test_functional_area_gate_not_built(state):
+def test_functional_area_gate_refused_without_proposal(state):
     assert st.answer(state, "functional-area-gate", "Q0y\n") == 1  # `--build` missing: usage
-    assert state.syr("answers", "functional-area-gate", "--build", "1") == 1  # iteration 0 not built here
+    assert state.syr("answers", "functional-area-gate", "--build", "1") == 1  # no proposal of build 1 (I4)
 
 
 def test_resplit_then_new_split_asked_again(state):
