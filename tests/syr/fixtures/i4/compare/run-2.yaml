@@ -1,0 +1,22 @@
+# Run 2 (TC-152): the reference area io split in two (b1, b2); b5 unmatched, on the table section 3.1.
+areas:
+- {id: b1, name: Host, subject: The host., basis: [EXTHST, IFHOST]}
+- {id: b2, name: Ports, subject: The ports., basis: [IFHOST]}
+- {id: b3, name: Ctl, subject: The control., basis: [DEVCTL]}
+- {id: b4, name: Supply, subject: The supply., basis: [DEVPWR]}
+- {id: b5, name: Spare, subject: The tables., basis: [SYSDUT]}
+sections:
+  '0': {area: none, note: front matter}
+  '1': {area: none, note: chapter header}
+  '1.1': {area: b3}
+  '1.2': {area: b3}
+  '2': {area: b1}
+  '2.1': {area: b1}
+  '2.2': {area: b2}
+  '3': {area: none, note: chapter header}
+  '3.1': {area: b5}
+  '3.2': {area: none, note: table section}
+  '3.3': {area: none, note: table section}
+  '4': {area: b4}
+  '4.1': {area: b4}
+  '4.2': {area: b4}

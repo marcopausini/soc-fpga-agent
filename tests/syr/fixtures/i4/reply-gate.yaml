@@ -1,0 +1,69 @@
+# A made-up reply of the areas call (iteration 0) on the fixture source that meets every doubt of SYRA.R156 and one
+# failing area: section 0 given an area (general-matter), the stub 1.2 given one (stub), the table section 3.1 given
+# one (table-section), area supply on one basis identifier (single-basis), area spare with an empty basis
+# (areas.basis), the narrative section 4.2 given an area (no doubt); four questions of the call, with the effects
+# rename, merge, split and map. No project content.
+areas:
+- id: link
+  name: Host link
+  subject: The exchange of requests with the host.
+  basis: [IFHOST, EXTHST]
+- id: ports
+  name: Serial ports
+  subject: The serial ports.
+  basis: [DEVCTL, IFHOST]
+- id: supply
+  name: Supply
+  subject: The supply and its monitor.
+  basis: [DEVPWR]
+- id: spare
+  name: Spare
+  subject: What the power chapter introduces.
+  basis: []
+sections:
+  '0': {area: link}
+  '1': {area: none, note: chapter header}
+  '1.1': {area: link}
+  '1.2': {area: link}
+  '2': {area: link}
+  '2.1': {area: link}
+  '2.2': {area: ports}
+  '3': {area: none, note: chapter header}
+  '3.1': {area: supply}
+  '3.2': {area: none, note: table section}
+  '3.3': {area: none, note: table section}
+  '4': {area: spare}
+  '4.1': {area: supply}
+  '4.2': {area: supply}
+questions:
+- question: Should link be named after the host?
+  areas: [link]
+  options:
+  - {key: a, text: Rename link to Host interface, effect: rename link Host interface}
+  - {key: b, text: Keep the name, effect: keep}
+  recommendation: a
+  reason: The host is its subject.
+- question: Are the ports a part of the link?
+  areas: [ports, link]
+  options:
+  - {key: a, text: Merge ports into link, effect: merge ports link}
+  - {key: b, text: Keep both, effect: keep}
+  recommendation: b
+  reason: The ports have rows of their own.
+- question: Is the monitor an area of its own?
+  sections: ['4.1']
+  areas: [supply]
+  options:
+  - {key: a, text: Split the monitor from supply, effect: split supply monitor Supply monitor 4.1}
+  - {key: b, text: Keep supply whole, effect: keep}
+  recommendation: b
+  reason: One element.
+- question: Does section 2.2 belong to the link?
+  sections: ['2.2']
+  areas: [ports, link]
+  options:
+  - {key: a, text: Map 2.2 to link, effect: map 2.2 link}
+  - {key: b, text: Keep it in ports, effect: keep}
+  - {key: c, text: Ask the authority, effect: issue}
+  recommendation: b
+  reason: Its rows name the ports.

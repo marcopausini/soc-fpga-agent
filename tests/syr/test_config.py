@@ -101,7 +101,8 @@ def test_tc_138_calls_inside_out_folder(project, tmp_path, capsys):
 def test_tc_139_areas_missing(project, capsys):
     """TC-139 (SYRA.R102), the configuration's part: with the `areas` path missing, `syr config --check` reports it
     as information and exits 0; `syr reconcile` exits 1 naming the field; `syr areas` and `syr answers
-    functional-area-gate` pass the configuration (their handlers are built by another part)."""
+    functional-area-gate` pass the configuration (a dry run of `syr areas`, no call; the gate refused only for the
+    missing proposal)."""
     project.edit_config(lambda c: c.update(areas="syr/areas/new-areas.yaml"))
     assert project.syr("config", "--check") == 0
     out = capsys.readouterr().out
@@ -109,10 +110,11 @@ def test_tc_139_areas_missing(project, capsys):
     assert project.syr("reconcile", "--all") == 1
     assert "field `areas`" in capsys.readouterr().err
     project.commit_all("areas path")
-    for cmd in (("areas", "--build", "1"), ("answers", "functional-area-gate", "--build", "1")):
-        assert project.syr(*cmd) == 1
-        err = capsys.readouterr().err
-        assert "not built" in err and "field `areas`" not in err
+    assert project.syr("areas", "--build", "1", "--dry-run") == 0
+    assert "field `areas`" not in capsys.readouterr().err
+    assert project.syr("answers", "functional-area-gate", "--build", "1") == 1
+    err = capsys.readouterr().err
+    assert "run `syr areas --build 1` first" in err and "field `areas`" not in err
 
 
 def test_config_read_under_out_first(project, tmp_path):

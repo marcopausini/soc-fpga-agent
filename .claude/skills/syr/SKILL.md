@@ -1,6 +1,6 @@
 ---
 name: syr
-description: Run SYR, the system requirements analysis of the SoC-FPGA methodology, on a project with the `syr` driver - the runbook of a project run (import, split, reconcile in batches of named sections, items and proposals gates and their answers files, merges, resume of a stopped run, expected cost from the dry run) and an evaluation run under `--out`. Use when asked to run, continue or resume SYR or `syr` on a project, to start an evaluation run of the driver, to present a gate and apply its answers, to request the proposals of a unit, or to estimate the cost of a run. Not for writing, repairing or reviewing the driver, its specification or the SYR method (Agent or Method Engineering), and not for reading PDF sources (pdf-sources).
+description: Run SYR, the system requirements analysis of the SoC-FPGA methodology, on a project with the `syr` driver - the runbook of a project run (iteration 0 and its functional-area gate for a new project, import, split, reconcile in batches of named sections, items and proposals gates and their answers files, merges, resume of a stopped run, expected cost from the dry run) and an evaluation run under `--out`. Use when asked to run, continue or resume SYR or `syr` on a project, to start an evaluation run of the driver, to present a gate and apply its answers, to request the proposals of a unit, or to estimate the cost of a run. Not for writing, repairing or reviewing the driver, its specification or the SYR method (Agent or Method Engineering), and not for reading PDF sources (pdf-sources).
 ---
 
 # SYR with the `syr` driver
@@ -17,14 +17,22 @@ The driver issues every call of the method, runs the checks between them and wri
 
 - Run `<syr> config --check` before a run (SYRA.R163). Exit 1 names each failing field.
 - Run every command one at a time; start the next only after the running one has exited: every command but `config --check` takes the driver's lock and refuses a second process (SYRA.R214).
-- Start `import`, `split`, `reconcile` and `propose` with the shell tool's background option, wait for its completion notice, take its exit status, then read the summary. Do not tail or read the call records (SYRA.R163).
+- Start `import`, `split`, `reconcile`, `propose` and `areas` with the shell tool's background option, wait for its completion notice, take its exit status, then read the summary. Do not tail or read the call records (SYRA.R163).
 - A command over several sets or units writes one run folder per set or unit under `<calls>`; read the `summary.md` of each. The last one opened holds the information lines and the dry-run totals. After a stop, read `stop.md` of the folder that the command's error output names.
 - The calls are the driver's: issue no call of the method yourself, and write no file the driver writes (passage index, graph files, issues list, `rulings.yaml`, `reserved.yaml`, `views.md`, review pages and their questions). Of the project's files, the session writes the answers files only (SYRA.R56, SYRA.R55).
 - When a run stops or fails, first record each contributing layer (method, harness, model, input, evaluation), or that the cause is not established, in the activity's record: `../<project>-workdesk/<activity>/` in a project run, the record of the work item in an evaluation run (SYRA.R182). In a project run the session does not repair the driver: it records the layers and reports; a repair is Agent Engineering's, in its own work item. A configuration change, a raised bound among them, is the architect's decision and is committed before the resume. In an evaluation run, a raised bound is the work item's, under the warning of evaluation SYRE.R13.
 
-Run folders, one per unit of work, under `<calls>`: `import/`, `split/<k>/`, `reconcile/<section>/`, `propose/<section>/`, `review/<gate>/`, `answers/<gate>/`. Each holds `run.json`, `summary.md`, the call records and, after a stop, `stop.md`.
+Run folders, one per unit of work, under `<calls>`: `import/`, `split/<k>/`, `reconcile/<section>/`, `propose/<section>/`, `review/<gate>/`, `answers/<gate>/`, `areas/<k>/`, `answers/functional-area-gate/<k>/`, `areas-compare/`. Each holds `run.json`, `summary.md`, the call records and, after a stop, `stop.md`.
 
-Iteration 0 (`syr areas`, the functional-area gate) is not built in this driver and is outside this runbook; it comes with its own section once built.
+## Iteration 0: functional areas of a new project
+
+For a new project only: no file exists at the `areas` path of the configuration, which every command but `areas`, `answers functional-area-gate` and `config --check` refuses (SYRA.R102); iteration 0 comes before the import. `<k>` is the build, a whole number from 1; one build in a project run.
+
+1. Expected cost: `<syr> areas --build <k> --dry-run`, read as item 3 of "Before the first run, once" below.
+2. `<syr> areas --build <k>`, in the background. It writes the proposal, its issues, its questions and its gate page `gate.md` to `syr/areas/compare/<k>/`, and nothing else in the project (SYRA.R151). A check still failing after its one corrective call becomes an issue row of that folder's `issues.md` and a question of the gate (SYRA.R186). A stop is resumed as in "A stopped run"; its stages for `--from` are `sections`, `facts`, `areas`, `doubts`, `gate`, `summary`.
+3. The functional-area gate, as step 3 of "The run of the whole source, batch by batch" below: the page is `syr/areas/compare/<k>/gate.md`, the answers file `syr/answers/functional-area-gate.md`, the same token form, applied with `<syr> answers functional-area-gate --build <k>` (SYRA.R187). `Q0y` writes the approved functional-area file at the `areas` path, appends the build's issue rows to the issues list and its rulings to `rulings.yaml` (SYRA.R220). It refuses with exit 1 and writes none of them when a file already exists there or a check on the answered proposal fails without an open issue holding it; `stop.md` names each failure (SYRA.R175): take each one back to the authority as a question. Without `Q0y`, the answers `issue` and the questions left unanswered become rows of the build's `issues.md`, and the rulings stay in the run folder; the next answers file of the same build starts again from the proposal and keeps those rulings.
+
+In an evaluation run, several builds go to `syr/areas/compare/<k>/` under `--out`, and `<syr> areas-compare --reference <functional-area file>` prints the measures of evaluation §5 for every build with their spread, and writes them to the run folder `areas-compare/`; it writes no file of the project (SYRA.R161), and is refused while no file exists at the `areas` path (SYRA.R102).
 
 ## Runbook of a project run
 
