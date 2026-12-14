@@ -40,15 +40,16 @@ A project run is started by the project authority, in the project repository on 
 
 ### Before the first run, once
 
-1. The call records: create the folder that `calls` names in the workdesk of the project (`../<project>-workdesk/`), outside the project repository; `config --check` fails on a missing folder, and the driver refuses one inside the project repository (SYRA.R100). One run folder per run goes under it (§2.2); the run folders are committed to the workdesk at each merge of the run branch (below).
+1. The call records: create the folder that `calls` names in the workdesk of the project (`../<project>-workdesk/`), outside the project repository; `config --check` fails on a missing folder, and the driver refuses one inside the project repository (SYRA.R100). One run folder per unit of work (a split set, a unit) goes under it (§2.2); the run folders are committed to the workdesk at each merge of the run branch (below).
 2. The import, with the seeding of `reserved.yaml` from the project's Git history, which runs this once: `<syr> import --reserve-history --project <project repo>` (SYRA.R206). It makes no call.
-3. The expected cost, from the dry run of the whole source (EPC.R5), before any split: `<syr> split --all --dry-run` and `<syr> reconcile --all --dry-run`, with provisional values of `split.rows` and `bounds` so that the configuration validates (`split.rows` as the specification's `split` field and SYRA-39 state). Each issues no call and writes, per call, the request and `dry-run/sizes.json` in its run folder. Read the dry-run line in the summary of each command: requests in characters, the system prompt of each call counted once per call, output in tokens. Convert the characters to tokens at a stated ratio and give the total in tokens; state as estimates the ratio, the trees sized by `dry_run.tree_factor` (a reconcile request before the split holds the row cells in place of their trees) and the outputs at `dry_run.output` of their call kind (SYRA.R195). The dry run leaves out corrective calls, which follow only a failed check: give their share apart, as an estimate (in the evaluation runs of WI-031 they were about 30 % of a run's tokens). Propose the values of SYRA-39 from it: each call bound 2 × the largest size of its call kind, each run bound the total × 1.5. The architect sets the final `split.rows` and `bounds` before the first call.
+3. The expected cost, from the dry run of the whole source (EPC.R5), before any split: `<syr> split --all --dry-run` and `<syr> reconcile --all --dry-run`, with provisional values of `split.rows` and `bounds` so that the configuration validates (`split.rows` as the specification's `split` field and SYRA-39 state). Each issues no call and writes, per call, the request and `dry-run/sizes.json` in its run folder. Read the dry-run line in the summary of each command: requests in characters, the system prompt of each call counted once per call, output in tokens. Convert the characters to tokens at a stated ratio and give the total in tokens; state as estimates the ratio, the trees sized by `dry_run.tree_factor` (a reconcile request before the split holds the row cells in place of their trees) and the outputs at `dry_run.output` of their call kind (SYRA.R195). The dry run leaves out corrective calls, which follow only a failed check: give their share apart, as an estimate (in the evaluation runs of WI-031 they were about 30 % of a run's tokens). Propose the values of SYRA-39 from it: each call bound 2 × the largest request of its call kind, which the same dry-run line gives, each run bound the total × 1.5. The architect sets the final `split.rows` and `bounds` before the first call.
 
 ### Files the run writes, replaces and removes
 
 - Writes, under `syr/`: `stated/passages.yaml`, `stated/reserved.yaml`, the graph files that `graph` names in `syr/graph/` (one per functional area and `none`, the parameters, the issue items), the file new issues go to, `rulings.yaml`, `views.md`, `review/<gate>.md` and `review/<gate>.yaml`.
-- Replaces: at the end of the import, the files of `earlier.replace` are removed and their identifiers kept in `reserved.yaml` (SYRA.R170); the answered findings of `earlier.findings` become issue items and issue rows (SYRA.R219), the rulings of `earlier.rulings` are appended to `rulings.yaml` (SYRA.R172). With the last unit of a chapter, the earlier graph file of that chapter in `earlier.graphs` is removed (SYRA.R173).
-- Leaves unchanged every other file: the sources, the approved product-tree and functional-area files, the files of other processes in `syr/graph/` (SYRA.R174, SYRA.R97).
+- Replaces: at the end of the import, the files of `earlier.replace` are removed and their identifiers kept in `reserved.yaml` (SYRA.R170); the answered findings of `earlier.findings` become issue items and issue rows (SYRA.R219), the rulings of `earlier.rulings` are appended to `rulings.yaml` (SYRA.R172). With the last unit of a chapter, the earlier graph file of that chapter in `earlier.graphs` is removed, its identifiers kept in `reserved.yaml` (SYRA.R173).
+- Iteration 0 writes its build files to `syr/areas/compare/<k>/` and, on `Q0y` only, the approved functional-area file (SYRA.R220).
+- Leaves unchanged every other file: the sources, the approved product-tree file, the approved functional-area file except by `Q0y`, the files of other processes in `syr/graph/` (SYRA.R174, SYRA.R97).
 
 ### The run of the whole source, batch by batch
 
@@ -58,7 +59,7 @@ A project run is started by the project authority, in the project repository on 
    1. Give the project authority the path of `syr/review/<gate>.md` to open in the Markdown preview; do not restate the questions in your own words. Ask for the review time (SYRA.R55).
    2. Ask the authority to answer in the token form, and write the answers to `syr/answers/<gate>.md`. The file holds only these lines; any other line refuses the whole file:
       - token lines, `Q<k><option>`, one or more per line, separated by spaces or commas (`Q1a Q2c`);
-      - a ruling on one line, `Q<k>: <text>`, in the authority's words;
+      - a ruling on one line, `Q<k>: <text>`, in the authority's words, verbatim;
       - `time: <whole minutes>`;
       - when the page holds the sampled section (item 6), `misses: <n>` followed by one line `- <text>` per miss named;
       - blank lines, `#` headings and HTML comments.
@@ -81,7 +82,7 @@ A project run is started by the project authority, in the project repository on 
   - a refused answers file: sub-step 3.3;
   - a configuration field: report to the architect, who decides and commits the change;
   - a file the driver writes, the branch, or uncommitted changes: report to the project authority and edit nothing;
-  - the lock: wait for the running process to exit.
+  - the lock: wait for the running process to exit; when no process of the lock still runs (the session ended, the process was killed), rerun the same command: the driver takes over a lock whose process has ended (SYRA.R214).
 - `summary.md` lists the runs of `<calls>` whose events have no commit (SYRA.R168): report each to the project authority; an event stopped before its commit wrote nothing and is resumed with its command.
 
 ## Evaluation run

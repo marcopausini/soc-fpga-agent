@@ -131,6 +131,7 @@ def run_split(ctx):
             rec = ad.dry(call)
             total["requests"] += 1
             total["chars"] += rec["request_chars"] + rec["system_chars"]  # the system prompt once per call
+            total["largest"] = max(total.get("largest", 0), rec["request_chars"] + rec["system_chars"])
             total["output"] += rec["output_tokens"]["value"]
             continue
         sig = [*inputs, ("project:trees", trees_sig([r for _, r in rows]))]
@@ -145,7 +146,8 @@ def run_split(ctx):
             run.finish(STAGE, [*inputs, ("project:trees", trees_sig(rows2))], [run.dir / "keymap.yaml"])
     if dry:
         ctx.info(f"dry run: {total['requests']} split requests, {total['chars']} characters (the system prompt counted "
-                 f"once per call); outputs estimated at {total['output']} tokens (dry_run.output.split per call, SYRA.R195)")
+                 f"once per call); outputs estimated at {total['output']} tokens (dry_run.output.split per call, SYRA.R195); "
+                 f"the largest request {total.get('largest', 0)} characters")
     for line in model.infos:
         ctx.info(line)
     return 0

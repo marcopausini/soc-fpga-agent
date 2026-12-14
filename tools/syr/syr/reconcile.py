@@ -81,23 +81,26 @@ def run_reconcile(ctx):
 
 class Totals:
     def __init__(self):
-        self.requests, self.chars, self.output, self.est = 0, 0, 0, 0
+        self.requests, self.chars, self.output, self.est, self.largest = 0, 0, 0, 0, 0
 
     def add(self, rec):
         self.requests += 1
-        self.chars += rec["request_chars"] + rec["system_chars"]  # the system prompt once per call
+        size = rec["request_chars"] + rec["system_chars"]  # the system prompt once per call
         self.output += rec["output_tokens"]["value"]
         e = (rec.get("estimate") or {}).get("trees.md")
         if e:
             self.est += 1
-            self.chars += e["value"] - rec["inputs_chars"].get("trees.md", 0)
+            size += e["value"] - rec["inputs_chars"].get("trees.md", 0)
+        self.chars += size
+        self.largest = max(self.largest, size)
 
     def report(self, ctx, kind):
         if self.requests:
             ctx.info(f"dry run: {self.requests} {kind} requests, {self.chars} characters (the system prompt counted once "
                      "per call" + (f"; {self.est} with trees estimated from the requirement cells times dry_run.tree_factor"
                                    if self.est else "")
-                     + f"); outputs estimated at {self.output} tokens (dry_run.output.{kind} per call, SYRA.R195)")
+                     + f"); outputs estimated at {self.output} tokens (dry_run.output.{kind} per call, SYRA.R195); "
+                     f"the largest request {self.largest} characters")
 
 
 def make_call(kind, section, inputs):

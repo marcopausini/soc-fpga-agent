@@ -246,6 +246,7 @@ def test_tc_110_split_dry_run(project, tmp_path, capsys):
     out = tmp_path / "out"
     capsys.readouterr()
     assert project.syr("split", "--all", "--dry-run", out=out, backends=fake({})) == 0
+    largest = 0
     total = 0
     for k in (1, 2, 3, 4):
         d = project.calls / "split" / str(k) / "dry-run"
@@ -255,8 +256,11 @@ def test_tc_110_split_dry_run(project, tmp_path, capsys):
         assert sizes["output_tokens"] == {"value": 4000, "estimate": "dry_run.output.split of the configuration (SYRA.R195)"}
         assert not (project.calls / "split" / str(k) / "calls" / "usage.jsonl").exists()
         total += sizes["request_chars"] + sizes["system_chars"]
+        largest = max(largest, sizes["request_chars"] + sizes["system_chars"])
+    printed = capsys.readouterr().out
     assert (f"dry run: 4 split requests, {total} characters (the system prompt counted once per call); outputs "
-            "estimated at 16000 tokens") in capsys.readouterr().out
+            "estimated at 16000 tokens") in printed
+    assert f"the largest request {largest} characters" in printed  # the call bound of SYRA-39 is 2 x this
     assert not (out / "syr").exists() or not list((out / "syr").rglob("*.yaml"))  # nothing written
 
 
