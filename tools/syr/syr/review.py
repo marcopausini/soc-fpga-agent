@@ -224,6 +224,17 @@ class Graph:
             it.pop("status", None)
         else:
             it["status"] = status
+        self._drop_repeated(i)
+
+    def _drop_repeated(self, i):
+        """The items below `i` whose own status now repeats the one they inherit lose it (SYRA-19): a reworded child
+        approved under a draft row repeats it once the row is approved."""
+        for c, e in self.entries.items():
+            if e[2] != str(i):
+                continue
+            if e[1].get("status") and e[1]["status"] == self.status(i):
+                e[1].pop("status")
+            self._drop_repeated(c)
 
     def area_of(self, i):
         """The functional area of an item: the area of its file (rows, their trees, proposals), or its `area` field."""
