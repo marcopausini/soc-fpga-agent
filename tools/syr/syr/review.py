@@ -313,9 +313,13 @@ def reading(path):
 
 def subject_flag(text, names):
     """SYRA.R122: the flag of a `reworded` text whose subject, the words before its first "shall", does not open with
-    a name of `system_names`; None when it does."""
+    a name of `system_names`; None when it does. A leading condition clause ("When …,", "While …,", "If …,",
+    "Where …,"), up to its comma, is not read as the subject; the names compared case aside."""
     subject = re.split(r"\bshall\b", str(text), maxsplit=1)[0].strip()
-    if any(subject.startswith(n) for n in names or []):
+    m = re.match(r"(?i)(?:when|while|if|where)\b[^,]*,\s*", subject)
+    if m:
+        subject = subject[m.end():]
+    if any(subject.lower().startswith(str(n).lower()) for n in names or []):  # "the DUT" after a clause
         return None
     return f"subject \"{subject}\" does not open with a name of `system_names` (SYRA.R122)"
 

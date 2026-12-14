@@ -85,7 +85,7 @@ class Totals:
 
     def add(self, rec):
         self.requests += 1
-        self.chars += rec["request_chars"]
+        self.chars += rec["request_chars"] + rec["system_chars"]  # the system prompt once per call
         self.output += rec["output_tokens"]["value"]
         e = (rec.get("estimate") or {}).get("trees.md")
         if e:
@@ -94,9 +94,10 @@ class Totals:
 
     def report(self, ctx, kind):
         if self.requests:
-            ctx.info(f"dry run: {self.requests} {kind} requests, {self.chars} characters"
-                     + (f" ({self.est} with trees estimated from the requirement cells times dry_run.tree_factor)" if self.est else "")
-                     + f", output estimated at {self.output} tokens (dry_run.output.{kind} per call, SYRA.R195)")
+            ctx.info(f"dry run: {self.requests} {kind} requests, {self.chars} characters (the system prompt counted once "
+                     "per call" + (f"; {self.est} with trees estimated from the requirement cells times dry_run.tree_factor"
+                                   if self.est else "")
+                     + f"); outputs estimated at {self.output} tokens (dry_run.output.{kind} per call, SYRA.R195)")
 
 
 def make_call(kind, section, inputs):

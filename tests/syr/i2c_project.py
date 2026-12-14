@@ -92,7 +92,7 @@ TREES = {
     "DUT-GEN-08": [{"key": "1", "text": "The DUT shall load the values of section 3.1 at reset",
                     "children": [{"key": "1.1", "text": "for every requirement of section 3.2"}]}],
 }
-SETS = ("DUT-IF-01", "DUT-IF-03", "DUT-PWR-05", "DUT-GEN-08")  # first rows of the split sets of `split.rows: 2`
+SETS = ("DUT-IF-01", "DUT-IF-03", "DUT-PWR-05", "DUT-GEN-08")  # first rows of the split sets 1 to 4 of `split.rows: 2`
 
 
 def sids_of(call):
@@ -107,7 +107,7 @@ def tree_reply(call):
 
 def split_all(project, out=None):
     """`syr split --all` with the trees of `TREES`."""
-    b = fake({f"split-{s}": [tree_reply] for s in SETS})
+    b = fake({f"split-{k}": [tree_reply] for k in range(1, len(SETS) + 1)})
     assert project.syr("split", "--all", out=out, backends=b) == 0
     return b
 

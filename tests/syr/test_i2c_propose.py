@@ -102,7 +102,7 @@ def commits_since(project, n0):
 def test_tc_140_commits_of_split_sets_and_units(project):
     imported(project)
     n0 = int(project.git("rev-list", "--count", "HEAD"))
-    b = fake({"split-DUT-IF-01": [tree_reply], "split-DUT-IF-03": [tree_reply]})
+    b = fake({"split-1": [tree_reply], "split-2": [tree_reply]})
     assert project.syr("split", "--rows", "DUT-IF-01", "DUT-IF-02", backends=b) == 0
     assert project.syr("split", "--rows", "DUT-IF-03", "DUT-IF-06", backends=b) == 0
     for s in ("2.1", "2.2"):
@@ -110,7 +110,7 @@ def test_tc_140_commits_of_split_sets_and_units(project):
     cs = commits_since(project, n0)
     assert len(cs) == 4  # two split sets, two units
     ph = prompt_hashes()
-    for (c, msg, paths), folder, model in zip(cs, ["split/DUT-IF-01", "split/DUT-IF-03", "reconcile/2.1", "reconcile/2.2"],
+    for (c, msg, paths), folder, model in zip(cs, ["split/1", "split/2", "reconcile/2.1", "reconcile/2.2"],
                                              ["split", "split", "reconcile", "reconcile"]):
         assert all(p.startswith("syr/") for p in paths)
         run = json.loads((project.calls / folder / "run.json").read_text())
@@ -123,7 +123,7 @@ def test_tc_140_commits_of_split_sets_and_units(project):
     assert cs[1][2] == ["syr/graph/io.yaml"]  # DUT-IF-03, DUT-IF-06, both of io
     for k, s in ((2, "2.1"), (3, "2.2")):  # the fields of the units' rows, the gate's review page and the views
         assert cs[k][2] == ["syr/graph/io.yaml", f"syr/review/items-{s}.md", f"syr/review/items-{s}.yaml", "syr/views.md"]
-    assert [m.splitlines()[0] for _, m, _ in cs] == ["syr split: split set DUT-IF-01", "syr split: split set DUT-IF-03",
+    assert [m.splitlines()[0] for _, m, _ in cs] == ["syr split: split set 1", "syr split: split set 2",
                                                      "syr reconcile: reconcile unit 2.1", "syr reconcile: reconcile unit 2.2"]
     assert row(project.store(), "DUT-IF-06")["tree"]
 

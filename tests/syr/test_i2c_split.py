@@ -68,13 +68,13 @@ def test_reply_schemas_hold_the_shape_only():
 def test_tc_118_split_sets(project, tmp_path):
     imported(project)
     out = tmp_path / "out"
-    b = fake({"split-DUT-IF-01": [tree_reply]})
+    b = fake({"split-1": [tree_reply]})
     assert project.syr("split", "--rows", "DUT-IF-02", "DUT-IF-01", out=out, backends=b) == 0
     CALLS.clear()
-    b = fake({f"split-{s}": [recording] for s in ("DUT-IF-03", "DUT-PWR-05", "DUT-GEN-08")})
+    b = fake({f"split-{k}": [recording] for k in (2, 3, 4)})
     assert project.syr("split", "--all", out=out, backends=b) == 0
-    assert CALLS == ["split-DUT-IF-03", "split-DUT-PWR-05", "split-DUT-GEN-08"]  # three calls, in source order
-    req = (project.calls / "split" / "DUT-PWR-05" / "calls" / "split-DUT-PWR-05.request.md").read_text(encoding="utf-8")
+    assert CALLS == ["split-2", "split-3", "split-4"]  # three calls, in source order, sets numbered on
+    req = (project.calls / "split" / "3" / "calls" / "split-3.request.md").read_text(encoding="utf-8")
     assert req.startswith((PKG / "prompts" / "split.md").read_text(encoding="utf-8").rstrip())
     assert '<input name="codebook-split.md">' in req and '<input name="rows.md">' in req
     rows = req.split('<input name="rows.md">')[1]
@@ -111,10 +111,10 @@ def test_tc_119_tree_written_and_readings(project, tmp_path):
         p = make_project(tmp_path / f"p{i}")
         imported(p)
         out = tmp_path / f"out{i}"
-        assert p.syr("split", "--rows", "DUT-IF-01", "DUT-IF-02", out=out, backends=fake({"split-DUT-IF-01": [rep]})) == 0
+        assert p.syr("split", "--rows", "DUT-IF-01", "DUT-IF-02", out=out, backends=fake({"split-1": [rep]})) == 0
         st = p.store(out)
         r1, r2 = row(st, "DUT-IF-01"), row(st, "DUT-IF-02")
-        km = yaml.safe_load((p.calls / "split" / "DUT-IF-01" / "keymap.yaml").read_text(encoding="utf-8"))
+        km = yaml.safe_load((p.calls / "split" / "1" / "keymap.yaml").read_text(encoding="utf-8"))
         results.append((r1, r2, km))
     for r1, r2, km in results:
         n1, n2, n3 = nodes(r1)
@@ -143,11 +143,11 @@ def test_pilot_form_of_the_tree_reply(project, tmp_path):
         {"id": "DUT-IF-02/1", "text": "The DUT shall provide two serial ports"},
         {"id": "DUT-IF-02/2", "text": "shall hold their settings after reset", "reworded": "The DUT shall hold …", "reason": "r"}],
         "kept_in_parent": [{"exact": "and", "why": "joins"}]}]}
-    assert project.syr("split", "--rows", "DUT-IF-02", out=out, backends=fake({"split-DUT-IF-02": [rep]})) == 0
+    assert project.syr("split", "--rows", "DUT-IF-02", out=out, backends=fake({"split-1": [rep]})) == 0
     r = row(project.store(out), "DUT-IF-02")
     assert [n["text"] for n in r["tree"]] == ["The DUT shall provide two serial ports", "shall hold their settings after reset"]
     assert r["no_obligation"] == [{"exact": "and", "why": "joins"}]
-    km = yaml.safe_load((project.calls / "split" / "DUT-IF-02" / "keymap.yaml").read_text(encoding="utf-8"))
+    km = yaml.safe_load((project.calls / "split" / "1" / "keymap.yaml").read_text(encoding="utf-8"))
     assert set(km) == {"DUT-IF-02/1", "DUT-IF-02/2"}
 
 
@@ -189,7 +189,7 @@ def test_tc_120_split_again(project, tmp_path):
     b = fake({})
     b.map = _AnyName(reply)
     assert project.syr("split", "--rows", "DUT-IF-01", "DUT-IF-02", out=out, backends=b) == 0
-    assert len(seen) == 1 and re.fullmatch(r"split-DUT-IF-01-[0-9a-f]{8}", seen[0])  # a new folder for the trees split again
+    assert seen == ["split-5"]  # the rows split again: a new set, its own folder split/5
     st = project.store(out)
     r1, r2 = row(st, "DUT-IF-01"), row(st, "DUT-IF-02")
     n1 = nodes(r1)
@@ -237,27 +237,47 @@ class _AnyName(dict):
 def test_tc_120_doubt_of_a_reworded_subject():
     assert subject_flag("Management shall enforce the mode.", ["The DUT"])
     assert subject_flag("The DUT shall hold the settings.", ["The DUT"]) is None
+    assert subject_flag("When the link is enabled, the DUT shall answer each request.", ["The DUT"]) is None
+    assert subject_flag("While the supply is low, the host controller shall hold the link idle.", ["The DUT"])
 
 
-def test_tc_110_split_dry_run(project, tmp_path):
+def test_tc_110_split_dry_run(project, tmp_path, capsys):
     imported(project)
     out = tmp_path / "out"
+    capsys.readouterr()
     assert project.syr("split", "--all", "--dry-run", out=out, backends=fake({})) == 0
-    for s in ("DUT-IF-01", "DUT-IF-03", "DUT-PWR-05", "DUT-GEN-08"):
-        d = project.calls / "split" / s / "dry-run"
-        assert (d / f"split-{s}.request.md").is_file()
-        sizes = json.loads((d / "sizes.json").read_text(encoding="utf-8"))[f"split-{s}"]
+    total = 0
+    for k in (1, 2, 3, 4):
+        d = project.calls / "split" / str(k) / "dry-run"
+        assert (d / f"split-{k}.request.md").is_file()
+        sizes = json.loads((d / "sizes.json").read_text(encoding="utf-8"))[f"split-{k}"]
         assert sizes["request_chars"] > 0 and sizes["inputs_chars"]["rows.md"] > 0
         assert sizes["output_tokens"] == {"value": 4000, "estimate": "dry_run.output.split of the configuration (SYRA.R195)"}
-        assert not (project.calls / "split" / s / "calls" / "usage.jsonl").exists()
+        assert not (project.calls / "split" / str(k) / "calls" / "usage.jsonl").exists()
+        total += sizes["request_chars"] + sizes["system_chars"]
+    assert (f"dry run: 4 split requests, {total} characters (the system prompt counted once per call); outputs "
+            "estimated at 16000 tokens") in capsys.readouterr().out
     assert not (out / "syr").exists() or not list((out / "syr").rglob("*.yaml"))  # nothing written
+
+
+def test_split_folders_numbered_and_resumed(project, tmp_path):
+    """Run folders `split/<k>` (§1 Terms); a set stopped by a failed call resumes in its own folder (SYRA.R29)."""
+    imported(project)
+    out = tmp_path / "out"
+    assert project.syr("split", "--all", out=out, backends=fake({"split-1": [tree_reply]})) == 4  # set 2: no reply
+    assert row(project.store(out), "DUT-IF-01")["tree"] and not row(project.store(out), "DUT-IF-03").get("tree")
+    split_all(project, out)  # sets 2 to 4 formed again from the rows without a tree
+    assert sorted(d.name for d in (project.calls / "split").iterdir()) == ["1", "2", "3", "4"]
+    run2 = json.loads((project.calls / "split" / "2" / "run.json").read_text())
+    assert run2["set"]["rows"] == ["DUT-IF-03", "DUT-DBG-04"] and run2["stages"]["split"]["outcome"] == "done"
+    assert len((project.calls / "split" / "1" / "calls" / "usage.jsonl").read_text().splitlines()) == 1  # not again
 
 
 def test_prompt_hashes_in_the_usage_log_are_those_of_the_trailer(project, tmp_path):
     imported(project)
     out = tmp_path / "out"
     split_all(project, out)
-    e = json.loads((project.calls / "split" / "DUT-IF-01" / "calls" / "usage.jsonl").read_text().splitlines()[0])
+    e = json.loads((project.calls / "split" / "1" / "calls" / "usage.jsonl").read_text().splitlines()[0])
     ph = prompt_hashes()
     assert e["sha256"]["system"] == ph["system.md"] and e["sha256"]["task"] == ph["split.md"]
     assert e["sha256"]["inputs"]["codebook-split.md"] == ph["codebook-split.md"]
@@ -278,9 +298,9 @@ def test_failures_left_after_the_corrective_call_of_a_split(project, tmp_path):
         seen.append(call.name)
         return bad
 
-    b = fake({"split-DUT-IF-01": [bad], "split-DUT-IF-01-corrective": [corr]})
+    b = fake({"split-1": [bad], "split-1-corrective": [corr]})
     assert project.syr("split", "--rows", "DUT-IF-01", "DUT-IF-02", out=out, backends=b) == 0
-    assert seen == ["split-DUT-IF-01-corrective"]
+    assert seen == ["split-1-corrective"]
     st = project.store(out)
     chk = [i for i in issues(st) if i["mark"] == "check"]
     assert sorted(map(tuple, (i["concerns"] for i in chk))) == [("765HSU",), ("765HSU",), ("S829ZV",)]

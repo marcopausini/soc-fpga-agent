@@ -111,7 +111,7 @@ def test_tc_121_units_and_packets(project, tmp_path, capsys):
 def test_tc_122_refused_without_trees(project, tmp_path, capsys):
     imported(project)
     out = tmp_path / "out"
-    assert project.syr("split", "--rows", "DUT-IF-01", out=out, backends=fake({"split-DUT-IF-01": [
+    assert project.syr("split", "--rows", "DUT-IF-01", out=out, backends=fake({"split-1": [
         {"rows": [{"row": "DUT-IF-01", "tree": [{"key": "1", "text": "the DUT shall answer"}]}]}]})) == 0
     capsys.readouterr()
     assert project.syr("reconcile", "2.1", out=out, backends=fake({})) == 1

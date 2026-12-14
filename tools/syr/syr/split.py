@@ -18,14 +18,15 @@ Checks after the call: `call.split`, then `graph.schema`, `graph.verbatim`, `gra
 `graph.id` on the files as staged; one corrective call (SYRA.R105); the failures left become issues (SYRA.R216).
 `--dry-run`: the request of every set and its sizes, no call (SYRA.R31, SYRA.R195).
 
-Run folder of a set: `split/<sid of its first row>`, so that a new start after a stop finds the same folder for the
-same set (sets are formed in source order from the rows without a tree, and the sets already written drop out
-whole); for a set whose rows already have a tree (`--rows`), `split/<sid>-<digest of the trees>`, so that a new split
-of a row is a new call with newly drawn identifiers, and its rerun after a stop the same.
+Run folder of a set: `split/<k>`, `<k>` the set's number (§1 Terms), the next number for a new set. Its `run.json`
+records the set (`set`: its rows and the digest of their trees as the set is formed), so that a new start after a stop
+finds the same folder for the same set (sets are formed in source order from the rows without a tree, and the sets
+already written drop out whole); a row split again (`--rows`) has other trees, so a new set: a new call with newly
+drawn identifiers, and its rerun after a stop the same folder. The call of set `<k>` is `split-<k>`.
 """
 import copy
 import json
-import re
+from pathlib import Path
 
 from syr import packet as P
 from syr.adapter import Call, merge_by_key
@@ -37,10 +38,6 @@ from syr.ids import new_ids
 STAGE = "split"
 GRAPH_CHECKS = ("graph.schema", "graph.verbatim", "graph.condition", "graph.number", "graph.id")
 reading = P.reading
-
-
-def _slug(s):
-    return re.sub(r"[^A-Za-z0-9._-]+", "_", str(s))
 
 
 def trees_sig(rows):
@@ -80,15 +77,31 @@ def form_sets(ctx, model):
     return [sorted(named, key=lambda x: model.row_order(x[1]))]
 
 
-def set_folder(rows):
-    first = _slug(rows[0][1]["sid"])
-    if any(r.get("tree") or r.get("old_tree") for _, r in rows):
-        return f"split/{first}-{trees_sig([r for _, r in rows])[:8]}"
-    return f"split/{first}"
+def set_key(rows):
+    """What identifies a split set across runs: its rows in order and their trees as the set is formed."""
+    return {"rows": [r["sid"] for _, r in rows], "trees": trees_sig([r for _, r in rows])}
 
 
-def make_call(folder, inputs):
-    return Call(name=f"split-{folder.split('/', 1)[1]}", kind="split", stage=STAGE, system=P.prompt("system.md"),
+def set_folder(calls_dir, rows):
+    """The run folder `split/<k>` of a split set (§1 Terms): the folder whose `run.json` records the same set (its rows
+    and their trees as it was formed), so that a stopped set resumes there (SYRA.R29); else the next number. A row
+    split again (SYRA.R222) has other trees, so a new set and folder. Returns (k, folder)."""
+    key = set_key(rows)
+    base = Path(calls_dir) / "split"
+    used = []
+    for d in sorted(base.iterdir()) if base.is_dir() else []:
+        if not d.name.isdigit():
+            continue
+        used.append(int(d.name))
+        p = d / "run.json"
+        if p.is_file() and json.loads(p.read_text(encoding="utf-8")).get("set") == key:
+            return int(d.name), f"split/{d.name}"
+    k = max(used, default=0) + 1
+    return k, f"split/{k}"
+
+
+def make_call(k, inputs):
+    return Call(name=f"split-{k}", kind="split", stage=STAGE, system=P.prompt("system.md"),
                 task=P.prompt("split.md"), inputs=inputs, reply_schema=schema("reply-split"))
 
 
@@ -105,32 +118,34 @@ def run_split(ctx):
             continue
         model = P.Project(store)  # the files as they are now (SYRA.R215)
         rows = [model.find_row(r["id"]) for _, r in rows0]
-        folder = set_folder(rows)
+        k, folder = set_folder(ctx.cfg.calls_dir, rows)
         run = ctx.run(folder)
+        run.data["set"] = set_key(rows)
+        run.save()
         if getattr(ctx.args, "from_stage", None):
             run.discard_from(ctx.args.from_stage, [STAGE])
         ad = ctx.adapter(run, command="split")
         inputs = [P.prompt("codebook-split.md"), P.write_input(run.dir, "rows.md", rows_text(rows))]
-        call = make_call(folder, inputs)
+        call = make_call(k, inputs)
         if dry:
             rec = ad.dry(call)
             total["requests"] += 1
-            total["chars"] += rec["request_chars"]
+            total["chars"] += rec["request_chars"] + rec["system_chars"]  # the system prompt once per call
             total["output"] += rec["output_tokens"]["value"]
             continue
         sig = [*inputs, ("project:trees", trees_sig([r for _, r in rows]))]
         if run.done(STAGE, sig):
-            ctx.info(f"split set {folder}: finished, its inputs unchanged: not run again (SYRA.R29)")
+            ctx.info(f"split set {k} ({folder}): finished, its inputs unchanged: not run again (SYRA.R29)")
             continue
-        with ctx.event(run, f"split set {rows[0][1]['sid']}"):  # the call in its event: its tokens in the trailer
+        with ctx.event(run, f"split set {k}"):  # the call in its event: its tokens in the trailer
             reply = ad.issue(call)
             write_set(ctx, run, ad, call, rows, reply)
             post = P.Project(store)
             rows2 = [post.find_row(r["id"])[1] for _, r in rows]
             run.finish(STAGE, [*inputs, ("project:trees", trees_sig(rows2))], [run.dir / "keymap.yaml"])
     if dry:
-        ctx.info(f"dry run: {total['requests']} split requests, {total['chars']} characters, output estimated at "
-                 f"{total['output']} tokens (dry_run.output.split per call, SYRA.R195)")
+        ctx.info(f"dry run: {total['requests']} split requests, {total['chars']} characters (the system prompt counted "
+                 f"once per call); outputs estimated at {total['output']} tokens (dry_run.output.split per call, SYRA.R195)")
     for line in model.infos:
         ctx.info(line)
     return 0
