@@ -99,9 +99,9 @@ def test_tc_36_exit_statuses(project, tmp_path, monkeypatch, capsys):
     assert project.syr("config", "--check") == 0
     assert project.syr("reconcile") == 1  # neither --all nor a section
     assert project.syr("split") == 1  # neither --all nor --rows
-    # `import` and `check` are built by I2b (`syr.importer`, `syr.checks.command`): their exit statuses are tested there.
-    for cmd in (("split", "--all"), ("reconcile", "--all"), ("propose", "2.1"), ("review", "items-2.1"),
-                ("answers", "items-2.1"), ("areas", "--build", "1"), ("areas-compare", "--reference", "x.yaml")):
+    # `import` and `check` are built by I2b, `review` and `answers` by I2d: their exit statuses are tested there.
+    for cmd in (("split", "--all"), ("reconcile", "--all"), ("propose", "2.1"),
+                ("areas", "--build", "1"), ("areas-compare", "--reference", "x.yaml")):
         assert project.syr(*cmd) == 1, cmd
         assert "not built" in capsys.readouterr().err, cmd
 
