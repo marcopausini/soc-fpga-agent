@@ -36,9 +36,9 @@ items:
   question: May a driver method wait?
   criteria: [simplicity, testability]
   options:
-  - {name: a. Return at once, the flow waits, evaluation: {simplicity: medium, testability: high}, evidence: public practice of drivers that return at once, chosen: true}
+  - {name: 'a. Return at once, the flow waits', evaluation: {simplicity: medium, testability: high}, evidence: public practice of drivers that return at once, chosen: true}
   - {name: b. Poll in the method, evaluation: {simplicity: high, testability: medium}, evidence: public practice of drivers that poll}
-  - {name: c. Both kinds, named apart, evaluation: {simplicity: low, testability: high}, evidence: public practice of drivers of both kinds}
+  - {name: 'c. Both kinds, named apart', evaluation: {simplicity: low, testability: high}, evidence: public practice of drivers of both kinds}
   choice: A driver method returns at once and the flow holds every wait.
   rationale: Waits in the flow keep each deadline visible in its scenario.
   consequences: [Every wait is a step of a flow.]

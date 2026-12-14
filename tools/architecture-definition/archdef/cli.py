@@ -1,0 +1,200 @@
+"""`archdef`: the commands of specification §3.1 (ADA.R16). Part 1 of I3a offers `check`, `generate` and `compare`;
+the other commands (`config`, `inputs`, `place`, `run`, `gate`, `answers`) are part 2 and stop with exit 1.
+
+  archdef check [<graph file> ...] [--inputs F ...] [--tree F] [--additions F ...] [--regs DIR] [--spec F ...]
+                [--plm-schema F] [--views DIR] [--doubts F ...] [--statements F] [--pieces F] [--applied F ...]
+                [--hand DIR ...] [--pointer-document NAME ...] [--only RULE ...] [--project DIR]
+      The checks of §3.6 on the model, runnable alone. With `--project`, every input not given is read from the
+      project's configuration (`architecture/config.yaml`). The trace file of a `spec.yaml` is the sibling
+      `spec.trace.yaml`. Exit 0 every rule passes or is held; 2 a rule fails; 1 an input cannot be read.
+  archdef generate --project DIR [--out DIR]
+      Views, `spec.yaml` with its trace file per developed PL module, register access layer listings, software
+      component specifications (§3.7), written through the write guard (ADA.R4, ADA.R5).
+  archdef compare --project DIR [--out DIR]
+      The comparison with the existing design (ADA.R68).
+
+Provenance: the command layout of `tools/syr/syr/cli.py` (argparse, `Stop` to an exit status), written for this
+package; `trial/graph_check.py` `main` for the options of `check`.
+"""
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from archdef import compare as C
+from archdef.checks import run as CR
+from archdef.common import CHECKS, ERROR, OK, Stop, dump_yaml, load_yaml
+from archdef.generate import listings, spec as S, views as V
+from archdef.model import Model
+from archdef.store import Store
+
+PART2 = ("config", "inputs", "place", "run", "gate", "answers")
+
+
+def config(project):
+    p = Path(project) / "architecture" / "config.yaml"
+    if not p.is_file():
+        raise Stop(f"no configuration at {p}")
+    return load_yaml(p) or {}
+
+
+def thread(cfg):
+    return (cfg.get("thread") or {}).get("name")
+
+
+def project_files(project, cfg):
+    """The files of the model of the thread in a project (specification §2.3)."""
+    root, th = Path(project), thread(cfg)
+    graphs = [root / f"syr/graph/{th}-{lv}.yaml" for lv in ("system", "pl", "ps")]
+    adds = root / f"syr/graph/{th}-tree.yaml"
+    inputs = sorted((root / f"architecture/{th}/inputs").glob("*.yaml"))
+    return ([g for g in graphs if g.is_file()], inputs, root / cfg["tree"] if cfg.get("tree") else None,
+            [adds] if adds.is_file() else [])
+
+
+def spec_dir(cfg, key):
+    return (cfg.get("spec") or "spec/{module}").replace("{module}", key)
+
+
+def project_model(project, cfg):
+    graphs, inputs, tree, adds = project_files(project, cfg)
+    return Model.load(graphs, inputs, tree, adds)
+
+
+def read_specs(paths):
+    out = []
+    for p in paths:
+        p = Path(p)
+        tr = p.with_name(p.stem + ".trace.yaml")
+        out.append((str(p), load_yaml(p) or {}, load_yaml(tr) if tr.is_file() else {}))
+    return out
+
+
+def cmd_check(a):
+    cfg = config(a.project) if a.project else {}
+    root = Path(a.project) if a.project else None
+    th = thread(cfg) if cfg else None
+    graphs, inputs, tree, adds = a.graphs, a.inputs, a.tree, a.additions
+    if root is not None:
+        pg, pi, pt, pa = project_files(root, cfg)
+        graphs, inputs, tree, adds = graphs or pg, inputs or pi, tree or pt, adds or pa
+    if not graphs and not inputs:
+        raise Stop("no graph file and no input file to check")
+    m = Model.load(graphs, inputs, tree, adds)
+    regs = Path(a.regs) if a.regs else root
+    specs = a.spec
+    if not specs and root is not None:
+        specs = [root / spec_dir(cfg, k) / "spec.yaml" for k in S.modules(m)]
+        specs = [s for s in specs if s.is_file()]
+    plm = a.plm_schema or (root / cfg["plm_schema"] if root is not None and cfg.get("plm_schema") else None)
+    base = root / f"architecture/{th}" if root is not None else None
+
+    def opt(given, rel):
+        if given:
+            return Path(given)
+        p = base / rel if base is not None else None
+        return p if p is not None and p.exists() else None
+
+    views = opt(a.views, "views")
+    statements = opt(a.statements, "ledgers/design-statements.yaml")
+    pieces = opt(a.pieces, "placement/pieces.yaml")
+    doubts = a.doubts or (sorted((base / "gate").glob("*-doubts.yaml")) if base is not None else [])
+    applied = a.applied or (sorted((base / "ledgers").glob("applied-*.yaml")) if base is not None else [])
+    inp = CR.Inputs(model=m, regs_root=regs, specs=read_specs(specs),
+                    plm_schema=json.loads(Path(plm).read_text(encoding="utf-8")) if plm else None,
+                    views_dir=views, doubts=[(str(d), load_yaml(d) or {}) for d in doubts],
+                    statements=load_yaml(statements) if statements else None,
+                    pieces=load_yaml(pieces) if pieces else None,
+                    applied=[load_yaml(x) or {} for x in applied] if applied else None,
+                    hand_dirs=[Path(h) for h in a.hand], pointer_documents=list(a.pointer_document))
+    res = CR.run(inp, only=set(a.only) if a.only else None)
+    sys.stdout.write(CR.report(res))
+    return CHECKS if CR.failing_rules(res) else OK
+
+
+def generate_all(project, cfg, out=None):
+    """Writes every generated work product of the thread; -> the Store (its `trace` the file-write trace)."""
+    m = project_model(project, cfg)
+    store = Store(project, cfg, out)
+    th = thread(cfg)
+    V.write(m, store, f"architecture/{th}/views")
+    plm = json.loads((Path(project) / cfg["plm_schema"]).read_text(encoding="utf-8")) if cfg.get("plm_schema") else None
+    for key in S.modules(m):
+        spec, trace = S.generate(m, key, plm)
+        d = spec_dir(cfg, key)
+        store.write(f"{d}/spec.yaml", dump_yaml(spec))
+        store.write(f"{d}/spec.trace.yaml", dump_yaml(trace))
+        store.write(f"architecture/{th}/ral/{key}.md", listings.ral_listing(m, key))
+    for cid in listings.ps_components(m):
+        name = m.tree.by[cid].get("key") or cid
+        store.write(f"architecture/{th}/swc/{name}.md", listings.swc_spec(m, cid))
+    return store
+
+
+def cmd_generate(a):
+    cfg = config(a.project)
+    store = generate_all(a.project, cfg, a.out)
+    for rel, sha in store.trace:
+        print(f"wrote {rel} {sha[:12]}")
+    return OK
+
+
+def cmd_compare(a):
+    cfg = config(a.project)
+    th = thread(cfg)
+    p = Path(a.project) / f"architecture/{th}/placement/pieces.yaml"
+    if not p.is_file():
+        raise Stop(f"no selection of the existing design at {p}")
+    store = Store(a.project, cfg, a.out)
+    rel = C.write(store, load_yaml(p), project_model(a.project, cfg))
+    print(f"wrote {rel}")
+    return OK
+
+
+def parser():
+    ap = argparse.ArgumentParser(prog="archdef", description="Architecture definition of the SoC-FPGA agent")
+    sub = ap.add_subparsers(dest="cmd", required=True)
+    c = sub.add_parser("check", help="the checks of the model (ADA.R55)")
+    c.add_argument("graphs", nargs="*", help="graph files (level files)")
+    c.add_argument("--project")
+    c.add_argument("--inputs", nargs="+", default=[])
+    c.add_argument("--tree")
+    c.add_argument("--additions", nargs="+", default=[])
+    c.add_argument("--regs", help="the folder register references are relative to")
+    c.add_argument("--spec", nargs="+", default=[], help="spec.yaml files; the trace file is the sibling spec.trace.yaml")
+    c.add_argument("--plm-schema")
+    c.add_argument("--views")
+    c.add_argument("--doubts", nargs="+", default=[])
+    c.add_argument("--statements")
+    c.add_argument("--pieces")
+    c.add_argument("--applied", nargs="+", default=[])
+    c.add_argument("--hand", nargs="+", default=[], help="folders of hand-written Markdown (Fact stated twice)")
+    c.add_argument("--pointer-document", nargs="+", default=[])
+    c.add_argument("--only", nargs="+", default=[])
+    c.add_argument("--out")
+    for name in ("generate", "compare"):
+        g = sub.add_parser(name)
+        g.add_argument("--project", required=True)
+        g.add_argument("--out")
+    for name in PART2:
+        g = sub.add_parser(name)
+        g.add_argument("rest", nargs=argparse.REMAINDER)
+    return ap
+
+
+def main(argv=None):
+    a = parser().parse_args(argv)
+    try:
+        if a.cmd in PART2:
+            raise Stop(f"archdef {a.cmd}: not built yet (part 2 of increment I3a)")
+        return {"check": cmd_check, "generate": cmd_generate, "compare": cmd_compare}[a.cmd](a)
+    except Stop as e:
+        print(f"archdef {a.cmd}: {e}", file=sys.stderr)
+        return e.code
+    except (OSError, ValueError) as e:
+        print(f"archdef {a.cmd}: {e}", file=sys.stderr)
+        return ERROR
+
+
+if __name__ == "__main__":
+    sys.exit(main())

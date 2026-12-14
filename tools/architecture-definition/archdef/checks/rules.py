@@ -733,7 +733,8 @@ def check_spec_trace(inp):
         for s in sorted({s for s in _strings(spec) if SPEC_ID_RE.match(s)}):
             if s not in ids:
                 out.append((mod, f"{name}: identifier {s} mapped to no item in the trace file"))
-            elif ids[s] not in known:
+            elif str(ids[s]).split("/")[0] not in known:
+                # an identifier names an item, or a field of one (`<item>/<field>`, `<interface>/<end>`)
                 out.append((mod, f"{name}: identifier {s} mapped to {ids[s]}, no item of the model"))
     return out
 

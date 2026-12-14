@@ -60,5 +60,12 @@
     ]
    }
   }
+ },
+ "$defs": {
+  "id": {
+   "type": "string",
+   "pattern": "^[A-Z2-9]{6}$",
+   "description": "Opaque identifier: six characters from A-Z and 2-9, encoding no kind, place or order (ADA.R7)."
+  }
  }
 }

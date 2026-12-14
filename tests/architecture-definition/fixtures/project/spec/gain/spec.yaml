@@ -1,0 +1,156 @@
+format: spec/1
+identity:
+  name: gain
+  title: Gain stage
+  version: 1
+  level: pl-module
+  derives-from:
+  - m7f436e
+context: []
+parameters:
+- id: meb780f
+  kind: parameter
+  name: SAMPLE_CLOCK_PERIOD
+  value: 8
+  unit: ns
+- id: m5cda4b
+  kind: parameter
+  name: ERROR_BOUND_GAIN_STAGE
+  value: 2
+  unit: LSB
+- id: m9f1a87
+  kind: parameter
+  name: LOGIC_BUDGET_PROGRAMMABLE_LOGIC
+  value: 1000
+  unit: LUT
+- id: m7e1b37
+  kind: parameter
+  name: REGISTER_BUS_DATA_WIDTH
+  value: 32
+  unit: bit
+- id: m603e17
+  kind: parameter
+  name: SAMPLE_WIDTH
+  value: 16
+  unit: bit
+  range:
+    minimum: 8
+    maximum: 24
+    unit: bit
+- id: me531b4
+  kind: parameter
+  name: GAIN_L_GAIN_LEFT_CHANNEL
+  value: 3
+  unit: step
+  range:
+    minimum: 0
+    maximum: 15
+    unit: step
+- id: maa909b
+  kind: parameter
+  name: GAIN_R_GAIN_RIGHT_CHANNEL
+  value: 5
+  unit: step
+  range:
+    minimum: 0
+    maximum: 15
+    unit: step
+- id: m442ef7
+  kind: parameter
+  name: GAIN_L_BASE_ADDRESS
+  value: '0x1000'
+  unit: address
+- id: m379541
+  kind: parameter
+  name: GAIN_R_BASE_ADDRESS
+  value: '0x2000'
+  unit: address
+clocks:
+- name: clk_smp
+  period_from: meb780f
+resets:
+- name: rst_smp
+  active: high
+  synchronous: true
+interfaces:
+- id: me6d658
+  kind: requirement
+  type: interface
+  text: The port m_out of gain is an end of Left channel to host.
+  name: m_out
+  protocol: axi4-stream
+  direction: out
+  signals:
+  - name: tdata
+    dir: out
+    width: 16
+    format: signed
+  derives-from:
+  - m7f436e
+  verification: inspection
+- id: m424767
+  kind: requirement
+  type: interface
+  text: The port s_axil of gain is an end of Software to left gain registers.
+  name: s_axil
+  protocol: axi4-lite
+  direction: inout
+  signals:
+  - name: wdata
+    dir: in
+    width: 32
+  - name: rdata
+    dir: out
+    width: 32
+  derives-from:
+  - m7f436e
+  verification: inspection
+- id: m589729
+  kind: requirement
+  type: interface
+  text: The tone stream to the left gain stage shall carry one sample in each cycle of the sample clock.
+  name: s_in
+  protocol: axi4-stream
+  direction: in
+  signals:
+  - name: tdata
+    dir: in
+    width: 16
+    format: signed
+  derives-from:
+  - m92aee7
+  verification: test
+registers:
+  file: regs/gain_cfg.yaml
+oracle:
+  reference:
+    file: 'ext-ref: reference model of the gain stage'
+  bitexact:
+    file: 'ext-ref: reference model of the gain stage'
+    entry: run_gain
+  error_bound: m5cda4b
+requirements:
+- id: m3c2833
+  kind: requirement
+  type: functional
+  class: function
+  text: 'For the instance gain_l: The left gain stage shall scale its samples by the left gain.'
+  derives-from:
+  - mfd0193
+  uses:
+  - me531b4
+  verification: test
+- id: m17b100
+  kind: requirement
+  type: functional
+  class: function
+  text: The gain stage shall saturate a scaled sample at the sample width.
+  derives-from:
+  - m8c2b84
+  - m7f436e
+  uses:
+  - m603e17
+  verification: test
+control: []
+testplan:
+  file: tests/gain_testplan.md

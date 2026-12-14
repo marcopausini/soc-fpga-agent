@@ -17,7 +17,7 @@ regs: regs
 plm_schema: plm/spec.schema.json
 spec: spec/{module}
 existing: {copy: existing, revision: a1b2c3d}
-namespace: [syr/stated/reserved.yaml]
+namespace: {files: [syr/graph/other-system.yaml], syr: [syr/stated/reserved.yaml, syr/stated/keymap.yaml], open_runs: [run-syr]}
 issues: [syr/issues.md]
-git: {branch: run-widget, base: main, open_runs: [run-syr]}
+git: {branch: run-widget, base: main}
 seed: 7

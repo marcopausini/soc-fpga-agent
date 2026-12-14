@@ -62,6 +62,7 @@ items:
   allocated-to: [GAINPL]
   uses: [PRMSWD]
   derives-from: [REQAAB, DECAAB]
+  held: [DECAAB]
 - id: PLRAAF
   kind: requirement
   type: functional
@@ -128,12 +129,14 @@ items:
   unit: bit
   range: {minimum: 8, maximum: 24, unit: bit}
   derives-from: [DECAAB]
+  held: [DECAAB]
 - id: PRMAXW
   kind: parameter
   text: Register bus data width
   value: {all: '32'}
   unit: bit
   derives-from: [DECAAC]
+  held: [DECAAC]
 - id: PRMGNL
   kind: parameter
   text: Gain of the left channel
@@ -162,6 +165,7 @@ items:
   value: {all: '2'}
   unit: LSB
   derives-from: [PLRAAE]
+  held: [DECAAB]
 - id: PRMLAT
   kind: parameter
   text: Path delay bound

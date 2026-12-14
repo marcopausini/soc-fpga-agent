@@ -24,7 +24,7 @@ items:
   parent: PSSOFT
   functions:
   - {name: save, purpose: Keep the channel gains in the settings area., precondition: The settings area is mounted., completion: The write is confirmed., idempotency: Idempotent., derives-from: [PSRAAC]}
-  - {name: load, purpose: Read the channel gains back from the settings area., precondition: The settings area is mounted., completion: The values are returned., idempotency: Idempotent, no side effect., returns: The stored gains., derives-from: [PSRAAC]}
+  - {name: load, purpose: Read the channel gains back from the settings area., precondition: The settings area is mounted., completion: The values are returned., idempotency: 'Idempotent, no side effect.', returns: The stored gains., derives-from: [PSRAAC]}
 - id: LIBRPS
   kind: element
   name: Bus access library
@@ -34,7 +34,7 @@ items:
   origin: given
   parent: PSSOFT
   functions:
-  - {name: write_word, purpose: Write one word on the processor bus., api: vendor bus library, word write}
+  - {name: write_word, purpose: Write one word on the processor bus., api: 'vendor bus library, word write'}
 - {id: FLOWPS, kind: element, name: Flow layer, level: ps, key: flows, class: flow-layer, origin: developed, owner: SWA, parent: PSSOFT}
 - {id: RALPSS, kind: element, name: Register access layer, level: ps, key: ral, class: register-access-layer, origin: developed, owner: SWA, parent: PSSOFT}
 - id: TONEPL
@@ -63,7 +63,7 @@ items:
   methods:
   - {name: set_step, purpose: Set the tone step., registers: ['regs/tone_cfg.yaml#TONE_CFG.STEP.INC'], precondition: The tone generator is out of reset., completion: The bus write is acknowledged., idempotency: Idempotent., derives-from: [PLRAAA]}
   - {name: enable, purpose: Start the tone., registers: ['regs/tone_cfg.yaml#TONE_CFG.CTRL.EN'], precondition: The step is set., completion: The bus write is acknowledged., idempotency: Idempotent., derives-from: [PSRAAB]}
-  - {name: read_status, purpose: Read whether the tone is stable., registers: ['regs/tone_cfg.yaml#TONE_CFG.STATUS.STABLE'], precondition: None., completion: The bus read returns., idempotency: Idempotent, no side effect., returns: The stable flag., derives-from: [PSRAAB]}
+  - {name: read_status, purpose: Read whether the tone is stable., registers: ['regs/tone_cfg.yaml#TONE_CFG.STATUS.STABLE'], precondition: None., completion: The bus read returns., idempotency: 'Idempotent, no side effect.', returns: The stable flag., derives-from: [PSRAAB]}
 - id: GAINPL
   kind: element
   name: Gain stage
@@ -78,9 +78,9 @@ items:
   oracle: {reference: 'ext-ref: reference model of the gain stage', entry: run_gain, error_bound: PRMEGN, derives-from: [PLRAAE]}
   methods:
   - {name: set_gain, purpose: Set the gain of one instance., registers: ['regs/gain_cfg.yaml#GAIN_CFG.GAIN.VALUE'], precondition: None., completion: The bus write is acknowledged., idempotency: Idempotent., derives-from: [PLRAAD]}
-  - {name: read_level, purpose: Read the level of one instance., registers: ['regs/gain_cfg.yaml#GAIN_CFG.LEVEL.VALUE'], precondition: None., completion: The bus read returns., idempotency: Idempotent, no side effect., returns: The channel level., derives-from: [PLRAAE]}
-- {id: GAINLL, kind: element, name: Gain stage, left, level: pl, key: gain_l, origin: developed, owner: PLA, parent: PLFABR, instance-of: GAINPL, role: left channel, base_address: '0x1000'}
-- {id: GAINRR, kind: element, name: Gain stage, right, level: pl, key: gain_r, origin: developed, owner: PLA, parent: PLFABR, instance-of: GAINPL, role: right channel, base_address: '0x2000'}
+  - {name: read_level, purpose: Read the level of one instance., registers: ['regs/gain_cfg.yaml#GAIN_CFG.LEVEL.VALUE'], precondition: None., completion: The bus read returns., idempotency: 'Idempotent, no side effect.', returns: The channel level., derives-from: [PLRAAE]}
+- {id: GAINLL, kind: element, name: 'Gain stage, left', level: pl, key: gain_l, origin: developed, owner: PLA, parent: PLFABR, instance-of: GAINPL, role: left channel, base_address: '0x1000'}
+- {id: GAINRR, kind: element, name: 'Gain stage, right', level: pl, key: gain_r, origin: developed, owner: PLA, parent: PLFABR, instance-of: GAINPL, role: right channel, base_address: '0x2000'}
 - {id: XBARPL, kind: element, name: Bus interconnect, level: pl, origin: given, parent: PLFABR}
 - id: HSITNE
   kind: interface

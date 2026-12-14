@@ -96,7 +96,7 @@ issues:
   subtype: gap
   concerns: [REQAAD]
   question: Does the card stop the test tone when the sample link is lost?
-  source: [{passage: PSGAAK, version: widget-spec v2, section: '3', exact: the sample link may be lost, role: text}]
+  source: [{passage: PSGAAK, version: widget-spec v2, section: '3', exact: The sample link may be lost, role: text}]
   answer: {option: a, text: Yes. The tone stops while the link is lost and restarts when the host asks again., file: syr/answers/units-answers.md, row: 3}
 - id: RULAAB
   iss: ISS-4
@@ -132,5 +132,5 @@ passages:
 - {id: PSGAAL, n: 12, section: '3', unit: '3', text: Tone step | 1024 | -}
 - {id: PSGAAN, n: 13, section: '3', unit: '3', text: Start bound | 10 | ms}
 - {id: PSGAAM, n: 14, section: '4', unit: '4', text: After a restart the gains return to their defaults.}
-- {id: PSGAAP, n: 15, section: '4', unit: '4', text: The host starts a test tone, then reads back the level of each channel.}
+- {id: PSGAAP, n: 15, section: '4', unit: '4', text: 'The host starts a test tone, then reads back the level of each channel.'}
 - {id: PSGAAQ, n: 16, section: '4', unit: '4', text: The sample clock comes from the clock device; the bus clock from the processing system.}
