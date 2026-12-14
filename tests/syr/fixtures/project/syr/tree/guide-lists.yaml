@@ -1,0 +1,17 @@
+entries:
+- list: components
+  name: Control logic
+  page: 2
+  covered_by:
+  - DEVCTL
+- list: components
+  name: Power monitor
+  page: 2
+  covered_by:
+  - DEVPWR
+- list: components
+  name: Fan
+  page: 3
+block_diagrams:
+- page: 1
+  title: DUT block diagram

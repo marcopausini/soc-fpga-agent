@@ -1,0 +1,184 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Product-tree file, an input (specification §2.4, SYRA.R74, SYRA.R204)",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "documents": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "file": {
+      "type": "string",
+      "minLength": 1
+     },
+     "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     },
+     "form": {
+      "enum": [
+       "html",
+       "pdf",
+       "issues"
+      ]
+     }
+    },
+    "required": [
+     "file",
+     "sha256",
+     "form"
+    ]
+   }
+  },
+  "items": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Z2-9]{6}$"
+     },
+     "kind": {
+      "enum": [
+       "element",
+       "external",
+       "interface"
+      ]
+     },
+     "name": {
+      "type": "string",
+      "minLength": 1
+     },
+     "soi": {
+      "type": "boolean"
+     },
+     "origin": {
+      "enum": [
+       "given",
+       "developed"
+      ]
+     },
+     "parent": {
+      "type": "string"
+     },
+     "owner": {
+      "type": "string"
+     },
+     "ends": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "constraint": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string"
+     },
+     "status": {
+      "type": "string",
+      "minLength": 1
+     },
+     "sources": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "doc": {
+         "type": "string",
+         "minLength": 1
+        },
+        "quote": {
+         "type": "string",
+         "minLength": 1
+        },
+        "section": {
+         "type": "string",
+         "minLength": 1
+        },
+        "page": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "block": {
+         "type": "string",
+         "minLength": 1
+        },
+        "issue": {
+         "type": "string",
+         "minLength": 1
+        }
+       },
+       "required": [
+        "doc",
+        "quote"
+       ]
+      },
+      "minItems": 1
+     }
+    },
+    "required": [
+     "id",
+     "kind",
+     "name",
+     "sources"
+    ],
+    "allOf": [
+     {
+      "if": {
+       "required": [
+        "kind"
+       ],
+       "properties": {
+        "kind": {
+         "const": "element"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "origin"
+       ]
+      }
+     }
+    ]
+   }
+  },
+  "exclusions": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "list": {
+      "type": "string",
+      "minLength": 1
+     },
+     "name": {
+      "type": "string",
+      "minLength": 1
+     },
+     "reason": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "list",
+     "name",
+     "reason"
+    ]
+   }
+  }
+ },
+ "required": [
+  "documents",
+  "items"
+ ]
+}

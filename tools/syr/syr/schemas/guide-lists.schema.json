@@ -1,0 +1,63 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Guide lists (specification §2.4, SYRA.R74)",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "entries": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "list": {
+      "type": "string",
+      "minLength": 1
+     },
+     "name": {
+      "type": "string",
+      "minLength": 1
+     },
+     "page": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "covered_by": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "list",
+     "name",
+     "page"
+    ]
+   }
+  },
+  "block_diagrams": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "page": {
+      "type": "integer"
+     },
+     "title": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "required": [
+     "page",
+     "title"
+    ]
+   }
+  }
+ },
+ "required": [
+  "entries"
+ ]
+}

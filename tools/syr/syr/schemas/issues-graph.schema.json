@@ -1,0 +1,141 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Graph file of the issue items (specification §2.4, SYRA.R103)",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "header": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "source": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "version": {
+       "type": "string",
+       "minLength": 1
+      },
+      "sha256": {
+       "type": "string",
+       "pattern": "^[0-9a-f]{64}$"
+      }
+     },
+     "required": [
+      "version",
+      "sha256"
+     ]
+    },
+    "level": {
+     "const": "system"
+    },
+    "status": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "source",
+    "level",
+    "status"
+   ]
+  },
+  "issues": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/issue"
+   }
+  }
+ },
+ "required": [
+  "header"
+ ],
+ "$defs": {
+  "anchor": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "section": {
+     "type": "string",
+     "minLength": 1
+    },
+    "exact": {
+     "type": "string",
+     "minLength": 1
+    },
+    "prefix": {
+     "type": "string"
+    },
+    "suffix": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "section",
+    "exact",
+    "role"
+   ]
+  },
+  "issue": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[A-Z2-9]{6}$"
+    },
+    "iss": {
+     "type": "string",
+     "minLength": 1
+    },
+    "subtype": {
+     "type": "string",
+     "minLength": 1
+    },
+    "mark": {
+     "type": "string",
+     "minLength": 1
+    },
+    "concerns": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^[A-Z2-9]{6}$"
+     }
+    },
+    "source": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/anchor"
+     }
+    },
+    "area": {
+     "type": "string",
+     "minLength": 1
+    },
+    "unit": {
+     "type": "string",
+     "minLength": 1
+    },
+    "reworded": {
+     "type": "string",
+     "minLength": 1
+    },
+    "status": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "iss",
+    "subtype",
+    "mark",
+    "concerns"
+   ]
+  }
+ }
+}

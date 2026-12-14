@@ -1,0 +1,146 @@
+# Configuration of the made-up fixture project (evaluation §3); no project content.
+source:
+  file: sources/spec.html
+  version: '2'
+  sha256: b67f4cc44c1bd96acf7ef6f641283d875f794503e6ebe5094c8ad7fe4fce7a5e
+  form: html
+tables:
+  requirement:
+    id: ^ID$
+    cite: ^Source$
+    heading: Requirements
+    columns:
+      requirement: Requirement
+      value: Value
+      apply: Apply
+      source_cell: Source
+      status: Status
+    withdrawn: (?i)^withdrawn
+    code_pattern: ^DUT-([A-Z]+)-\d+$
+  parameter:
+    id: ^Parameter$
+    cite: ^Source$
+    heading: Parameters
+    columns:
+      name: Parameter
+      value: Value
+      unit: Unit
+      resolution: Resolution
+      apply: Apply
+      notes: Notes
+      source_cell: Source
+  open-issue:
+    id: ^No\.$
+    cite: ^Section$
+    heading: Open issues
+    columns:
+      number: No.
+      question: Question
+      status: Status
+    open: (?i)^open$
+cite_patterns:
+- §\s*(\d+(?:\.\d+)*[a-z]?)
+- \bsection\s+(\d+(?:\.\d+)*[a-z]?)
+stub_pattern: '(?i)^stub:'
+config_item_pattern: \bP_[A-Z]+\b
+system_names:
+- The DUT
+issues:
+  files:
+  - path: syr/issues.md
+    columns:
+      id: ID
+      question: Question or finding
+      raised_by: Raised by
+      owner: Owner
+      status: Status
+      answer: Answer
+  - path: syr/reference/earlier-issues.md
+    columns:
+      id: No.
+      question: Question
+      owner: Owner
+      status: Status
+      answer: Answer
+    cite: ^Statements$
+  new: syr/issues.md
+  owner: project authority
+  number_pattern: ^ISS-(\d+)$
+tree: syr/tree/product-tree.yaml
+lists: syr/tree/guide-lists.yaml
+areas: syr/areas/areas.yaml
+graph:
+  areas:
+    control: syr/graph/control.yaml
+    io: syr/graph/io.yaml
+    power: syr/graph/power.yaml
+    none: syr/graph/none.yaml
+  parameters: syr/graph/parameters.yaml
+  issues: syr/graph/issues.yaml
+adopt:
+  passages: syr/stated/passages.yaml
+  graph: syr/stated/graph.yaml
+namespace:
+- syr/graph/architecture.yaml
+- syr/graph/3.yaml
+- syr/stated/graph.yaml
+earlier:
+  replace:
+  - syr/stated/graph.yaml
+  - syr/pilot/split-tree/split-tree.yaml
+  findings:
+  - files:
+    - syr/pilot/3.1/reconcile.yaml
+    answers: syr/answers/pilot-answers.md
+    unanswered: open
+  - files:
+    - syr/pilot/3.2/reconcile.yaml
+    answers: syr/answers/pilot2-answers.md
+    unanswered: recommendation
+  rulings: syr/pilot/rulings.yaml
+  graphs:
+  - file: syr/graph/3.yaml
+    chapter: '3'
+calls: ../calls
+git:
+  branch: run
+  base: main
+split:
+  rows: 2
+model:
+  split: claude-opus-5-5
+  reconcile: claude-opus-5-5
+  propose: claude-opus-5-5
+  corrective: claude-opus-5-5
+  areas: claude-opus-5-5
+  areas-corrective: claude-opus-5-5
+effort:
+  split: high
+  reconcile: high
+  propose: high
+  corrective: high
+  areas: high
+  areas-corrective: high
+dry_run:
+  tree_factor: 3.4
+  output:
+    split: 4000
+    reconcile: 3000
+    propose: 3000
+    corrective: 2000
+    areas: 2500
+    areas-corrective: 1500
+bounds:
+  run:
+    split: 200000
+    reconcile: 400000
+    propose: 100000
+    areas: 50000
+  call:
+    split: 60000
+    reconcile: 80000
+    propose: 80000
+    corrective: 60000
+    areas: 30000
+    areas-corrective: 20000
+seed: 7

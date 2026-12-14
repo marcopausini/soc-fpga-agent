@@ -1,0 +1,53 @@
+areas:
+- id: control
+  name: Control
+  subject: the control and debug of the DUT
+  basis:
+  - DEVCTL
+- id: io
+  name: Host and serial interfaces
+  subject: the host link and the serial ports
+  basis:
+  - IFHOST
+  - EXTHST
+- id: power
+  name: Power
+  subject: the supply of the DUT
+  basis:
+  - DEVPWR
+  - EXTPSU
+sections:
+  '0':
+    area: none
+    note: front matter
+  '1':
+    area: none
+    note: chapter header
+  '1.1':
+    area: control
+  '1.2':
+    area: control
+  '2':
+    area: io
+  '2.1':
+    area: io
+  '2.2':
+    area: io
+  '3':
+    area: none
+    note: chapter header
+  '3.1':
+    area: none
+    note: table chapter
+  '3.2':
+    area: none
+    note: table chapter
+  '3.3':
+    area: none
+    note: table chapter
+  '4':
+    area: power
+  '4.1':
+    area: power
+  '4.2':
+    area: power

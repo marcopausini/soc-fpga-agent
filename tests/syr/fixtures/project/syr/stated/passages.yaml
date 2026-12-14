@@ -1,0 +1,436 @@
+source:
+  version: '1'
+  sha256: e0cddbc6bb4b12957bdd085653760998e9cadb252c0e70c4f20c65d5b6b5fb2d
+passages:
+- id: OLC3M4
+  n: 1
+  section: '0'
+  block: p
+  text: Made-up specification of the DUT, version 2.
+  anchor:
+    prefix: ''
+    exact: Made-up specification of the DUT, version 2.
+- id: JQ7GHA
+  n: 2
+  section: '0'
+  block: p
+  text: 'Document history: first issue.'
+  anchor:
+    prefix: ''
+    exact: 'Document history: first issue.'
+- id: 6TV8YH
+  n: 3
+  section: '1'
+  block: h1
+  text: 1 Introduction
+  anchor:
+    prefix: ''
+    exact: 1 Introduction
+- id: GCMG56
+  n: 4
+  section: '1.1'
+  block: h2
+  text: 1.1 Scope
+  anchor:
+    prefix: ''
+    exact: 1.1 Scope
+- id: MQWXTR
+  n: 5
+  section: '1.1'
+  block: p
+  text: This document specifies the DUT.
+  anchor:
+    prefix: ''
+    exact: This document specifies the DUT.
+- id: 8WN9VH
+  n: 6
+  section: '1.1'
+  block: p
+  text: The DUT is a made-up device for the tests.
+  anchor:
+    prefix: ''
+    exact: The DUT is a made-up device for the tests.
+- id: U5QW3E
+  n: 7
+  section: '1.2'
+  block: h2
+  text: 1.2 Debug
+  anchor:
+    prefix: ''
+    exact: 1.2 Debug
+- id: NQXW53
+  n: 8
+  section: '1.2'
+  block: p
+  text: 'Stub: content to be added.'
+  anchor:
+    prefix: ''
+    exact: 'Stub: content to be added.'
+- id: KENMR5
+  n: 9
+  section: '2'
+  block: h1
+  text: 2 Interfaces
+  anchor:
+    prefix: ''
+    exact: 2 Interfaces
+- id: HCHRKJ
+  n: 10
+  section: '2'
+  block: p
+  text: The DUT has a host link and two serial ports.
+  anchor:
+    prefix: ''
+    exact: The DUT has a host link and two serial ports.
+- id: ZLH4Z6
+  n: 11
+  section: '2'
+  block: p
+  text: The host controller drives the host link.
+  anchor:
+    prefix: ''
+    exact: The host controller drives the host link.
+- id: VZLCQ4
+  n: 12
+  section: '2.1'
+  block: h2
+  text: 2.1 Host link
+  anchor:
+    prefix: ''
+    exact: 2.1 Host link
+- id: RH5BF4
+  n: 13
+  section: '2.1'
+  block: p
+  text: The DUT shall answer each host request within 10 µs when the host link is enabled.
+  anchor:
+    prefix: ''
+    exact: The DUT shall answer each host request within 10 µs when the host link is enable
+- id: H8S9J5
+  n: 14
+  section: '2.1'
+  block: p
+  text: The clock divider P_CLKDIV sets the link rate.
+  anchor:
+    prefix: ''
+    exact: The clock divider P_CLKDIV sets the link rate.
+- id: TNK96Z
+  n: 15
+  section: '2.1'
+  block: li
+  text: The link uses one data line.
+  anchor:
+    prefix: ''
+    exact: The link uses one data line.
+- id: RHJSXR
+  n: 16
+  section: '2.1'
+  block: li
+  text: The link is half duplex.
+  anchor:
+    prefix: ''
+    exact: The link is half duplex.
+- id: H8EGYG
+  n: 17
+  section: '2.2'
+  block: h2
+  text: 2.2 Serial ports
+  anchor:
+    prefix: ''
+    exact: 2.2 Serial ports
+- id: F3IPO3
+  n: 18
+  section: '2.2'
+  block: p
+  text: Each serial port runs at P_BAUD.
+  anchor:
+    prefix: ''
+    exact: Each serial port runs at P_BAUD.
+- id: GT99EM
+  n: 19
+  section: '2.2'
+  block: p
+  text: The ports are disabled while the supply voltage is low.
+  anchor:
+    prefix: ''
+    exact: The ports are disabled while the supply voltage is low.
+- id: 8XQDUC
+  n: 20
+  section: '2.2'
+  block: p
+  text: The baud rates of the ports are set in section 3.1.
+  anchor:
+    prefix: ''
+    exact: The baud rates of the ports are set in section 3.1.
+- id: 2WQS4H
+  n: 21
+  section: '3'
+  block: h1
+  text: 3 Tables
+  anchor:
+    prefix: ''
+    exact: 3 Tables
+- id: IJX3Y7
+  n: 22
+  section: '3.1'
+  block: h2
+  text: 3.1 Parameters index
+  anchor:
+    prefix: ''
+    exact: 3.1 Parameters index
+- id: F53YA8
+  n: 23
+  section: '3.1'
+  block: tr
+  text: Parameter | Value | Unit | Resolution | Apply | Notes | Source
+  anchor:
+    prefix: ''
+    exact: Parameter | Value | Unit | Resolution | Apply | Notes | Source
+- id: KUVLA9
+  n: 24
+  section: '3.1'
+  block: tr
+  text: P_VMIN | 3.0 | V | 0.1 | Immediate | Minimum supply | §4.1
+  anchor:
+    prefix: ''
+    exact: P_VMIN | 3.0 | V | 0.1 | Immediate | Minimum supply | §4.1
+- id: IZ2FGW
+  n: 25
+  section: '3.1'
+  block: tr
+  text: P_BAUD | 9600 (variant A); 115200 (variant B) | Bd | — | Reset | Two variants | §2.2
+  anchor:
+    prefix: ''
+    exact: 'P_BAUD | 9600 (variant A); 115200 (variant B) | Bd | — | Reset | Two variants | '
+- id: U5WNLL
+  n: 26
+  section: '3.1'
+  block: tr
+  text: P_CLKDIV | 4 | — | 1 | Reset | — | §2.1
+  anchor:
+    prefix: ''
+    exact: P_CLKDIV | 4 | — | 1 | Reset | — | §2.1
+- id: AJ5SMT
+  n: 27
+  section: '3.2'
+  block: h2
+  text: 3.2 Requirements
+  anchor:
+    prefix: ''
+    exact: 3.2 Requirements
+- id: 7JGML7
+  n: 28
+  section: '3.2'
+  block: tr
+  text: ID | Requirement | Value | Apply | Source | Status
+  anchor:
+    prefix: ''
+    exact: ID | Requirement | Value | Apply | Source | Status
+- id: GTBFVM
+  n: 29
+  section: '3.2'
+  block: tr
+  text: DUT-IF-01 | When the host link is enabled, the DUT shall answer each host request within 10 µs. | 10 µs | Immediate | §2.1 | Live
+  anchor:
+    prefix: ''
+    exact: DUT-IF-01 | When the host link is enabled, the DUT shall answer each host reques
+- id: KZXC2K
+  n: 30
+  section: '3.2'
+  block: tr
+  text: DUT-IF-02 | The DUT shall provide two serial ports and shall hold their settings after reset. | 2 | Reset | §2.1, §2.2; OI-3 | Live
+  anchor:
+    prefix: ''
+    exact: DUT-IF-02 | The DUT shall provide two serial ports and shall hold their settings
+- id: ZHFYW9
+  n: 31
+  section: '3.2'
+  block: tr
+  text: DUT-IF-03 | While the supply is below P_VMIN, the DUT shall keep the serial ports disabled. | P_VMIN | Immediate | §2.2, §4.1 | Live
+  anchor:
+    prefix: ''
+    exact: DUT-IF-03 | While the supply is below P_VMIN, the DUT shall keep the serial port
+- id: BNUES9
+  n: 32
+  section: '3.2'
+  block: tr
+  text: DUT-DBG-04 | The DUT shall log debug events. | — | — | §1.2 | Live
+  anchor:
+    prefix: ''
+    exact: DUT-DBG-04 | The DUT shall log debug events. | — | — | §1.2 | Live
+- id: 7IALA6
+  n: 33
+  section: '3.2'
+  block: tr
+  text: DUT-PWR-05 | The DUT shall draw at most TBD mA from the supply. | TBD | — | §4.1 | Live
+  anchor:
+    prefix: ''
+    exact: DUT-PWR-05 | The DUT shall draw at most TBD mA from the supply. | TBD | — | §4.1
+- id: L9T9U3
+  n: 34
+  section: '3.2'
+  block: tr
+  text: DUT-IF-06 | The DUT shall drive the status pin high within 1 ms of power-up. | 1 ms | Power-up | §2.1a | Live
+  anchor:
+    prefix: ''
+    exact: DUT-IF-06 | The DUT shall drive the status pin high within 1 ms of power-up. | 1
+- id: LEOPBY
+  n: 35
+  section: '3.2'
+  block: tr
+  text: DUT-IF-07 | The DUT shall support a third serial port. | 3 | — | §2.2 | Withdrawn in version 2
+  anchor:
+    prefix: ''
+    exact: DUT-IF-07 | The DUT shall support a third serial port. | 3 | — | §2.2 | Withdraw
+- id: 5KXTG3
+  n: 36
+  section: '3.2'
+  block: tr
+  text: DUT-GEN-08 | The DUT shall load the values of section 3.1 at reset for every requirement of section 3.2. | — | Reset | §1, §3.1 | Live
+  anchor:
+    prefix: ''
+    exact: DUT-GEN-08 | The DUT shall load the values of section 3.1 at reset for every req
+- id: W95SMX
+  n: 37
+  section: '3.3'
+  block: h2
+  text: 3.3 Open issues
+  anchor:
+    prefix: ''
+    exact: 3.3 Open issues
+- id: D72ZNH
+  n: 38
+  section: '3.3'
+  block: tr
+  text: No. | Question | Section | Status
+  anchor:
+    prefix: ''
+    exact: No. | Question | Section | Status
+- id: XCOMID
+  n: 39
+  section: '3.3'
+  block: tr
+  text: OI-1 | Is the response time of DUT-IF-01 measured at the pin? | — | Open
+  anchor:
+    prefix: ''
+    exact: OI-1 | Is the response time of DUT-IF-01 measured at the pin? | — | Open
+- id: B8Y39N
+  n: 40
+  section: '3.3'
+  block: tr
+  text: OI-2 | Which baud rates do the serial ports support? | §2.2 | Open
+  anchor:
+    prefix: ''
+    exact: OI-2 | Which baud rates do the serial ports support? | §2.2 | Open
+- id: 86ZN5X
+  n: 41
+  section: '3.3'
+  block: tr
+  text: OI-3 | Is the reset state of the ports fixed? | — | Open
+  anchor:
+    prefix: ''
+    exact: OI-3 | Is the reset state of the ports fixed? | — | Open
+- id: 8TIGK8
+  n: 42
+  section: '3.3'
+  block: tr
+  text: OI-4 | Is the requirement table complete? | §3.2 | Open
+  anchor:
+    prefix: ''
+    exact: OI-4 | Is the requirement table complete? | §3.2 | Open
+- id: JPNZP8
+  n: 43
+  section: '3.3'
+  block: tr
+  text: OI-5 | Is P_VMIN final? | — | Open
+  anchor:
+    prefix: ''
+    exact: OI-5 | Is P_VMIN final? | — | Open
+- id: UX5HEV
+  n: 44
+  section: '3.3'
+  block: tr
+  text: OI-6 | Is a second document planned? | — | Open
+  anchor:
+    prefix: ''
+    exact: OI-6 | Is a second document planned? | — | Open
+- id: M2OYWQ
+  n: 45
+  section: '3.3'
+  block: tr
+  text: OI-7 | Is the status pin active high? | §2.1 | Closed
+  anchor:
+    prefix: ''
+    exact: OI-7 | Is the status pin active high? | §2.1 | Closed
+- id: PETRGP
+  n: 46
+  section: '4'
+  block: h1
+  text: 4 Power
+  anchor:
+    prefix: ''
+    exact: 4 Power
+- id: 7Y8RY9
+  n: 47
+  section: '4'
+  block: p
+  text: The DUT is powered from one supply.
+  anchor:
+    prefix: ''
+    exact: The DUT is powered from one supply.
+- id: Z9TBGF
+  n: 48
+  section: '4.1'
+  block: h2
+  text: 4.1 Supply
+  anchor:
+    prefix: ''
+    exact: 4.1 Supply
+- id: 6MFZ3D
+  n: 49
+  section: '4.1'
+  block: p
+  text: The supply voltage shall stay above P_VMIN.
+  anchor:
+    prefix: ''
+    exact: The supply voltage shall stay above P_VMIN.
+- id: PBAU7B
+  n: 50
+  section: '4.1'
+  block: p
+  text: The supply is monitored.
+  anchor:
+    prefix: ''
+    exact: The supply is monitored.
+- id: AXGBWJ
+  n: 51
+  section: '4.2'
+  block: h2
+  text: 4.2 Limits
+  anchor:
+    prefix: ''
+    exact: 4.2 Limits
+- id: CMZBRA
+  n: 52
+  section: '4.2'
+  block: p
+  text: The limits of section 4.1 apply to the ports of section 2.2.
+  anchor:
+    prefix: ''
+    exact: The limits of section 4.1 apply to the ports of section 2.2.
+- id: W2JMRV
+  n: 53
+  section: '4.2'
+  block: p
+  text: The value is reserved.
+  anchor:
+    prefix: ''
+    exact: The value is reserved.
+- id: 4RT9CK
+  n: 54
+  section: '4.2'
+  block: p
+  text: The value is reserved.
+  anchor:
+    prefix: ''
+    exact: The value is reserved.

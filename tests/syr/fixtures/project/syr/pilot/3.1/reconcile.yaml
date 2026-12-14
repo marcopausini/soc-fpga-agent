@@ -1,0 +1,33 @@
+findings:
+- id: F1
+  rows:
+  - E52JVO
+  kind: packed
+  quotes:
+  - ref: DUT-IF-02
+    exact: shall hold their settings after reset
+  question: Does the reset hold apply to the baud rate and the parity?
+  options:
+  - key: a
+    text: Both
+  - key: b
+    text: The baud rate only
+  recommendation: a
+  reason: The row names the settings as a whole.
+  reworded: The DUT shall hold the baud rate and the parity of each serial port after reset.
+- id: F2
+  rows:
+  - DUT-IF-01
+  kind: condition-added
+  quotes:
+  - ref: DUT-IF-01
+    exact: When the host link is enabled
+  question: Does the response time hold while the host link is disabled?
+  options:
+  - key: a
+    text: 'No'
+  - key: b
+    text: 'Yes'
+  recommendation: a
+  reason: The condition is stated.
+rows: []

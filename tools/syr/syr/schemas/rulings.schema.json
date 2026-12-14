@@ -1,0 +1,83 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Rulings of the project authority (specification §2.4, SYRA.R46)",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "rulings": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "minLength": 1
+     },
+     "gate": {
+      "type": "string",
+      "minLength": 1
+     },
+     "question": {
+      "type": "string",
+      "minLength": 1
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "sections": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "areas": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "answer": {
+      "type": "string"
+     },
+     "date": {
+      "type": "string",
+      "minLength": 1
+     },
+     "applied": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "id",
+     "gate",
+     "question",
+     "answer",
+     "date",
+     "applied"
+    ],
+    "anyOf": [
+     {
+      "required": [
+       "items"
+      ]
+     },
+     {
+      "required": [
+       "sections",
+       "areas"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "required": [
+  "rulings"
+ ]
+}

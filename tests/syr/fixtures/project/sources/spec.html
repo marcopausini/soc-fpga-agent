@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html>
+<head><title>DUT specification</title><style>td { padding: 2px }</style></head>
+<body>
+<nav>Contents</nav>
+<p>Made-up specification of the DUT, version 2.</p>
+<p>Document history: first issue.</p>
+<h1>1 Introduction</h1>
+<h2>1.1 Scope</h2>
+<p>This document specifies the DUT.</p>
+<p>The DUT is a made-up device for the tests.</p>
+<h2>1.2 Debug</h2>
+<p>Stub: content to be added.</p>
+<h1>2 Interfaces</h1>
+<p>The DUT has a host link and two serial ports.</p>
+<p>The host controller drives the host link.</p>
+<h2>2.1 Host link</h2>
+<p>The DUT shall answer each host request within 10 µs when the host link is enabled.</p>
+<p>The clock divider P_CLKDIV sets the link rate.</p>
+<ul><li>The link uses one data line.</li><li>The link is half duplex.</li></ul>
+<h2>2.2 Serial ports</h2>
+<p>Each serial port runs at P_BAUD.</p>
+<p>The ports are disabled while the supply is low.</p>
+<p>The baud rates of the ports are set in section 3.1.</p>
+<h1>3 Tables</h1>
+<h2>3.1 Parameters index</h2>
+<table>
+<tr><th>Parameter</th><th>Value</th><th>Unit</th><th>Resolution</th><th>Apply</th><th>Notes</th><th>Source</th></tr>
+<tr><td>P_VMIN</td><td>3.0</td><td>V</td><td>0.1</td><td>Immediate</td><td>Minimum supply</td><td>§4.1</td></tr>
+<tr><td>P_BAUD</td><td>9600 (variant A); 115200 (variant B)</td><td>Bd</td><td>—</td><td>Reset</td><td>Two variants</td><td>§2.2</td></tr>
+<tr><td>P_CLKDIV</td><td>4</td><td>—</td><td>1</td><td>Reset</td><td>—</td><td>§2.1</td></tr>
+</table>
+<h2>3.2 Requirements</h2>
+<table>
+<tr><th>ID</th><th>Requirement</th><th>Value</th><th>Apply</th><th>Source</th><th>Status</th></tr>
+<tr><td>DUT-IF-01</td><td>When the host link is enabled, the DUT shall answer each host request within 10 µs.</td><td>10 µs</td><td>Immediate</td><td>§2.1</td><td>Live</td></tr>
+<tr><td>DUT-IF-02</td><td>The DUT shall provide two serial ports and shall hold their settings after reset.</td><td>2</td><td>Reset</td><td>§2.1, §2.2; OI-3</td><td>Live</td></tr>
+<tr><td>DUT-IF-03</td><td>While the supply is below P_VMIN, the DUT shall keep the serial ports disabled.</td><td>P_VMIN</td><td>Immediate</td><td>§2.2, §4.1</td><td>Live</td></tr>
+<tr><td>DUT-DBG-04</td><td>The DUT shall log debug events.</td><td>—</td><td>—</td><td>§1.2</td><td>Live</td></tr>
+<tr><td>DUT-PWR-05</td><td>The DUT shall draw at most TBD mA from the supply.</td><td>TBD</td><td>—</td><td>§4.1</td><td>Live</td></tr>
+<tr><td>DUT-IF-06</td><td>The DUT shall drive the status pin high within 1 ms of power-up.</td><td>1 ms</td><td>Power-up</td><td>§2.1a</td><td>Live</td></tr>
+<tr><td>DUT-IF-07</td><td>The DUT shall support a third serial port.</td><td>3</td><td>—</td><td>§2.2</td><td>Withdrawn in version 2</td></tr>
+<tr><td>DUT-GEN-08</td><td>The DUT shall load the values of section 3.1 at reset for every requirement of section 3.2.</td><td>—</td><td>Reset</td><td>§1, §3.1</td><td>Live</td></tr>
+</table>
+<h2>3.3 Open issues</h2>
+<table>
+<tr><th>No.</th><th>Question</th><th>Section</th><th>Status</th></tr>
+<tr><td>OI-1</td><td>Is the response time of DUT-IF-01 measured at the pin?</td><td>—</td><td>Open</td></tr>
+<tr><td>OI-2</td><td>Which baud rates do the serial ports support?</td><td>§2.2</td><td>Open</td></tr>
+<tr><td>OI-3</td><td>Is the reset state of the ports fixed?</td><td>—</td><td>Open</td></tr>
+<tr><td>OI-4</td><td>Is the requirement table complete?</td><td>§3.2</td><td>Open</td></tr>
+<tr><td>OI-5</td><td>Is P_VMIN final?</td><td>—</td><td>Open</td></tr>
+<tr><td>OI-6</td><td>Is a second document planned?</td><td>—</td><td>Open</td></tr>
+<tr><td>OI-7</td><td>Is the status pin active high?</td><td>§2.1</td><td>Closed</td></tr>
+</table>
+<h1>4 Power</h1>
+<p>The DUT is powered from one supply.</p>
+<h2>4.1 Supply</h2>
+<p>The supply voltage shall stay above P_VMIN.</p>
+<p>The DUT should draw little current.</p>
+<h2>4.2 Limits</h2>
+<p>The limits of section 4.1 apply to the ports of section 2.2.</p>
+<p>The value is reserved.</p>
+<p>The value is reserved.</p>
+</body>
+</html>

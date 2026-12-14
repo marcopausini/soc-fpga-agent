@@ -1,0 +1,63 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Functional-area file (specification §2.4, SYRA.R74)",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "areas": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "minLength": 1
+     },
+     "name": {
+      "type": "string",
+      "minLength": 1
+     },
+     "subject": {
+      "type": "string"
+     },
+     "basis": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "required": [
+     "id",
+     "name",
+     "subject",
+     "basis"
+    ]
+   }
+  },
+  "sections": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "area": {
+      "type": "string",
+      "minLength": 1
+     },
+     "note": {
+      "type": "string"
+     }
+    },
+    "required": [
+     "area"
+    ]
+   }
+  }
+ },
+ "required": [
+  "areas",
+  "sections"
+ ]
+}
