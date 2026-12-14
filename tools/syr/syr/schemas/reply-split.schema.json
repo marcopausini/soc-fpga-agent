@@ -1,0 +1,122 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "reply-split (specification §2.4, SYRA.R191): rows, each with its tree and the parts of its cell that state no obligation; `key` optional (the key of a node without one is its path, SYRA.R177); `kept_in_parent` is the name of `no_obligation` in the recorded replies of the pilot",
+ "type": "object",
+ "required": [
+  "rows"
+ ],
+ "properties": {
+  "rows": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "row"
+    ],
+    "properties": {
+     "row": {
+      "type": "string",
+      "minLength": 1
+     },
+     "tree": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/node"
+      }
+     },
+     "no_obligation": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "exact"
+       ],
+       "properties": {
+        "exact": {
+         "type": "string",
+         "minLength": 1
+        },
+        "why": {
+         "type": "string"
+        }
+       }
+      }
+     },
+     "kept_in_parent": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "exact"
+       ],
+       "properties": {
+        "exact": {
+         "type": "string",
+         "minLength": 1
+        },
+        "why": {
+         "type": "string"
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "$defs": {
+  "node": {
+   "type": "object",
+   "properties": {
+    "key": {
+     "type": [
+      "string",
+      "integer",
+      "number"
+     ]
+    },
+    "id": {
+     "type": [
+      "string",
+      "integer",
+      "number"
+     ]
+    },
+    "when": {
+     "type": "string",
+     "minLength": 1
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1
+    },
+    "reworded": {
+     "type": "string",
+     "minLength": 1
+    },
+    "reason": {
+     "type": "string",
+     "minLength": 1
+    },
+    "children": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/node"
+     }
+    }
+   },
+   "anyOf": [
+    {
+     "required": [
+      "text"
+     ]
+    },
+    {
+     "required": [
+      "when"
+     ]
+    }
+   ]
+  }
+ }
+}

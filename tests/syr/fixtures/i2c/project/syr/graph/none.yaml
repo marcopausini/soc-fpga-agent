@@ -1,0 +1,22 @@
+header:
+  source:
+    version: '2'
+    sha256: b67f4cc44c1bd96acf7ef6f641283d875f794503e6ebe5094c8ad7fe4fce7a5e
+  level: system
+  status: draft
+  area:
+    id: none
+    name: None
+rows:
+- id: SJB6AG
+  sid: DUT-GEN-08
+  text: The DUT shall load the values of section 3.1 at reset for every requirement of section 3.2.
+  value: —
+  apply: Reset
+  source_cell: §1, §3.1
+  source:
+  - section: '3.2'
+    exact: The DUT shall load the values of section 3.1 at reset for every requirement of section 3.2.
+    prefix: 'DUT-GEN-08 | '
+    suffix: ' | — | Reset | §1, §3.1 | Live'
+    role: requirement-table-row

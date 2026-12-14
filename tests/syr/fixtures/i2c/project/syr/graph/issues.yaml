@@ -1,0 +1,18 @@
+header:
+  source:
+    version: '2'
+    sha256: b67f4cc44c1bd96acf7ef6f641283d875f794503e6ebe5094c8ad7fe4fce7a5e
+  level: system
+  status: draft
+issues:
+- id: STUB2Q
+  iss: ISS-14
+  subtype: gap
+  mark: stub
+  concerns: []
+  source:
+  - section: '1.2'
+    exact: 'Stub: content to be added.'
+    prefix: ''
+    role: text
+  area: control

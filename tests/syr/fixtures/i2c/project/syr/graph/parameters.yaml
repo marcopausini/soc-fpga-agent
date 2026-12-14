@@ -1,0 +1,49 @@
+header:
+  source:
+    version: '2'
+    sha256: b67f4cc44c1bd96acf7ef6f641283d875f794503e6ebe5094c8ad7fe4fce7a5e
+  level: system
+  status: draft
+parameters:
+- id: L5RN79
+  name: P_VMIN
+  value: '3.0'
+  unit: V
+  resolution: '0.1'
+  apply: Immediate
+  notes: Minimum supply
+  source_cell: §4.1
+  source:
+  - section: '3.1'
+    exact: P_VMIN
+    prefix: ''
+    suffix: ' | 3.0 | V | 0.1 | Immediate |'
+    role: parameters-index-row
+- id: MVFI5F
+  name: P_BAUD
+  value: 9600 (variant A); 115200 (variant B)
+  unit: Bd
+  resolution: —
+  apply: Reset
+  notes: Two variants
+  source_cell: §2.2
+  source:
+  - section: '3.1'
+    exact: P_BAUD
+    prefix: ''
+    suffix: ' | 9600 (variant A); 115200 (v'
+    role: parameters-index-row
+- id: DRD9MQ
+  name: P_CLKDIV
+  value: '4'
+  unit: —
+  resolution: '1'
+  apply: Reset
+  notes: —
+  source_cell: §2.1
+  source:
+  - section: '3.1'
+    exact: P_CLKDIV
+    prefix: ''
+    suffix: ' | 4 | — | 1 | Reset | — | §2.'
+    role: parameters-index-row
