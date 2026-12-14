@@ -6,7 +6,7 @@ Implementation of the SoC-FPGA agent of AEO (`aeo-core/architecture/system-archi
 
 - Implemented: the capability `pdf-sources` (specification `../soc-fpga-engineering/agent/pdf-sources/specification.md`): the tool `tools/pdf2md/` (convert a PDF source into a derived Markdown copy, check the copy; locked environment, tests on generated PDFs) and the skill `.claude/skills/pdf-sources/`.
 - Implemented: the capability `knowledge-base` (specification `../soc-fpga-engineering/agent/knowledge-base/specification.md`): the skill `.claude/skills/knowledge-base/`, which retrieves from and records into the knowledge base `../soc-fpga-brain`.
-- Implemented, in verification (work item WI-031): the capability `syr` (specification `../soc-fpga-engineering/agent/syr/specification.md`, evaluation `../soc-fpga-engineering/agent/syr/evaluation.md`): the driver `tools/syr/` (import, split, reconcile, propose, review pages and answers files, checks, iteration 0 and its comparison; tests on made-up projects) and the skill `.claude/skills/syr/`, the runbook of a project run and of an evaluation run.
+- Implemented, in initial supervised use (work item WI-031): the capability `syr` (specification `../soc-fpga-engineering/agent/syr/specification.md`, evaluation `../soc-fpga-engineering/agent/syr/evaluation.md`): the driver `tools/syr/` (import, split, reconcile, propose, review pages and answers files, checks, iteration 0 and its comparison; tests on made-up projects) and the skill `.claude/skills/syr/`, the runbook of a project run and of an evaluation run.
 - The earlier `syr` skill, the statement tools and their tests of the first `SYR` phase were removed for the requirements re-spin of 2026-12-12 (work item WI-013); they are kept in tag `pre-respin`.
 
 ## Constraints
