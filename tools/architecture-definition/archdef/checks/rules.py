@@ -614,11 +614,17 @@ def hsi_module(t, i):
     return None
 
 
+def broken_instance(t, i):
+    """True where an end of the interface is an instance element whose `instance-of` names no PL module: `tree-form`
+    reports the link, and the coverage of its registers is not judged against an element that is no module."""
+    return any((t.by.get(e) or {}).get("instance-of") and not t.is_pl_module(t.type_of(e)) for e in i.get("ends") or [])
+
+
 def check_hsi_coverage(inp):
     m, t, out = inp.model, inp.model.tree, []
     for i in t.interfaces():
         h = i.get("hsi") or {}
-        if h.get("class") != "full" or not t.is_ps_pl(i):
+        if h.get("class") != "full" or not t.is_ps_pl(i) or broken_instance(t, i):
             continue
         mod = hsi_module(t, i)
         used = [r for x in (mod or {}).get("methods") or [] if isinstance(x, dict) for r in x.get("registers") or []]
