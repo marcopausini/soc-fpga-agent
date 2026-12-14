@@ -1,22 +1,30 @@
 ---
 name: syr
-description: Run SYR, the system requirements analysis of the SoC-FPGA methodology, on a project with the `syr` driver - the runbook of a project run (import, split, reconcile in batches of named sections, the gates and their answers, the merges, the resume of a stopped run, the expected cost from the dry run) and an evaluation run under `--out`. Use when asked to run, continue or resume SYR or `syr` on a project, to present an items or proposals gate and apply its answers, to request the proposals of a unit, or to estimate the cost of a run. Not for writing or repairing the driver itself (Agent Engineering) and not for reading PDF sources (pdf-sources).
+description: Run SYR, the system requirements analysis of the SoC-FPGA methodology, on a project with the `syr` driver - the runbook of a project run (import, split, reconcile in batches of named sections, items and proposals gates and their answers files, merges, resume of a stopped run, expected cost from the dry run) and an evaluation run under `--out`. Use when asked to run, continue or resume SYR or `syr` on a project, to start an evaluation run of the driver, to present a gate and apply its answers, to request the proposals of a unit, or to estimate the cost of a run. Not for writing, repairing or reviewing the driver, its specification or the SYR method (Agent or Method Engineering), and not for reading PDF sources (pdf-sources).
 ---
 
 # SYR with the `syr` driver
 
-The driver issues every call of the method, runs the checks between them and writes every work product; the session starts it, reads its summary or stop report, and prepares the gates for the project authority. Specification: `../soc-fpga-engineering/agent/syr/specification.md` (rules `SYRA.R…`); the method: `../soc-fpga-engineering/system-requirements-analysis/process.md`.
+The driver issues every call of the method, runs the checks between them and writes every work product; the session starts it, reads its summaries or stop report, and prepares the gates for the project authority. Specification: `../soc-fpga-engineering/agent/syr/specification.md` (rules `SYRA.R…`); the method: `../soc-fpga-engineering/system-requirements-analysis/process.md`.
 
-`<syr>` below is `uv run --project <soc-fpga-agent>/tools/syr syr`, `<soc-fpga-agent>` the path of this repository. Every command takes `--project <workspace>`, the project repository; `<calls>` is the call-records folder that `calls` of `<workspace>/syr/config.yaml` names. Exit status: 0 done, 1 error or refused, 2 check failures, 3 stopped at a bound, 4 stopped on a failed or cut call.
+`<syr>` below is `uv run --project <soc-fpga-agent>/tools/syr syr`, `<soc-fpga-agent>` the path of this repository. The first `--project` is uv's; the driver's own `--project <project repo>` (default: the current folder) and `--out <folder>` are options of each subcommand and come after it, for example:
+
+    uv run --project <soc-fpga-agent>/tools/syr syr split --all --project <project repo>
+
+`<calls>` is the call-records folder that `calls` of `<project repo>/syr/config.yaml` names. Exit status: 0 done, 1 error or refused, 2 check failures, 3 stopped at a bound, 4 stopped on a failed or cut call.
 
 ## The session's part, in every run
 
 - Run `<syr> config --check` before a run (SYRA.R163). Exit 1 names each failing field.
-- Start `syr import`, `syr split`, `syr reconcile`, `syr propose` and `syr areas` in the background, one at a time: the driver holds a lock and refuses a second process (SYRA.R214). Read only the run's `summary.md`, or its `stop.md` when it stops, in `<calls>/<run folder>/` (SYRA.R163).
-- The calls are the driver's: issue no call of the method yourself, and write no file the driver writes (passage index, graph files, issues list, `rulings.yaml`, `reserved.yaml`, `views.md`, review pages and their questions). The session writes the answers files only (SYRA.R56, SYRA.R55).
-- When a run stops or fails, first record in the activity's record each contributing layer (method, harness, model, input, evaluation), or that the cause is not established; only then repair the script or the configuration. A raised bound is, in a project run, the architect's decision; in an evaluation run, the work item's, under the warning of evaluation SYRE.R13 (SYRA.R182).
+- Run every command one at a time; start the next only after the running one has exited: every command but `config --check` takes the driver's lock and refuses a second process (SYRA.R214).
+- Start `import`, `split`, `reconcile` and `propose` with the shell tool's background option, wait for its completion notice, take its exit status, then read the summary. Do not tail or read the call records (SYRA.R163).
+- A command over several sets or units writes one run folder per set or unit under `<calls>`; read the `summary.md` of each. The last one opened holds the information lines and the dry-run totals. After a stop, read `stop.md` of the folder that the command's error output names.
+- The calls are the driver's: issue no call of the method yourself, and write no file the driver writes (passage index, graph files, issues list, `rulings.yaml`, `reserved.yaml`, `views.md`, review pages and their questions). Of the project's files, the session writes the answers files only (SYRA.R56, SYRA.R55).
+- When a run stops or fails, first record each contributing layer (method, harness, model, input, evaluation), or that the cause is not established, in the activity's record: `../<project>-workdesk/<activity>/` in a project run, the record of the work item in an evaluation run (SYRA.R182). In a project run the session does not repair the driver: it records the layers and reports; a repair is Agent Engineering's, in its own work item. A configuration change, a raised bound among them, is the architect's decision and is committed before the resume. In an evaluation run, a raised bound is the work item's, under the warning of evaluation SYRE.R13.
 
-Run folders, one per unit of work, under `<calls>`: `import/`, `split/<k>/`, `reconcile/<section>/`, `propose/<section>/`, `review/<gate>/`, `answers/<gate>/`, `areas/<k>/`. Each holds `run.json`, `summary.md`, the call records and, after a stop, `stop.md`.
+Run folders, one per unit of work, under `<calls>`: `import/`, `split/<k>/`, `reconcile/<section>/`, `propose/<section>/`, `review/<gate>/`, `answers/<gate>/`. Each holds `run.json`, `summary.md`, the call records and, after a stop, `stop.md`.
+
+Iteration 0 (`syr areas`, the functional-area gate) is not built in this driver and is outside this runbook; it comes with its own section once built.
 
 ## Runbook of a project run
 
@@ -24,9 +32,9 @@ A project run is started by the project authority, in the project repository on 
 
 ### Before the first run, once
 
-1. The call records: `calls` names a folder in the workdesk of the project (`../<project>-workdesk/`), outside the project repository, one run folder per run under it (§2.2; the driver refuses a `calls` folder inside the project repository, SYRA.R100). The run folders are committed to the workdesk at each merge of the run branch (below).
-2. The import, with the seeding of `reserved.yaml` from the project's Git history, which runs this once: `<syr> import --reserve-history` (SYRA.R206). It makes no call.
-3. The expected cost, from the dry run of the whole source (EPC.R5): `<syr> split --all --dry-run` and `<syr> reconcile --all --dry-run`, before any split. Each writes, per call, the request and `dry-run/sizes.json` in its run folder, and issues no call. Sum the sizes of every request and the output estimates, and state the basis with the total: which sizes are measured, and which are estimates that `sizes.json` marks as such (a reconcile request before the split holds the row cells in place of their trees, sized by `dry_run.tree_factor`; each output at `dry_run.output` of its call kind) (SYRA.R195). The architect sets `split.rows` and `bounds` from it (SYRA-39) before the first call.
+1. The call records: create the folder that `calls` names in the workdesk of the project (`../<project>-workdesk/`), outside the project repository; `config --check` fails on a missing folder, and the driver refuses one inside the project repository (SYRA.R100). One run folder per run goes under it (§2.2); the run folders are committed to the workdesk at each merge of the run branch (below).
+2. The import, with the seeding of `reserved.yaml` from the project's Git history, which runs this once: `<syr> import --reserve-history --project <project repo>` (SYRA.R206). It makes no call.
+3. The expected cost, from the dry run of the whole source (EPC.R5), before any split: `<syr> split --all --dry-run` and `<syr> reconcile --all --dry-run`, with provisional values of `split.rows` and `bounds` so that the configuration validates (`split.rows` as the specification's `split` field and SYRA-39 state). Each issues no call and writes, per call, the request and `dry-run/sizes.json` in its run folder. Read the dry-run line in the summary of each command: requests in characters, the system prompt of each call counted once per call, output in tokens. Convert the characters to tokens at a stated ratio and give the total in tokens; state as estimates the ratio, the trees sized by `dry_run.tree_factor` (a reconcile request before the split holds the row cells in place of their trees) and the outputs at `dry_run.output` of their call kind (SYRA.R195). Propose the values of SYRA-39 from it: each call bound 2 × the largest size of its call kind, each run bound the total × 1.5. The architect sets the final `split.rows` and `bounds` before the first call.
 
 ### Files the run writes, replaces and removes
 
@@ -37,23 +45,37 @@ A project run is started by the project authority, in the project repository on 
 ### The run of the whole source, batch by batch
 
 1. Split. Named rows first, to try them: `<syr> split --rows <sid>…`; then the rest: `<syr> split --all`, in sets of `split.rows` rows without a tree, in source order (SYRA.R117).
-2. Reconcile in batches of named sections, in source order: `<syr> reconcile <section> <section>…`. The calls run one at a time, each built from the files as they are then (SYRA.R215). Each unit writes the review page of its items gate, `syr/review/items-<section>.md`.
+2. Reconcile in batches of named sections, in source order: `<syr> reconcile <section> <section>…`. The project authority names the sections of each batch; propose the next sections in source order from the section map of the functional-area file (`areas` of the configuration). Sections that hold only table rows are skipped and listed in the summary (SYRA.R124). Use `reconcile --all` only with `--dry-run`. The calls run one at a time, each built from the files as they are then (SYRA.R215). Each unit writes the review page of its items gate, `syr/review/items-<section>.md`.
 3. Review session of the batch: answer every gate of the batch before the next batch starts; the review is divided into sessions by batch. For each gate, one answers file at a time:
-   1. Present `syr/review/<gate>.md` to the project authority and ask for the review time (SYRA.R55).
-   2. Write the answers verbatim to `syr/answers/<gate>.md`: `Q<k><option>` tokens, one or more per line (`Q1a Q2c`), `Q<k>: <ruling>` in the authority's words, `time: <minutes>`, and at the gate of a chapter's last unit `misses: <n>` followed by one line `- <text>` per miss named at the sampled section.
+   1. Give the project authority the path of `syr/review/<gate>.md` to open in the Markdown preview; do not restate the questions in your own words. Ask for the review time (SYRA.R55).
+   2. Ask the authority to answer in the token form, and write the answers to `syr/answers/<gate>.md`. The file holds only these lines; any other line refuses the whole file:
+      - token lines, `Q<k><option>`, one or more per line, separated by spaces or commas (`Q1a Q2c`);
+      - a ruling on one line, `Q<k>: <text>`, in the authority's words;
+      - `time: <whole minutes>`;
+      - when the page holds the sampled section (item 6), `misses: <n>` followed by one line `- <text>` per miss named;
+      - blank lines, `#` headings and HTML comments.
+
+      Never convert a prose answer into tokens without the authority confirming the tokens. `Q0y` approves the gate's set, applied after every other answer; `Q0n` approves none, and without `Q0y` every item stays `draft`. Before running `syr answers`, confirm with the authority that `Q0` is answered, or left unanswered on purpose (SYRA.R208).
    3. Run `<syr> answers <gate>`. Exit 1 refuses the whole file and writes nothing; its message names each line. Take each refused answer back to the authority as a question, and correct that file before any other command (SYRA.R180, SYRA.R188).
-   4. When the file leaves a question unanswered, run `<syr> review <gate>`: the page is written again with the questions still unanswered, which the next gates of the same kind carry too, each with its first gate (SYRA.R209, SYRA.R210). A question left unanswered applies nothing; silence is not approval.
-   5. When the summary lists rows split again (`resplit`), run `<syr> split --rows <sid>…`, then `<syr> review <gate>`, which asks the new split.
-4. After each review session, the project authority merges the run branch into `main` by fast-forward or merge commit, never by squash; the run branch continues. Commit the run folders of `<calls>` to the workdesk. Then run `<syr> check graph` on the merge result: an identifier or an issue number held twice fails there (SYRA-23).
+   4. When the file leaves a question unanswered, run `<syr> review <gate>`: the page is written again with the questions still unanswered, each keeping its number, which the next gates of the same kind carry too, each with its first gate (SYRA.R209, SYRA.R210). A question left unanswered applies nothing; silence is not approval. Return to sub-step 1. For the next answers file of the same gate, replace the content of `syr/answers/<gate>.md` with the new answers only; the applied file stays in the commit of its event (SYRA.R213).
+   5. When the summary lists rows under `Split again`, run `<syr> split --rows <sid>…`, then `<syr> review <gate>`, which asks the new split; return to sub-step 1.
+   6. The gate is done when every question is answered or left unanswered on purpose, and the summary lists no `Split again` row.
+4. After each review session, the project authority merges the run branch into `main` by fast-forward or merge commit, never by squash; the run branch continues. Commit the run folders of `<calls>` to the workdesk. Then run `<syr> check graph --project <tree>` on a working tree of `main` (a checkout or a separate worktree), and return to the run branch: an identifier or an issue number held twice fails there (SYRA-23). Exit 2: give the `FAIL` lines to the project authority, edit nothing, and record it as a stop (SYRA.R182).
 5. Proposals of a unit, on the project authority's request only (standing for the request of `SYA`, M19): `<syr> propose <section>`, then its gate `proposals-<section>` as in step 3.
 
 ### A stopped run
 
 - Read `stop.md`: why, the evidence, the tokens against the bounds, and the command that resumes. Record the contributing layers first (above).
 - Resume with the same command: the driver resumes from the first stage not finished or whose inputs changed, and issues no call again whose request is unchanged and whose reply is recorded (SYRA.R29). `--from <stage>` discards that stage and those after it.
-- Exit 3, a bound: the run goes on only with the bound raised in `bounds`, the architect's decision. Exit 4, a failed or cut call: a cut reply is not issued again (SYRA.R190); report it with the stop report. Exit 1: correct the input the message names.
-- `summary.md` lists the runs of `<calls>` whose events have no commit (SYRA.R168).
+- Exit 3, a bound: the run goes on only with the bound raised in `bounds`, the architect's decision, committed before the resume.
+- Exit 4, a call failed twice or a cut reply (a cut reply is not issued again, SYRA.R190): record the layers and report to the architect with `stop.md`. The run goes on only on the architect's decision on the remedy, such as a smaller `split.rows`, then resumes as `stop.md` states, or with `--from <stage>` where the decision changes a stage's inputs.
+- Exit 1, by its cause:
+  - a refused answers file: sub-step 3.3;
+  - a configuration field: report to the architect, who decides and commits the change;
+  - a file the driver writes, the branch, or uncommitted changes: report to the project authority and edit nothing;
+  - the lock: wait for the running process to exit.
+- `summary.md` lists the runs of `<calls>` whose events have no commit (SYRA.R168): report each to the project authority; an event stopped before its commit wrote nothing and is resumed with its command.
 
 ## Evaluation run
 
-The Agent Engineer verifies in evaluation mode only: `--out <folder>` on every command, the folder a disposable copy outside every repository; the driver writes the project tree there, reads the project where the folder holds no file, and commits nothing (SYRA.R218). `calls` names a folder outside every repository; the call records and the other raw data are kept as evaluation SYRE.R24 states. The gates are answered by a stand-in for the project authority, in the copy only.
+The Agent Engineer verifies in evaluation mode only: `--out <folder>` on every command, the folder empty at the start and outside every repository; the driver copies each file of the project before writing it there, reads the project where the folder holds no file, and commits nothing (SYRA.R218). Put in the folder `syr/config.yaml`, a copy of the project's with `calls` set to an existing folder outside every repository, so that the call records and the lock stay out of the project's workdesk; the driver reads the configuration from that file. The call records and the other raw data are kept as evaluation SYRE.R24 states. The gates are answered by a stand-in for the project authority, in `<out>/syr/answers/<gate>.md`; each later answers file of a gate replaces the earlier one there, which the run's record keeps.
