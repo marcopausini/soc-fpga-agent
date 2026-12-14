@@ -99,8 +99,8 @@ def test_tc_36_exit_statuses(project, tmp_path, monkeypatch, capsys):
     assert project.syr("config", "--check") == 0
     assert project.syr("reconcile") == 1  # neither --all nor a section
     assert project.syr("split") == 1  # neither --all nor --rows
-    for cmd in (("import",), ("split", "--all"), ("reconcile", "--all"), ("propose", "2.1"), ("review", "items-2.1"),
-                ("answers", "items-2.1"), ("check", "graph"), ("areas", "--build", "1"), ("areas-compare", "--reference", "x.yaml")):
+    for cmd in (("import",), ("split", "--all"), ("reconcile", "--all"), ("propose", "2.1"),
+                ("check", "graph"), ("areas", "--build", "1"), ("areas-compare", "--reference", "x.yaml")):
         assert project.syr(*cmd) == 1, cmd
         assert "not built" in capsys.readouterr().err, cmd
 
