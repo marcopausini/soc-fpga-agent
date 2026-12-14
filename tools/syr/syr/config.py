@@ -16,6 +16,8 @@ Existence, as built (each a reading of SYRA.R6 named in the report of I2a):
 - `earlier.replace` and `earlier.graphs` files may be absent: the import or the last unit of a chapter removes
   them (SYRA.R170, SYRA.R173), after which every command still starts; `earlier.findings` and `earlier.rulings`
   are checked by `syr import` only, the command that reads them;
+- the `adopt` files may be absent: the import adopts only an existing passage index or graph file (SYRA.R108,
+  SYRA.R114), and the import removes the adopted graph file when `earlier.replace` names it (SYRA.R170);
 - the `calls` folder must exist (the lock and the run folders are written in it).
 """
 import re
@@ -147,9 +149,6 @@ def load(store, command="config"):
     must = [("source.file", cfg["source"]["file"]), ("tree", cfg["tree"])]
     if cfg.get("lists"):
         must.append(("lists", cfg["lists"]))
-    for k in ("passages", "graph"):
-        if (cfg.get("adopt") or {}).get(k):
-            must.append((f"adopt.{k}", cfg["adopt"][k]))
     earlier = cfg.get("earlier") or {}
     if command == "import":
         for i, f in enumerate(earlier.get("findings") or []):

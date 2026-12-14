@@ -85,9 +85,6 @@ def import_project(project, monkeypatch, close=True):
     import raised then closed in the issues list, so that the checks report failures rather than held findings."""
     stand_in_earlier(monkeypatch)
     assert project.syr("import") == 0
-    # The adopted graph is gone once the import ends (SYRA.R170), and `config.load` requires it (the I2a defect the
-    # report names): the commands after the import run with `adopt.graph` taken out of the configuration.
-    project.edit_config(lambda c: c["adopt"].pop("graph", None))
     if close:
         close_import_issues(project)
     return project

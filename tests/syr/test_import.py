@@ -306,10 +306,9 @@ def test_import_twice(imported, capsys):
         assert imported.read(p) == text, p
 
 
-@pytest.mark.xfail(strict=True, reason="I2a defect reported by I2b: SYRA.R6 in config.load requires `adopt.graph` to "
-                                        "exist for every command, though the import removes it (`earlier.replace`)")
 def test_second_import_with_adopt_removed(imported, capsys):
-    assert imported.syr("import") == 0
+    """SYRA.R6 with SYRA.R108 and SYRA.R114: a second import runs with `adopt.graph` still configured and removed."""
+    assert imported.syr("import") == 0, capsys.readouterr().out
 
 
 def test_import_deterministic(project, monkeypatch, tmp_path):
