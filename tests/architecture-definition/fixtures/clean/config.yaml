@@ -1,0 +1,25 @@
+# Made-up fixture of the architecture-definition tests (evaluation 3.1): a widget card, no project content.
+checker:
+  pointer_documents:
+  - MAIN
+  - REC
+thread:
+  name: widget
+  modules:
+  - key: tone
+    name: Tone generator
+  - key: gain
+    name: Gain stage
+    instances:
+    - name: DL
+      role: downlink
+    - name: UL
+      role: uplink
+namespace:
+  files:
+  - syr/graph/*.yaml
+  - syr/stated/*.yaml
+  branches: []
+git:
+  base: main
+  branch: run

@@ -1,0 +1,479 @@
+# Made-up fixture of the architecture-definition tests (evaluation 3.1): a widget card, no project content.
+documents:
+  src:
+    file: sources/doc.html
+    sha256: 6bf1f3865b75543393cfee7748ad67f4786cc808ed84fabf69b37d81b746eb2e
+    form: html
+items:
+- id: CARDSY
+  kind: element
+  name: Widget card
+  soi: true
+  origin: given
+  sources:
+  - doc: src
+    section: '1'
+    quote: emits a test tone
+- id: CLKDEV
+  kind: element
+  name: Clock device
+  level: system
+  origin: given
+  parent: CARDSY
+  status: draft
+- id: HOSTXT
+  kind: external
+  name: Host
+  sources:
+  - doc: src
+    section: '4'
+    quote: The host receives the tone samples
+- id: PLGATE
+  kind: element
+  name: Programmable logic
+  level: pl
+  origin: developed
+  parent: CARDSY
+  owner: PLA
+  resets:
+  - name: rst_bus
+    domain: PRMBUS
+    active: high
+    synchronous: true
+    generation: Taken from the reset output of the PS, released once the bus clock runs.
+  - name: rst_smp
+    domain: PRMPER
+    active: high
+    synchronous: true
+    from: PLGATE.rst_bus
+    generation: Bridge on entry to the sample domain.
+- id: PSSOFT
+  kind: element
+  name: PS software
+  level: ps
+  origin: developed
+  parent: CARDSY
+  owner: SWA
+- id: TONEPL
+  kind: element
+  name: Tone generator
+  level: pl
+  key: tone
+  origin: developed
+  parent: PLGATE
+  owner: PLA
+  status: draft
+  clocks:
+  - domain: PRMPER
+    role: datapath and registers
+    reset: PLGATE.rst_smp
+    reset_class: control-path
+    derives-from:
+    - PLREQA
+  - domain: PRMBUS
+    role: bus transaction logic
+    reset: PLGATE.rst_bus
+    reset_class: control-path
+  crossings:
+  - between:
+    - PRMBUS
+    - PRMPER
+    class: handshake
+    at: TONEPL
+  modes:
+  - name: lifecycle
+    states:
+    - name: IDLE
+      initial: true
+    - name: RUN
+    - name: DRAIN
+    transitions:
+    - from: IDLE
+      to: RUN
+      condition: The enable flag is set.
+    - from: RUN
+      to: DRAIN
+      condition: The enable flag is cleared.
+    - from: DRAIN
+      to: IDLE
+      condition: The last sample has left.
+    derives-from:
+    - PLREQB
+  oracle:
+    reference: model/tone.py
+    entry: run
+    error_bound: PRMERR
+  methods:
+  - name: set_tone
+    purpose: Set the tone step.
+    registers:
+    - regs/tone_cfg.yaml#TONE_CFG.STEP.INC
+    precondition: The tone generator is out of reset.
+    completion: The bus write is acknowledged.
+    idempotency: Idempotent.
+    derives-from:
+    - PSREQA
+  - name: enable
+    purpose: Start the tone.
+    registers:
+    - regs/tone_cfg.yaml#TONE_CFG.CTRL.EN
+    precondition: The step is set.
+    completion: The bus write is acknowledged.
+    idempotency: Idempotent.
+    derives-from:
+    - PSREQA
+  - name: read_status
+    purpose: Read whether the tone is stable.
+    registers:
+    - regs/tone_cfg.yaml#TONE_CFG.STATUS.STABLE
+    precondition: None.
+    completion: The bus read returns.
+    idempotency: Idempotent, no side effect.
+    returns: The stable flag.
+    derives-from:
+    - PSREQB
+- id: GAINPL
+  kind: element
+  name: Gain stage
+  level: pl
+  key: gain
+  origin: developed
+  parent: PLGATE
+  owner: PLA
+  clocks:
+  - domain: PRMPER
+    reset: PLGATE.rst_smp
+    reset_class: control-path
+  modes:
+  - name: gain mode
+    derives-from:
+    - PLREQD
+  oracle:
+    reference: model/gain.py
+    entry: run
+    error_bound: PRMERR
+  methods:
+  - name: set_gain
+    purpose: Set the gain.
+    registers:
+    - regs/gain_cfg.yaml#GAIN_CFG.GAIN.VALUE
+    precondition: None.
+    completion: The bus write is acknowledged.
+    idempotency: Idempotent.
+    derives-from:
+    - PSREQB
+- id: GAINDL
+  kind: element
+  name: Gain stage, downlink
+  level: pl
+  key: gain_dl
+  origin: developed
+  parent: PLGATE
+  owner: PLA
+  instance-of: GAINPL
+  role: downlink
+  base-address: '0x1000'
+  parameters:
+  - PRMGDL
+  clocks:
+  - domain: PRMPER
+    reset: PLGATE.rst_smp
+  status: draft
+- id: GAINUL
+  kind: element
+  name: Gain stage, uplink
+  level: pl
+  key: gain_ul
+  origin: developed
+  parent: PLGATE
+  owner: PLA
+  instance-of: GAINPL
+  role: uplink
+  base-address: '0x2000'
+  parameters:
+  - PRMGUL
+  clocks:
+  - domain: PRMPER
+    reset: PLGATE.rst_smp
+  status: draft
+- id: VENDPL
+  kind: element
+  name: Vendor block
+  level: pl
+  key: vend_blk
+  origin: given
+  parent: PLGATE
+  status: draft
+- id: TDRVPS
+  kind: element
+  name: Tone driver
+  level: ps
+  key: tone_drv
+  origin: developed
+  parent: PSSOFT
+  owner: SWA
+- id: GDRVPS
+  kind: element
+  name: Gain driver
+  level: ps
+  key: gain_drv
+  origin: developed
+  parent: PSSOFT
+  owner: SWA
+- id: CFGSVC
+  kind: element
+  name: Configuration store
+  level: ps
+  key: cfg_store
+  origin: developed
+  parent: PSSOFT
+  owner: SWA
+  component:
+    class: service
+  functions:
+  - name: get_value
+    purpose: Return a stored setting.
+    derives-from:
+    - PSREQC
+  - name: put_value
+    purpose: Store a setting.
+    derives-from:
+    - PSREQC
+- id: CALCPS
+  kind: element
+  name: Step calculator
+  level: ps
+  key: calc
+  origin: developed
+  parent: PSSOFT
+  owner: SWA
+  component:
+    class: computation
+  functions:
+  - name: step_for
+    purpose: Compute the step word of a frequency.
+    derives-from:
+    - PSREQA
+- id: VENDPS
+  kind: element
+  name: Vendor library
+  level: ps
+  key: vend_lib
+  origin: given
+  parent: PSSOFT
+  version: '2.4'
+  component:
+    class: given
+    api: vendor/api.md
+  functions:
+  - name: program_clock
+    purpose: Program the clock device.
+    ext-ref: vendor/api.md#program_clock
+- id: FLOWPS
+  kind: element
+  name: Flow layer
+  level: ps
+  key: flows
+  origin: developed
+  parent: PSSOFT
+  owner: SWA
+- id: DATAIF
+  kind: interface
+  name: Stream out
+  ends:
+  - GAINUL
+  - HOSTXT
+  domains:
+  - PRMPER
+  - PRMLNK
+  protocol: axi4-stream
+  crossing:
+    class: asynchronous FIFO
+    at: PLGATE
+    derives-from:
+    - PLREQC
+  signals:
+    GAINUL:
+    - name: tdata
+      direction: out
+      width: PRMWID
+  sources:
+  - doc: src
+    section: '4'
+    quote: over the data link
+- id: STROUT
+  kind: interface
+  name: Stream out
+  level: pl
+  ends:
+  - GAINDL
+  - LINKXT
+  domains:
+  - PRMPER
+  - PRMLNK
+  protocol: axi4-stream
+  crossing:
+    class: asynchronous FIFO
+    at: PLGATE
+    derives-from:
+    - PLREQC
+  signals:
+    GAINDL:
+    - name: tdata
+      direction: out
+      width: PRMWID
+- id: LINKXT
+  kind: external
+  name: Radio link
+  sources:
+  - doc: src
+    section: '4'
+    quote: over the data link
+- id: HSISYS
+  kind: interface
+  name: PS-PL master port
+  ends:
+  - PSSOFT
+  - PLGATE
+  status: draft
+  hsi:
+    class: none
+    reason: It carries only the PS master port.
+- id: HSITNE
+  kind: interface
+  name: Tone register access
+  level: pl
+  ends:
+  - TDRVPS
+  - TONEPL
+  domains:
+  - null
+  - PRMBUS
+  protocol: axi4-lite
+  hsi:
+    class: full
+    blocks:
+    - TONE_CFG
+    apply: immediate
+    timing: one bus access per write
+    registers:
+    - regs/tone_cfg.yaml#TONE_CFG.STEP
+    - regs/tone_cfg.yaml#TONE_CFG.CTRL
+    - regs/tone_cfg.yaml#TONE_CFG.STATUS
+    - regs/tone_cfg.yaml#TONE_CFG.SPARE
+    exclusions:
+    - register: regs/tone_cfg.yaml#TONE_CFG.SPARE
+      reason: Reserved for a later revision; no driver method needs it.
+  signals:
+    TONEPL:
+    - name: wdata
+      direction: in
+      width: PRMBSW
+- id: HSIGDL
+  kind: interface
+  name: Gain register access
+  level: pl
+  ends:
+  - GDRVPS
+  - GAINDL
+  domains:
+  - null
+  - PRMBUS
+  protocol: axi4-lite
+  hsi:
+    class: full
+    blocks:
+    - GAIN_CFG
+    apply: immediate
+    timing: one bus access per write
+    registers:
+    - regs/gain_cfg.yaml#GAIN_CFG.GAIN
+  signals:
+    GAINDL:
+    - name: wdata
+      direction: in
+      width: PRMBSW
+- id: HSIGUL
+  kind: interface
+  name: Gain register access
+  level: pl
+  ends:
+  - GDRVPS
+  - GAINUL
+  domains:
+  - null
+  - PRMBUS
+  protocol: axi4-lite
+  hsi:
+    class: full
+    blocks:
+    - GAIN_CFG
+    apply: immediate
+    timing: one bus access per write
+    registers:
+    - regs/gain_cfg.yaml#GAIN_CFG.GAIN
+  signals:
+    GAINUL:
+    - name: wdata
+      direction: in
+      width: PRMBSW
+- id: HSIVND
+  kind: interface
+  name: Vendor register space
+  level: pl
+  ends:
+  - VENDPS
+  - VENDPL
+  hsi:
+    class: reference
+    ext-ref: vendor/regs.md
+- id: STRINA
+  kind: interface
+  name: Stream in
+  level: pl
+  ends:
+  - TONEPL
+  - GAINDL
+  domains:
+  - PRMPER
+  - PRMPER
+  protocol: axi4-stream
+  signals:
+    TONEPL:
+    - name: tdata
+      direction: out
+      width: PRMWID
+    GAINDL:
+    - name: tdata
+      direction: in
+      width: PRMWID
+- id: STRINB
+  kind: interface
+  name: Stream in
+  level: pl
+  ends:
+  - TONEPL
+  - GAINUL
+  domains:
+  - PRMPER
+  - PRMPER
+  protocol: axi4-stream
+  signals:
+    TONEPL:
+    - name: tdata
+      direction: out
+      width: PRMWID
+    GAINUL:
+    - name: tdata
+      direction: in
+      width: PRMWID
+- id: CLKIFA
+  kind: interface
+  name: Reference clock
+  ends:
+  - CLKDEV
+  - PLGATE
+  domains:
+  - PRMPER
+  - PRMPER
+  status: draft

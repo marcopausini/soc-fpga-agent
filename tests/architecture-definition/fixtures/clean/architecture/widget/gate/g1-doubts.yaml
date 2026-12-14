@@ -1,0 +1,141 @@
+# Made-up fixture of the architecture-definition tests (evaluation 3.1): a widget card, no project content.
+gate: g1
+doubts:
+- number: 1
+  question: 'Question 1: which option does the card take for the made-up choice 1?'
+  cause: agent
+  options:
+  - label: a
+    text: Option a of choice 1.
+    edit:
+      changes:
+      - PLREQA
+      adds: []
+  - label: b
+    text: Option b of choice 1.
+    edit:
+      changes:
+      - PLREQB
+      adds: []
+  recommendation: a
+  reason: Option a keeps the delay shortest for choice 1.
+  changes:
+  - PLREQA
+  context:
+  - SYSREQ
+  form: full
+- number: 2
+  question: 'Question 2: which option does the card take for the made-up choice 2?'
+  cause: agent
+  options:
+  - label: a
+    text: Option a of choice 2.
+    edit:
+      changes:
+      - PLREQA
+      adds: []
+  - label: b
+    text: Option b of choice 2.
+    edit:
+      changes:
+      - PLREQB
+      adds: []
+  recommendation: a
+  reason: Option a keeps the delay shortest for choice 2.
+  changes:
+  - PLREQA
+  context:
+  - SYSREQ
+  form: full
+- number: 3
+  question: 'Question 3: which option does the card take for the made-up choice 3?'
+  cause: agent
+  options:
+  - label: a
+    text: Option a of choice 3.
+    edit:
+      changes:
+      - PLREQA
+      adds: []
+  - label: b
+    text: Option b of choice 3.
+    edit:
+      changes:
+      - PLREQB
+      adds: []
+  recommendation: a
+  reason: Option a keeps the delay shortest for choice 3.
+  changes:
+  - PLREQA
+  context:
+  - SYSREQ
+  form: full
+- number: 4
+  question: 'Question 4: which option does the card take for the made-up choice 4?'
+  cause: agent
+  options:
+  - label: a
+    text: Option a of choice 4.
+    edit:
+      changes:
+      - PLREQA
+      adds: []
+  - label: b
+    text: Option b of choice 4.
+    edit:
+      changes:
+      - PLREQB
+      adds: []
+  recommendation: a
+  reason: Option a keeps the delay shortest for choice 4.
+  changes:
+  - PLREQA
+  context:
+  - SYSREQ
+  form: full
+- number: 5
+  question: 'Question 5: which option does the card take for the made-up choice 5?'
+  cause: agent
+  options:
+  - label: a
+    text: Option a of choice 5.
+    edit:
+      changes:
+      - PLREQA
+      adds: []
+  - label: b
+    text: Option b of choice 5.
+    edit:
+      changes:
+      - PLREQB
+      adds: []
+  recommendation: a
+  reason: Option a keeps the delay shortest for choice 5.
+  changes:
+  - PLREQA
+  context:
+  - SYSREQ
+  form: consent
+- number: 6
+  question: 'Question 6: which option does the card take for the made-up choice 6?'
+  cause: agent
+  options:
+  - label: a
+    text: Option a of choice 6.
+    edit:
+      changes:
+      - PLREQA
+      adds: []
+  - label: b
+    text: Option b of choice 6.
+    edit:
+      changes:
+      - PLREQB
+      adds: []
+  recommendation: a
+  reason: Option a keeps the delay shortest for choice 6.
+  changes:
+  - PLREQA
+  context:
+  - SYSREQ
+  form: consent

@@ -1,0 +1,10 @@
+# Made-up register list of the fixture, in the reg-assist form.
+block:
+  name: GAIN_CFG
+  description: "Gain stage of the fixture"
+  registers:
+    - name: GAIN
+      options: { addressOffset: 0x0, size: 32, access: RW }
+      fields:
+        - name: VALUE
+          options: { bitOffset: 0, bitWidth: 16, access: RW }

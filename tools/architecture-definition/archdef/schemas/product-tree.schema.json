@@ -1,0 +1,1225 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:soc-fpga-agent:archdef:product-tree.schema.json",
+ "title": "Product-tree file at system, PL and PS level (WI-025 trial I1a, extending WI-016 decision D-9 option f)",
+ "description": "The system context and the product tree of the system of interest, at system level (WI-016) and at PL and PS level (WI-025 D-3): elements with parent, origin, owner and level; interfaces with their HSI where the ends are a PS and a PL element (AC-5); driver methods declared under a PL element (D-3, AC-12); WI-025 I3a (D-2 clocks and resets, modes and states): clock domains, resets, crossings and modes of elements, the clock domain of each interface end and its crossing. Every file valid against the WI-016 schema stays valid. Terms named after SysML v2 concepts: see mapping.md.",
+ "type": "object",
+ "required": [
+  "items"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "documents": {
+   "description": "Each source document a `sources` entry may cite, by key, with the file and its SHA-256 (the source revision named in every check).",
+   "type": "object",
+   "minProperties": 1,
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "file",
+     "sha256",
+     "form"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "file": {
+      "type": "string",
+      "description": "Path relative to the root of the project repository."
+     },
+     "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     },
+     "form": {
+      "enum": [
+       "html",
+       "pdf",
+       "issues"
+      ]
+     }
+    }
+   }
+  },
+  "items": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "$ref": "#/$defs/item"
+   }
+  },
+  "exclusions": {
+   "description": "Entries of the guide's lists (AC-11) that are not in the tree, each with its reason.",
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "list",
+     "name",
+     "reason"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "list": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1
+     }
+    }
+   }
+  }
+ },
+ "$defs": {
+  "id": {
+   "type": "string",
+   "pattern": "^[A-Z2-9]{6}$",
+   "description": "Opaque, permanent identifier (D-1): it encodes no kind, place or order."
+  },
+  "regref": {
+   "type": "string",
+   "pattern": "^[^#\\s]+\\.ya?ml#[A-Za-z][A-Za-z0-9_]*\\.[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)?$",
+   "description": "WI-025: register reference <path of the register-list YAML>#<BLOCK>.<REGISTER>[.<FIELD>]; resolved by graph_check --regs."
+  },
+  "source": {
+   "description": "A source of an item: a quote in a source document (WI-016), or, with `ref`, the anchor of a placed candidate (WI-025).",
+   "if": {
+    "type": "object",
+    "required": [
+     "ref"
+    ]
+   },
+   "then": {
+    "$ref": "#/$defs/placed-source"
+   },
+   "else": {
+    "$ref": "#/$defs/doc-source"
+   }
+  },
+  "doc-source": {
+   "type": "object",
+   "required": [
+    "doc",
+    "quote"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "doc": {
+     "type": "string"
+    },
+    "section": {
+     "type": "string",
+     "description": "Section number of the document; required for html and pdf."
+    },
+    "page": {
+     "type": "integer",
+     "minimum": 1,
+     "description": "Physical page of a pdf document."
+    },
+    "issue": {
+     "type": "string",
+     "pattern": "^ISS-[0-9]+$",
+     "description": "Issue of an issues document."
+    },
+    "quote": {
+     "type": "string",
+     "minLength": 3,
+     "description": "Exact text found at the anchor."
+    }
+   }
+  },
+  "placed-source": {
+   "type": "object",
+   "required": [
+    "ref",
+    "rev"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "ref": {
+     "type": "string",
+     "pattern": "^[^#\\s]+#[^#\\s]+$",
+     "description": "Path of the document of the existing set, '#', section id."
+    },
+    "rev": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{7,40}$",
+     "description": "Pinned Git revision of its repository."
+    },
+    "quote": {
+     "type": "string",
+     "minLength": 3
+    }
+   }
+  },
+  "method": {
+   "description": "WI-025 D-3: a driver method, declared once under the PL module it accesses (fields of the method rows of the existing set, placed as a draft).",
+   "type": "object",
+   "required": [
+    "name",
+    "purpose",
+    "precondition",
+    "completion",
+    "idempotency"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "purpose": {
+     "type": "string",
+     "minLength": 1
+    },
+    "registers": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/regref"
+     },
+     "description": "Registers and fields it accesses, by reference to the register list."
+    },
+    "precondition": {
+     "type": "string",
+     "minLength": 1
+    },
+    "completion": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Completion criterion."
+    },
+    "idempotency": {
+     "type": "string",
+     "minLength": 1
+    },
+    "returns": {
+     "type": "string",
+     "minLength": 1,
+     "description": "What it returns; a method with `returns` is a read method, usable in the predicate of a wait."
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "description": "AC-12: the graph items its fields trace to."
+    },
+    "status": {
+     "enum": [
+      "draft",
+      "candidate",
+      "approved",
+      "rejected"
+     ]
+    },
+    "sources": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/source"
+     }
+    },
+    "note": {
+     "type": "string"
+    }
+   }
+  },
+  "hsi": {
+   "description": "WI-025 AC-5: the hardware-software interface of a PS-PL interface. At system level: register blocks named, apply class, timing; at PL level also the registers by reference.",
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "blocks": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "description": "Register blocks, by name."
+    },
+    "apply": {
+     "type": "string",
+     "description": "Apply class: when a written value takes effect."
+    },
+    "timing": {
+     "type": "string",
+     "description": "Timing of the access and of its effect."
+    },
+    "registers": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/regref"
+     }
+    },
+    "class": {
+     "enum": [
+      "full",
+      "reference",
+      "none"
+     ],
+     "description": "HSI class (P-2): full (blocks, apply, timing; at level pl the registers), reference (the vendor's register documentation, ext-ref), none (the reason)."
+    },
+    "ext-ref": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Class reference: the vendor's register documentation."
+    },
+    "reason": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Class none: why the interface has no register space."
+    },
+    "exclusions": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "register",
+       "reason"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "register": {
+        "$ref": "#/$defs/regref"
+       },
+       "reason": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     },
+     "description": "Registers of a full HSI that no driver method uses, each with its reason (rule hsi-coverage; ADA.R107)."
+    }
+   }
+  },
+  "resetref": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9_]+\\.[A-Za-z][A-Za-z0-9_]*$",
+   "description": "WI-025 I3a: reference to a reset, <key or id of the element that declares it>.<reset name> (as <module>.<method>); resolved by rule clock-ref."
+  },
+  "domain": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/id"
+    },
+    {
+     "type": "null"
+    }
+   ],
+   "description": "WI-025 I3a: a clock domain by reference: the id of a graph parameter item or a product-tree item that carries `clock`; null for an end that runs in no clock domain (software)."
+  },
+  "clock": {
+   "description": "WI-025 I3a, D-2 Clocks and resets: the product-tree item (a clock net or output) is a clock domain; its frequency or period per variant is the parameter item `frequency` names.",
+   "type": "object",
+   "required": [
+    "name",
+    "frequency"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+    },
+    "frequency": {
+     "$ref": "#/$defs/id",
+     "description": "The parameter item holding the frequency or period per variant."
+    },
+    "source": {
+     "$ref": "#/$defs/id",
+     "description": "The product-tree item that generates it."
+    },
+    "synchronous_with": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "description": "Clock domains it is synchronous to; every pair not named is asynchronous."
+    },
+    "note": {
+     "type": "string"
+    }
+   }
+  },
+  "clock-use": {
+   "description": "WI-025 I3a: one clock domain an element runs in, with the reset it takes there.",
+   "type": "object",
+   "required": [
+    "domain"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "domain": {
+     "$ref": "#/$defs/id",
+     "description": "The clock domain, by reference."
+    },
+    "role": {
+     "type": "string",
+     "minLength": 1,
+     "description": "What of the element runs in it (datapath, registers, bus transaction logic)."
+    },
+    "reset": {
+     "$ref": "#/$defs/resetref",
+     "description": "The reset it takes in this domain, by reference to its declaration."
+    },
+    "reset_class": {
+     "enum": [
+      "control-path",
+      "all",
+      "none",
+      "ip-internal"
+     ],
+     "description": "Which registers the reset reaches: only control-path registers (state, counters, flags, valid bits); all; none (initial values only, no reset); the vendor IP's own convention."
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "description": "The graph items it traces to."
+    }
+   }
+  },
+  "reset": {
+   "description": "WI-025 I3a, D-2 reset tree: a reset declared under the element that generates it.",
+   "type": "object",
+   "required": [
+    "name",
+    "domain"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+    },
+    "domain": {
+     "$ref": "#/$defs/id",
+     "description": "The clock domain it is synchronous to."
+    },
+    "active": {
+     "enum": [
+      "high",
+      "low"
+     ]
+    },
+    "synchronous": {
+     "type": "boolean",
+     "description": "Synchronous assertion and release in its domain."
+    },
+    "from": {
+     "$ref": "#/$defs/resetref",
+     "description": "The reset it is generated from (the parent in the reset tree)."
+    },
+    "generation": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Generation basis: how it is generated from its parent (bridge on domain entry, condition logic, vendor IP)."
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    },
+    "note": {
+     "type": "string"
+    }
+   }
+  },
+  "crossing": {
+   "description": "WI-025 I3a, D-2 crossings: a clock-domain crossing, with its synchroniser class and the decision or requirement that states it.",
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "between": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "minItems": 2,
+     "maxItems": 2,
+     "uniqueItems": true,
+     "description": "Crossings inside an element: the two clock domains. On an interface the domains of its ends give them."
+    },
+    "class": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Synchroniser class (single-bit, pulse, handshake, quasi-static, asynchronous FIFO, vendor IP, ...)."
+    },
+    "at": {
+     "$ref": "#/$defs/id",
+     "description": "The element that holds the synchroniser."
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "description": "The decision or requirement that states the crossing, where one exists."
+    },
+    "note": {
+     "type": "string"
+    }
+   }
+  },
+  "machine": {
+   "description": "WI-025 I3a, D-2 Modes and states: the modes or states of an element and the transitions with their conditions, or the items that state them.",
+   "type": "object",
+   "required": [
+    "name"
+   ],
+   "anyOf": [
+    {
+     "required": [
+      "states"
+     ]
+    },
+    {
+     "required": [
+      "derives-from"
+     ]
+    }
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "states": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "required": [
+       "name"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "type": "string",
+        "minLength": 1
+       },
+       "initial": {
+        "type": "boolean"
+       },
+       "note": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "transitions": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "from",
+       "to",
+       "condition"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "from": {
+        "type": "string",
+        "minLength": 1
+       },
+       "to": {
+        "type": "string",
+        "minLength": 1
+       },
+       "condition": {
+        "type": "string",
+        "minLength": 1
+       },
+       "derives-from": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/id"
+        },
+        "uniqueItems": true
+       }
+      }
+     }
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "description": "The graph items that state the modes or states."
+    },
+    "note": {
+     "type": "string"
+    }
+   }
+  },
+  "item": {
+   "type": "object",
+   "required": [
+    "id",
+    "kind",
+    "name"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "kind": {
+     "enum": [
+      "external",
+      "element",
+      "interface"
+     ]
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "level": {
+     "enum": [
+      "system",
+      "pl",
+      "ps"
+     ],
+     "default": "system",
+     "description": "WI-025 D-3: the entity of interest of the application that decomposes or specifies the item; absent means system. The PL and the PS software themselves are at level pl and ps."
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$",
+     "description": "WI-025: code name of a PL module or PS component, as in <module>.<method> and spec.yaml identity name."
+    },
+    "soi": {
+     "const": true,
+     "description": "The system of interest: exactly one element."
+    },
+    "origin": {
+     "enum": [
+      "given",
+      "developed"
+     ],
+     "description": "Elements only."
+    },
+    "parent": {
+     "$ref": "#/$defs/id",
+     "description": "Elements only, all but the system of interest: the element it is part of (zoom level)."
+    },
+    "owner": {
+     "enum": [
+      "SYA",
+      "PLA",
+      "SWA"
+     ],
+     "description": "A developed element whose decomposition or specification belongs to that application (WI-016: SYA only; WI-025 D-1: PLA, SWA)."
+    },
+    "ends": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "minItems": 1,
+     "maxItems": 2,
+     "description": "Interfaces only: the two items it connects (one end is reported by the ends / interface-ends check, not the schema)."
+    },
+    "hsi": {
+     "$ref": "#/$defs/hsi"
+    },
+    "methods": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/method"
+     },
+     "description": "PL elements only: the driver methods of the module."
+    },
+    "clock": {
+     "$ref": "#/$defs/clock"
+    },
+    "clocks": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/clock-use"
+     },
+     "description": "WI-025 I3a, elements only: the clock domains it runs in, each with its reset."
+    },
+    "resets": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/reset"
+     },
+     "description": "WI-025 I3a, elements only: the resets it generates."
+    },
+    "crossings": {
+     "type": "array",
+     "items": {
+      "allOf": [
+       {
+        "$ref": "#/$defs/crossing"
+       },
+       {
+        "required": [
+         "between"
+        ]
+       }
+      ]
+     },
+     "description": "WI-025 I3a, elements only: crossings between its own clock domains."
+    },
+    "modes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/machine"
+     },
+     "description": "WI-025 I3a, elements only: its modes or state machines."
+    },
+    "domains": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/domain"
+     },
+     "minItems": 2,
+     "maxItems": 2,
+     "description": "WI-025 I3a, interfaces only: the clock domain of each end, in the order of `ends`."
+    },
+    "crossing": {
+     "$ref": "#/$defs/crossing",
+     "description": "WI-025 I3a, interfaces only: the crossing when its ends run in two domains."
+    },
+    "constraint": {
+     "type": "string",
+     "description": "Elements only: the physical structure of the given card that binds the design, as the source states it."
+    },
+    "status": {
+     "enum": [
+      "draft",
+      "candidate",
+      "approved",
+      "rejected"
+     ],
+     "default": "candidate"
+    },
+    "sources": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/source"
+     }
+    },
+    "note": {
+     "type": "string",
+     "description": "The agent's own remark, marked as the agent's."
+    },
+    "instance-of": {
+     "$ref": "#/$defs/id",
+     "description": "Link instance-of (AD 7; P-6 d): instance element to the type element of its PL module."
+    },
+    "protocol": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Interfaces only: the protocol of the port (spec.yaml interfaces)."
+    },
+    "version": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Given software: its version."
+    },
+    "role": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Instance element: its role."
+    },
+    "base-address": {
+     "type": [
+      "string",
+      "integer"
+     ],
+     "description": "Instance element: the base address of its register blocks."
+    },
+    "parameters": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "description": "Instance element: the parameters of its own values."
+    },
+    "component": {
+     "$ref": "#/$defs/component"
+    },
+    "functions": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/function"
+     },
+     "description": "PS component only (rule tree-form)."
+    },
+    "signals": {
+     "type": "object",
+     "propertyNames": {
+      "pattern": "^[A-Z2-9]{6}$"
+     },
+     "additionalProperties": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/signal"
+      }
+     },
+     "description": "Interfaces only: the port signals of each end, by the identifier of the end."
+    },
+    "oracle": {
+     "$ref": "#/$defs/oracle"
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "element"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "origin"
+      ],
+      "not": {
+       "anyOf": [
+        {
+         "required": [
+          "hsi"
+         ]
+        },
+        {
+         "required": [
+          "domains"
+         ]
+        },
+        {
+         "required": [
+          "crossing"
+         ]
+        },
+        {
+         "required": [
+          "signals"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "interface"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "ends"
+      ],
+      "not": {
+       "anyOf": [
+        {
+         "required": [
+          "origin"
+         ]
+        },
+        {
+         "required": [
+          "parent"
+         ]
+        },
+        {
+         "required": [
+          "soi"
+         ]
+        },
+        {
+         "required": [
+          "methods"
+         ]
+        },
+        {
+         "required": [
+          "key"
+         ]
+        },
+        {
+         "required": [
+          "clocks"
+         ]
+        },
+        {
+         "required": [
+          "resets"
+         ]
+        },
+        {
+         "required": [
+          "crossings"
+         ]
+        },
+        {
+         "required": [
+          "modes"
+         ]
+        },
+        {
+         "required": [
+          "instance-of"
+         ]
+        },
+        {
+         "required": [
+          "functions"
+         ]
+        },
+        {
+         "required": [
+          "component"
+         ]
+        },
+        {
+         "required": [
+          "role"
+         ]
+        },
+        {
+         "required": [
+          "base-address"
+         ]
+        },
+        {
+         "required": [
+          "oracle"
+         ]
+        },
+        {
+         "required": [
+          "parameters"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "external"
+       }
+      }
+     },
+     "then": {
+      "not": {
+       "anyOf": [
+        {
+         "required": [
+          "origin"
+         ]
+        },
+        {
+         "required": [
+          "parent"
+         ]
+        },
+        {
+         "required": [
+          "ends"
+         ]
+        },
+        {
+         "required": [
+          "soi"
+         ]
+        },
+        {
+         "required": [
+          "methods"
+         ]
+        },
+        {
+         "required": [
+          "hsi"
+         ]
+        },
+        {
+         "required": [
+          "clocks"
+         ]
+        },
+        {
+         "required": [
+          "resets"
+         ]
+        },
+        {
+         "required": [
+          "crossings"
+         ]
+        },
+        {
+         "required": [
+          "modes"
+         ]
+        },
+        {
+         "required": [
+          "domains"
+         ]
+        },
+        {
+         "required": [
+          "crossing"
+         ]
+        },
+        {
+         "required": [
+          "instance-of"
+         ]
+        },
+        {
+         "required": [
+          "functions"
+         ]
+        },
+        {
+         "required": [
+          "component"
+         ]
+        },
+        {
+         "required": [
+          "role"
+         ]
+        },
+        {
+         "required": [
+          "base-address"
+         ]
+        },
+        {
+         "required": [
+          "oracle"
+         ]
+        },
+        {
+         "required": [
+          "parameters"
+         ]
+        },
+        {
+         "required": [
+          "signals"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "if": {
+      "anyOf": [
+       {
+        "properties": {
+         "level": {
+          "enum": [
+           "pl",
+           "ps"
+          ]
+         }
+        },
+        "required": [
+         "level"
+        ]
+       },
+       {
+        "properties": {
+         "status": {
+          "const": "draft"
+         }
+        },
+        "required": [
+         "status"
+        ]
+       }
+      ]
+     },
+     "else": {
+      "required": [
+       "sources"
+      ]
+     }
+    }
+   ]
+  },
+  "function": {
+   "description": "AD 7 functions of a PS component: the fields of a method that apply; a given component's functions by reference to its documentation (ext-ref).",
+   "type": "object",
+   "required": [
+    "name",
+    "purpose"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "purpose": {
+     "type": "string",
+     "minLength": 1
+    },
+    "registers": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/regref"
+     },
+     "description": "Registers and fields it accesses, by reference to the register list."
+    },
+    "precondition": {
+     "type": "string",
+     "minLength": 1
+    },
+    "completion": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Completion criterion."
+    },
+    "idempotency": {
+     "type": "string",
+     "minLength": 1
+    },
+    "returns": {
+     "type": "string",
+     "minLength": 1,
+     "description": "What it returns; a method with `returns` is a read method, usable in the predicate of a wait."
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "description": "AC-12: the graph items its fields trace to."
+    },
+    "status": {
+     "enum": [
+      "draft",
+      "candidate",
+      "approved",
+      "rejected"
+     ]
+    },
+    "sources": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/source"
+     }
+    },
+    "note": {
+     "type": "string"
+    },
+    "ext-ref": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "signal": {
+   "type": "object",
+   "required": [
+    "name",
+    "direction",
+    "width"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+    },
+    "direction": {
+     "enum": [
+      "in",
+      "out"
+     ]
+    },
+    "width": {
+     "$ref": "#/$defs/id",
+     "description": "A parameter of the graph."
+    },
+    "format": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Number format."
+    }
+   },
+   "description": "AD 7 port signal of one end of an interface."
+  },
+  "component": {
+   "type": "object",
+   "required": [
+    "class"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "class": {
+     "enum": [
+      "service",
+      "computation",
+      "given"
+     ],
+     "description": "AD 1, 7 (P-3): PS service, computation, or given software."
+    },
+    "api": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Given software: the API documentation, by reference."
+    }
+   }
+  },
+  "oracle": {
+   "type": "object",
+   "required": [
+    "reference",
+    "entry",
+    "error_bound"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "reference": {
+     "type": "string",
+     "minLength": 1,
+     "description": "The reference model, by ext-ref."
+    },
+    "entry": {
+     "type": "string",
+     "minLength": 1
+    },
+    "error_bound": {
+     "$ref": "#/$defs/id",
+     "description": "A parameter of the graph."
+    }
+   },
+   "description": "AD 7 oracle of a module."
+  }
+ }
+}

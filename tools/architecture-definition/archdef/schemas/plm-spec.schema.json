@@ -1,0 +1,563 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Module specification, form b (spec.yaml)",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "format",
+  "identity",
+  "context",
+  "parameters",
+  "clocks",
+  "resets",
+  "interfaces",
+  "registers",
+  "oracle",
+  "requirements",
+  "control",
+  "testplan"
+ ],
+ "properties": {
+  "format": {
+   "const": "spec/1"
+  },
+  "identity": {
+   "type": "object",
+   "required": [
+    "name",
+    "title",
+    "version",
+    "level",
+    "derives-from"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "title": {
+     "type": "string"
+    },
+    "version": {
+     "type": "integer"
+    },
+    "level": {
+     "const": "pl-module"
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "pattern": "^m[0-9a-f]{6}$"
+     }
+    }
+   }
+  },
+  "context": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "subtype",
+     "text"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^m[0-9a-f]{6}$"
+     },
+     "kind": {
+      "const": "context"
+     },
+     "subtype": {
+      "enum": [
+       "assumption",
+       "other"
+      ]
+     },
+     "text": {
+      "type": "string"
+     }
+    }
+   }
+  },
+  "parameters": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "name",
+     "value",
+     "unit"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^m[0-9a-f]{6}$"
+     },
+     "kind": {
+      "const": "parameter"
+     },
+     "name": {
+      "type": "string",
+      "pattern": "^[A-Z][A-Z0-9_]*$"
+     },
+     "value": {},
+     "unit": {
+      "type": "string"
+     },
+     "range": {
+      "type": "object",
+      "required": [
+       "minimum",
+       "maximum",
+       "unit"
+      ],
+      "additionalProperties": false,
+      "description": "WI-033 I1a: the legal range of the parameter (PLM 2.1, 'parameters with legal ranges and verified values'; architecture definition 2, the range the trial schema lacked). Optional: a parameter whose range the model does not hold has none.",
+      "properties": {
+       "minimum": {
+        "type": [
+         "number",
+         "string"
+        ],
+        "description": "The smallest legal value, in `unit`."
+       },
+       "maximum": {
+        "type": [
+         "number",
+         "string"
+        ],
+        "description": "The largest legal value, in `unit`."
+       },
+       "unit": {
+        "type": "string",
+        "description": "The unit of minimum and maximum."
+       }
+      }
+     }
+    }
+   },
+   "minItems": 1
+  },
+  "clocks": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "period_from"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "period_from": {
+      "type": "string",
+      "pattern": "^m[0-9a-f]{6}$"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "resets": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "active",
+     "synchronous"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "active": {
+      "enum": [
+       "low",
+       "high"
+      ]
+     },
+     "synchronous": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "interfaces": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "type",
+     "text",
+     "name",
+     "protocol",
+     "direction",
+     "signals",
+     "derives-from",
+     "verification"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^m[0-9a-f]{6}$"
+     },
+     "kind": {
+      "const": "requirement"
+     },
+     "type": {
+      "enum": [
+       "functional",
+       "performance",
+       "interface",
+       "operational",
+       "quality",
+       "environmental",
+       "design constraint",
+       "compliance"
+      ]
+     },
+     "text": {
+      "type": "string",
+      "minLength": 10
+     },
+     "uses": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^m[0-9a-f]{6}$"
+      }
+     },
+     "derives-from": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^m[0-9a-f]{6}$"
+      },
+      "minItems": 1
+     },
+     "verification": {
+      "enum": [
+       "inspection",
+       "analysis",
+       "demonstration",
+       "test"
+      ]
+     },
+     "note": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "protocol": {
+      "type": "string"
+     },
+     "direction": {
+      "enum": [
+       "in",
+       "out",
+       "inout"
+      ]
+     },
+     "signals": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "name",
+        "width",
+        "dir"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "width": {
+         "type": "integer",
+         "minimum": 1
+        },
+        "dir": {
+         "enum": [
+          "in",
+          "out"
+         ]
+        },
+        "format": {
+         "type": "string"
+        },
+        "meaning": {
+         "type": "string"
+        }
+       }
+      },
+      "minItems": 1
+     }
+    }
+   },
+   "minItems": 1
+  },
+  "registers": {
+   "type": "object",
+   "required": [
+    "file"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "file": {
+     "type": "string"
+    }
+   }
+  },
+  "oracle": {
+   "type": "object",
+   "required": [
+    "reference",
+    "bitexact",
+    "error_bound"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "reference": {
+     "type": "object",
+     "required": [
+      "file"
+     ]
+    },
+    "bitexact": {
+     "type": "object",
+     "required": [
+      "file",
+      "entry"
+     ]
+    },
+    "error_bound": {
+     "type": "string",
+     "pattern": "^m[0-9a-f]{6}$"
+    }
+   }
+  },
+  "requirements": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "type",
+     "class",
+     "text",
+     "derives-from",
+     "verification"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^m[0-9a-f]{6}$"
+     },
+     "kind": {
+      "const": "requirement"
+     },
+     "type": {
+      "enum": [
+       "functional",
+       "performance",
+       "interface",
+       "operational",
+       "quality",
+       "environmental",
+       "design constraint",
+       "compliance"
+      ]
+     },
+     "text": {
+      "type": "string",
+      "minLength": 10
+     },
+     "uses": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^m[0-9a-f]{6}$"
+      }
+     },
+     "derives-from": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^m[0-9a-f]{6}$"
+      },
+      "minItems": 1
+     },
+     "verification": {
+      "enum": [
+       "inspection",
+       "analysis",
+       "demonstration",
+       "test"
+      ]
+     },
+     "note": {
+      "type": "string"
+     },
+     "class": {
+      "enum": [
+       "function",
+       "budget"
+      ]
+     }
+    }
+   },
+   "minItems": 1
+  },
+  "control": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "kind",
+     "type",
+     "title",
+     "ears",
+     "text",
+     "cycle_bound",
+     "derives-from",
+     "verification"
+    ],
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^m[0-9a-f]{6}$"
+     },
+     "kind": {
+      "const": "requirement"
+     },
+     "type": {
+      "enum": [
+       "functional",
+       "performance",
+       "interface",
+       "operational",
+       "quality",
+       "environmental",
+       "design constraint",
+       "compliance"
+      ]
+     },
+     "text": {
+      "type": "string",
+      "minLength": 10
+     },
+     "uses": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^m[0-9a-f]{6}$"
+      }
+     },
+     "derives-from": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^m[0-9a-f]{6}$"
+      },
+      "minItems": 1
+     },
+     "verification": {
+      "enum": [
+       "inspection",
+       "analysis",
+       "demonstration",
+       "test"
+      ]
+     },
+     "note": {
+      "type": "string"
+     },
+     "title": {
+      "type": "string"
+     },
+     "cycle_bound": {
+      "oneOf": [
+       {
+        "type": "null"
+       },
+       {
+        "type": "object",
+        "required": [
+         "value"
+        ],
+        "additionalProperties": false,
+        "properties": {
+         "value": {
+          "type": [
+           "integer",
+           "string"
+          ]
+         },
+         "from": {
+          "type": "string"
+         },
+         "to": {
+          "type": "string"
+         }
+        }
+       }
+      ]
+     },
+     "ears": {
+      "type": "object",
+      "required": [
+       "pattern"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "pattern": {
+        "enum": [
+         "ubiquitous",
+         "state",
+         "event",
+         "unwanted",
+         "optional"
+        ]
+       },
+       "condition": {
+        "type": "string"
+       }
+      }
+     }
+    }
+   },
+   "minItems": 1
+  },
+  "testplan": {
+   "type": "object",
+   "required": [
+    "file"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "file": {
+     "type": "string"
+    }
+   }
+  }
+ }
+}

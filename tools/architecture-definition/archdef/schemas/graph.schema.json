@@ -1,0 +1,2101 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:soc-fpga-agent:archdef:graph.schema.json",
+ "title": "Graph file of architecture definition: one file per level and thread (ADA.R50)",
+ "description": "WI-033 I1a: the revised item format of SYR 4.2 and 4.6 with the additions of architecture definition 7. A file that states `level` in its header is in the revised format: one level per file, stated once; the status of its set of items stated once (`status`), an item carrying `status` only where it differs; no item carries `level`; an assumption is an issue of subtype assumption (SYR 4.1), not a context item; `instances` on an operational scenario or a scenario of functions. A file without `level` in its header is in the WI-029 format, read as before (the pilot's thread graph). One YAML file per chapter of SYR, or per slice of the architecture: the items (requirement, parameter, decision, context, issue, scenario) at level system, pl or ps, the links as fields, and the list of passages without an item. WI-025 additions (strategy D-3, D-4, AC-5, AC-12): levels pl and ps, element on every requirement and decision, the decision form of D-4, the context subtype operational-scenario, the kind scenario with ordered steps, the state draft and the placed anchor. Every item valid against the WI-016 schema stays valid. Terms: see mapping.md. WI-025 I3a additions (strategy D-2 views clocks and resets, budgets): `clock` on a parameter item (a clock domain: the parameter's value per variant is its frequency or period), `budget` on a parameter item or a requirement of type performance. WI-033 I1b: a third form, the inputs of the system level that syr_input.py writes from the output of SYR (SYR 4.6: grouped by functional area, then by stated requirement, then by the tree of its children): a file with `level` and one or more of `areas`, `issues`, `parameters`, `passages`, and no `items`. model_io.py reads it into items (requirements of basis stated, child and proposed; issues; parameters); the passages are records, not items. The identifiers of children, findings and proposals of the WI-025 pilot output are paths (`<sid>/<path>`, `<unit>/F<n>`, `<unit>/P<n>`), not opaque as SYR 4.2 states: they are accepted in this form only, as the input gives them (methodology finding of I1b); the output of the syr agent (WI-031) gives opaque identifiers.",
+ "type": "object",
+ "additionalProperties": false,
+ "properties": {
+  "items": {
+   "type": "array",
+   "description": "The items; their schema depends on the format of the file (allOf below)."
+  },
+  "allocation_pass": {
+   "type": "boolean",
+   "description": "True once the allocation pass is declared for the file: every system-level requirement must then be allocated (rule allocation, D-3 Allocation, AC-1)."
+  },
+  "level": {
+   "$ref": "#/$defs/vocab-level",
+   "description": "WI-033 (SYR 4.2, 4.6; architecture definition 7): the level of every item of the file, stated once. Its presence marks the revised format."
+  },
+  "status": {
+   "$ref": "#/$defs/vocab-status",
+   "description": "WI-033 (SYR 4.2, 4.6): the status of the file's set of items; an item states `status` only where it differs."
+  },
+  "source": {
+   "type": "object",
+   "required": [
+    "version"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "version": {
+     "type": "string",
+     "minLength": 1
+    },
+    "hash": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$",
+     "description": "SHA-256 of the source version."
+    }
+   },
+   "description": "WI-033 (SYR 4.2, 4.6): the source version and its hash, stated once in the header."
+  },
+  "areas": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/syr-area"
+   },
+   "description": "WI-033 I1b (SYR 4.6): the functional areas, each with its stated requirements and their trees of children, and the proposals of its units."
+  },
+  "issues": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/syr-finding"
+   },
+   "description": "WI-033 I1b: the findings of SYR read as issue items, with their answers."
+  },
+  "parameters": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/syr-parameter"
+   },
+   "description": "WI-033 I1b: the parameters of SYR the thread cites or uses."
+  },
+  "passages": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/syr-passage"
+   },
+   "description": "WI-033 I1b: the passage records of the thread's sections (SYR 2), records, not items."
+  },
+  "thread": {
+   "type": "string",
+   "minLength": 1,
+   "description": "Name of the thread this file holds (ADA-05)."
+  }
+ },
+ "$defs": {
+  "id": {
+   "type": "string",
+   "pattern": "^[A-Z2-9]{6}$",
+   "description": "Opaque, permanent identifier (D-1): it encodes no kind, place or order. One namespace with the product tree (D-9)."
+  },
+  "ids": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/syr-input-id"
+   },
+   "minItems": 1,
+   "uniqueItems": true,
+   "description": "Identifiers of items. WI-033 I1d: a link may cite an item of the SYR input by its identifier, the pilot's path identifiers of children, findings and proposals included (they stay only as the SYR identifiers they cite)."
+  },
+  "vocab-kind": {
+   "enum": [
+    "requirement",
+    "parameter",
+    "decision",
+    "context",
+    "issue",
+    "scenario"
+   ],
+   "description": "D-5 of WI-016; scenario added by WI-025 D-3 (scenario of functions)."
+  },
+  "vocab-subtype-decision": {
+   "enum": [
+    "architecture",
+    "design",
+    "allocation"
+   ],
+   "description": "D-5, decision items."
+  },
+  "vocab-subtype-context": {
+   "enum": [
+    "assumption",
+    "other",
+    "operational-scenario"
+   ],
+   "description": "D-5 of WI-016; operational-scenario added by WI-025 D-3. In the revised format (architecture definition 7) a context item is operational-scenario or other; assumption stays for the WI-029 format only."
+  },
+  "vocab-type": {
+   "enum": [
+    "functional",
+    "performance",
+    "interface",
+    "operational",
+    "quality",
+    "environmental",
+    "design-constraint",
+    "compliance"
+   ],
+   "description": "Strategy 4.2, requirement items only."
+  },
+  "vocab-status": {
+   "enum": [
+    "draft",
+    "candidate",
+    "approved",
+    "baselined",
+    "frozen",
+    "rejected",
+    "superseded"
+   ],
+   "description": "D-1 of WI-016; draft added by WI-025; baselined and frozen added by WI-033 (SYR 4.5). candidate is kept for the WI-029 format. 'Held' is not a status."
+  },
+  "vocab-verification": {
+   "enum": [
+    "inspection",
+    "analysis",
+    "demonstration",
+    "test"
+   ],
+   "description": "D-1."
+  },
+  "vocab-role": {
+   "enum": [
+    "text",
+    "requirement-table-row",
+    "parameters-index-row",
+    "open-issue-row",
+    "placed"
+   ],
+   "description": "D-1 of WI-016, role of an anchor; placed added by WI-025 for a piece of the existing set placed as a candidate."
+  },
+  "vocab-tbx": {
+   "enum": [
+    "TBD",
+    "TBR"
+   ],
+   "description": "D-1."
+  },
+  "vocab-level": {
+   "enum": [
+    "system",
+    "pl",
+    "ps"
+   ],
+   "description": "WI-025 D-1, D-3: the entity of interest of the application that writes the item; absent means system."
+  },
+  "selector": {
+   "description": "Text-quote selector (W3C Web Annotation TextQuoteSelector) with the source version and the nearest section.",
+   "type": "object",
+   "required": [
+    "version",
+    "section",
+    "exact"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "version": {
+     "type": "string",
+     "minLength": 1,
+     "description": "The source version the quote was taken from."
+    },
+    "section": {
+     "type": "string",
+     "pattern": "^(?:[0-9]+(?:\\.[0-9]+)*|[A-Z](?:\\.[0-9]+)*)$",
+     "description": "The nearest section id: the section number of the passage, as passages.py gives it."
+    },
+    "exact": {
+     "type": "string",
+     "minLength": 3,
+     "description": "Exact text at the anchor."
+    },
+    "prefix": {
+     "type": "string",
+     "description": "Text just before the exact text."
+    },
+    "suffix": {
+     "type": "string",
+     "description": "Text just after the exact text."
+    }
+   }
+  },
+  "anchor": {
+   "description": "An anchor of an item: in a source (quote) or, with `ref`, in the existing set (placed, WI-025).",
+   "if": {
+    "type": "object",
+    "required": [
+     "ref"
+    ]
+   },
+   "then": {
+    "$ref": "#/$defs/placed-anchor"
+   },
+   "else": {
+    "$ref": "#/$defs/quote-anchor"
+   }
+  },
+  "item": {
+   "type": "object",
+   "required": [
+    "id",
+    "kind",
+    "text"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "iss": {
+     "type": "string",
+     "pattern": "^ISS-[0-9]+$",
+     "description": "Issue items only: the issue number the architect uses."
+    },
+    "kind": {
+     "$ref": "#/$defs/vocab-kind"
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Requirement: one property, one shall sentence. Parameter: the quantity's name. Other kinds: the statement."
+    },
+    "type": {
+     "$ref": "#/$defs/vocab-type"
+    },
+    "area": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Functional area (D-2). Open vocabulary until iteration 0; the checker reads it from its own file."
+    },
+    "source": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/anchor"
+     }
+    },
+    "uses": {
+     "$ref": "#/$defs/ids",
+     "description": "Link uses (D-4): requirement or decision to parameter."
+    },
+    "derives-from": {
+     "$ref": "#/$defs/ids",
+     "description": "Link derives-from: requirement to context, parent requirement or decision (WI-025 D-3); scenario to its operational scenario."
+    },
+    "realizes": {
+     "$ref": "#/$defs/ids",
+     "description": "Link realizes: decision or scenario (WI-025 D-3) to requirement."
+    },
+    "concerns": {
+     "$ref": "#/$defs/ids",
+     "description": "Link concerns (D-4): issue to the items it is about."
+    },
+    "rationale": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Only words of the source or a ruling of the architect, quoted."
+    },
+    "status": {
+     "$ref": "#/$defs/vocab-status"
+    },
+    "tbx": {
+     "type": "object",
+     "required": [
+      "value",
+      "issue"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/vocab-tbx"
+      },
+      "issue": {
+       "type": "string",
+       "pattern": "^ISS-[0-9]+$",
+       "description": "The issue that closes it."
+      }
+     }
+    },
+    "verification": {
+     "type": "object",
+     "required": [
+      "method"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "method": {
+       "$ref": "#/$defs/vocab-verification"
+      },
+      "detail": {
+       "type": "string",
+       "minLength": 1,
+       "description": "Verification detail found in the source."
+      }
+     }
+    },
+    "apply": {
+     "type": "string",
+     "minLength": 1,
+     "description": "The source's apply mechanism, where given."
+    },
+    "level": {
+     "$ref": "#/$defs/vocab-level",
+     "default": "system"
+    },
+    "subtype": {
+     "description": "Decision items: architecture, design or allocation; context items: operational-scenario or other (WI-029 format: also assumption); issue items (WI-033): assumption, contradiction or gap."
+    },
+    "element": {
+     "$ref": "#/$defs/id",
+     "description": "The identifier of an element or interface of the product tree. WI-016: allocation decisions and interface requirements (required there); WI-025 D-3: allowed on every requirement allocated and on every decision."
+    },
+    "value": {
+     "type": "object",
+     "minProperties": 1,
+     "additionalProperties": {
+      "type": "string",
+      "minLength": 1
+     },
+     "description": "Parameter items: the value per variant."
+    },
+    "unit": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Parameter items: the unit."
+    },
+    "ext-ref": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "type": "object",
+      "required": [
+       "doc"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "doc": {
+        "type": "string",
+        "minLength": 1
+       },
+       "section": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     },
+     "description": "A document that is not a source, with its section (D-4)."
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1,
+     "description": "The agent's own remark, marked as the agent's."
+    },
+    "held": {
+     "$ref": "#/$defs/refs",
+     "description": "WI-025 D-4: the draft decisions (or open issues) the item rests on; the item is shown as held, not normative."
+    },
+    "question": {
+     "type": "string",
+     "description": "D-4: the one question."
+    },
+    "criteria": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "description": "D-4: the criteria the options are evaluated against."
+    },
+    "options": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/option"
+     },
+     "description": "D-4: the options considered."
+    },
+    "choice": {
+     "type": [
+      "string",
+      "array"
+     ],
+     "items": {
+      "type": "string"
+     },
+     "description": "D-4: the one choice, as a statement (a list is reported by rule one-choice)."
+    },
+    "assumptions": {
+     "$ref": "#/$defs/refs",
+     "description": "D-4: the issues of subtype assumption it rests on (architecture definition 6); WI-029 format: context items of subtype assumption."
+    },
+    "consequences": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "D-4: consequences; not empty (rule decision-consequences)."
+    },
+    "confirmation": {
+     "type": "string",
+     "description": "D-4 (MADR Confirmation): how the choice is confirmed; not empty."
+    },
+    "evidence": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "description": "D-4: anchors of the long evaluation or other evidence."
+    },
+    "project_wide": {
+     "type": "boolean",
+     "description": "D-4: a project-wide decision needs at least three options."
+    },
+    "supersedes": {
+     "$ref": "#/$defs/refs",
+     "description": "D-4: the decisions this one replaces; linked both ways."
+    },
+    "superseded_by": {
+     "$ref": "#/$defs/refs",
+     "description": "D-4: the decisions that replace this one; linked both ways."
+    },
+    "summary": {
+     "type": "string",
+     "minLength": 1,
+     "description": "D-4: the Y-statement, one line."
+    },
+    "scope": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "description": "D-3: the modules of the flow, by product-tree id or key."
+    },
+    "steps": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/step"
+     },
+     "description": "D-3: the ordered steps."
+    },
+    "trigger": {
+     "type": "string",
+     "minLength": 1,
+     "description": "D-2 Scenarios row: trigger."
+    },
+    "preconditions": {
+     "type": "string",
+     "minLength": 1,
+     "description": "D-2 Scenarios row: preconditions (modes, states)."
+    },
+    "outcome": {
+     "type": "string",
+     "minLength": 1,
+     "description": "D-2 Scenarios row: the observable outcome at the boundary."
+    },
+    "test_case": {
+     "type": "string",
+     "minLength": 1,
+     "description": "D-2 Scenarios row: the integration test case it becomes."
+    },
+    "clock": {
+     "$ref": "#/$defs/clock",
+     "description": "WI-025 I3a: parameter items only; the parameter is a clock domain."
+    },
+    "budget": {
+     "$ref": "#/$defs/budget",
+     "description": "WI-025 I3a: parameter items and requirements of type performance only."
+    },
+    "basis": {
+     "$ref": "#/$defs/vocab-basis",
+     "description": "WI-033 (SYR 4.1, 4.2): requirements written by SYR only."
+    },
+    "sid": {
+     "type": "string",
+     "minLength": 1,
+     "description": "WI-033 (SYR 4.2): the source identifier of a stated requirement's row; a child inherits its row's."
+    },
+    "instances": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/instance"
+     },
+     "description": "WI-033 (strategy D-8; architecture definition 14, the field the model lacked): the instances one operational scenario or scenario of functions holds, each named by the product-tree elements that play it (rule instances)."
+    },
+    "answer": {
+     "$ref": "#/$defs/syr-answer",
+     "description": "WI-033 I1d: issue items: the project authority's answer, verbatim, as the SYR input carries it; an issue with its answer holds nothing (graph_check)."
+    },
+    "allocated-to": {
+     "$ref": "#/$defs/ids",
+     "description": "Link allocated-to (AD 7; P-1): requirement to the elements or interfaces of the product tree it is allocated to."
+    },
+    "governs": {
+     "$ref": "#/$defs/ids",
+     "description": "Link governs (AD 6, 7; P-1): decision to the elements, interfaces or items it governs."
+    },
+    "range": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "minimum",
+      "maximum",
+      "unit"
+     ],
+     "properties": {
+      "minimum": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "maximum": {
+       "type": [
+        "number",
+        "string"
+       ]
+      },
+      "unit": {
+       "type": "string"
+      }
+     },
+     "description": "Parameter only (AD 7 range; MF-4): the legal values, rendered in the module specification."
+    },
+    "check": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Issue only (ADA.R59, ADA.R60): the rule or check whose failure the issue states; it holds the items it concerns for that check only."
+    },
+    "cause": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Issue only (ADA.R61): the cause that the failures it holds are reported by, for example placed-hold, check, call."
+    },
+    "rev": {
+     "type": [
+      "string",
+      "integer"
+     ],
+     "description": "Revision of the item, written by the assembly when it changes the item (AD 10)."
+    },
+    "used-rev": {
+     "type": "object",
+     "additionalProperties": {
+      "type": [
+       "string",
+       "integer"
+      ]
+     },
+     "description": "The revision of each item this item cites, at the time it was used (AD 10, link to a changed item)."
+    },
+    "ears": {
+     "type": "object",
+     "required": [
+      "pattern",
+      "condition"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "pattern": {
+       "enum": [
+        "event",
+        "state",
+        "unwanted",
+        "optional"
+       ]
+      },
+      "condition": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "description": "Requirement only: its EARS form, for the control rows of the module specification (MF-46: never read from the text)."
+    },
+    "cycle_bound": {
+     "$ref": "#/$defs/id",
+     "description": "Requirement only: the parameter that gives the cycle bound of a control row."
+    },
+    "title": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Requirement only: its short title in the module specification."
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "requirement"
+       }
+      },
+      "required": [
+       "kind"
+      ]
+     },
+     "then": {
+      "required": [
+       "type"
+      ],
+      "properties": {
+       "iss": false,
+       "subtype": false,
+       "value": false,
+       "unit": false,
+       "realizes": false,
+       "concerns": false,
+       "scope": false,
+       "steps": false,
+       "trigger": false,
+       "preconditions": false,
+       "outcome": false,
+       "test_case": false,
+       "question": false,
+       "criteria": false,
+       "options": false,
+       "choice": false,
+       "assumptions": false,
+       "consequences": false,
+       "confirmation": false,
+       "evidence": false,
+       "project_wide": false,
+       "supersedes": false,
+       "superseded_by": false,
+       "summary": false,
+       "clock": false,
+       "instances": false,
+       "check": false,
+       "cause": false,
+       "governs": false,
+       "range": false
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "parameter"
+       }
+      },
+      "required": [
+       "kind"
+      ]
+     },
+     "then": {
+      "required": [
+       "value"
+      ],
+      "properties": {
+       "iss": false,
+       "type": false,
+       "subtype": false,
+       "element": false,
+       "uses": false,
+       "realizes": false,
+       "concerns": false,
+       "verification": false,
+       "apply": false,
+       "scope": false,
+       "steps": false,
+       "trigger": false,
+       "preconditions": false,
+       "outcome": false,
+       "test_case": false,
+       "question": false,
+       "criteria": false,
+       "options": false,
+       "choice": false,
+       "assumptions": false,
+       "consequences": false,
+       "confirmation": false,
+       "evidence": false,
+       "project_wide": false,
+       "supersedes": false,
+       "superseded_by": false,
+       "summary": false,
+       "instances": false,
+       "basis": false,
+       "sid": false,
+       "ears": false,
+       "cycle_bound": false,
+       "title": false,
+       "check": false,
+       "cause": false,
+       "allocated-to": false,
+       "governs": false
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "decision"
+       }
+      },
+      "required": [
+       "kind"
+      ]
+     },
+     "then": {
+      "required": [
+       "subtype"
+      ],
+      "properties": {
+       "iss": false,
+       "type": false,
+       "value": false,
+       "unit": false,
+       "derives-from": false,
+       "concerns": false,
+       "verification": false,
+       "apply": false,
+       "subtype": {
+        "$ref": "#/$defs/vocab-subtype-decision"
+       },
+       "scope": false,
+       "steps": false,
+       "trigger": false,
+       "preconditions": false,
+       "outcome": false,
+       "test_case": false,
+       "clock": false,
+       "budget": false,
+       "instances": false,
+       "basis": false,
+       "sid": false,
+       "ears": false,
+       "cycle_bound": false,
+       "title": false,
+       "check": false,
+       "cause": false,
+       "allocated-to": false,
+       "range": false
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "context"
+       }
+      },
+      "required": [
+       "kind"
+      ]
+     },
+     "then": {
+      "required": [
+       "subtype"
+      ],
+      "properties": {
+       "iss": false,
+       "type": false,
+       "element": false,
+       "value": false,
+       "unit": false,
+       "uses": false,
+       "derives-from": false,
+       "realizes": false,
+       "concerns": false,
+       "verification": false,
+       "apply": false,
+       "subtype": {
+        "$ref": "#/$defs/vocab-subtype-context"
+       },
+       "scope": false,
+       "steps": false,
+       "trigger": false,
+       "preconditions": false,
+       "outcome": false,
+       "test_case": false,
+       "question": false,
+       "criteria": false,
+       "options": false,
+       "choice": false,
+       "assumptions": false,
+       "consequences": false,
+       "confirmation": false,
+       "evidence": false,
+       "project_wide": false,
+       "supersedes": false,
+       "superseded_by": false,
+       "summary": false,
+       "clock": false,
+       "budget": false,
+       "basis": false,
+       "sid": false,
+       "ears": false,
+       "cycle_bound": false,
+       "title": false,
+       "check": false,
+       "cause": false,
+       "allocated-to": false,
+       "governs": false,
+       "range": false
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "issue"
+       }
+      },
+      "required": [
+       "kind"
+      ]
+     },
+     "then": {
+      "required": [
+       "iss",
+       "concerns"
+      ],
+      "properties": {
+       "type": false,
+       "subtype": {
+        "$ref": "#/$defs/vocab-subtype-issue"
+       },
+       "element": false,
+       "value": false,
+       "unit": false,
+       "uses": false,
+       "derives-from": false,
+       "realizes": false,
+       "verification": false,
+       "apply": false,
+       "scope": false,
+       "steps": false,
+       "trigger": false,
+       "preconditions": false,
+       "outcome": false,
+       "test_case": false,
+       "question": false,
+       "criteria": false,
+       "options": false,
+       "choice": false,
+       "assumptions": false,
+       "consequences": false,
+       "confirmation": false,
+       "evidence": false,
+       "project_wide": false,
+       "supersedes": false,
+       "superseded_by": false,
+       "summary": false,
+       "clock": false,
+       "budget": false,
+       "instances": false,
+       "basis": false,
+       "sid": false,
+       "ears": false,
+       "cycle_bound": false,
+       "title": false,
+       "allocated-to": false,
+       "governs": false,
+       "range": false
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "scenario"
+       }
+      },
+      "required": [
+       "kind"
+      ]
+     },
+     "then": {
+      "required": [
+       "steps"
+      ],
+      "properties": {
+       "iss": false,
+       "type": false,
+       "subtype": false,
+       "element": false,
+       "value": false,
+       "unit": false,
+       "uses": false,
+       "concerns": false,
+       "verification": false,
+       "apply": false,
+       "question": false,
+       "criteria": false,
+       "options": false,
+       "choice": false,
+       "assumptions": false,
+       "consequences": false,
+       "confirmation": false,
+       "evidence": false,
+       "project_wide": false,
+       "supersedes": false,
+       "superseded_by": false,
+       "summary": false,
+       "clock": false,
+       "budget": false,
+       "basis": false,
+       "sid": false,
+       "ears": false,
+       "cycle_bound": false,
+       "title": false,
+       "check": false,
+       "cause": false,
+       "allocated-to": false,
+       "governs": false,
+       "range": false
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "requirement"
+       }
+      },
+      "required": [
+       "kind",
+       "budget"
+      ]
+     },
+     "then": {
+      "properties": {
+       "type": {
+        "const": "performance"
+       },
+       "instances": false,
+       "check": false,
+       "cause": false,
+       "governs": false,
+       "range": false
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "context"
+       },
+       "subtype": {
+        "const": "other"
+       }
+      },
+      "required": [
+       "kind",
+       "subtype"
+      ]
+     },
+     "then": {
+      "properties": {
+       "instances": false,
+       "ears": false,
+       "cycle_bound": false,
+       "title": false,
+       "check": false,
+       "cause": false,
+       "allocated-to": false,
+       "governs": false,
+       "range": false
+      }
+     }
+    }
+   ],
+   "description": "WI-033: the fields and kind rules common to both formats; legacy-item and revised-item add the rules of each format."
+  },
+  "refs": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/syr-input-id"
+   },
+   "uniqueItems": true,
+   "description": "Identifiers; empty allowed so that the checker, not the schema, reports an empty list. WI-033 I1d: a link may cite an item of the SYR input by its identifier, the pilot's path identifiers of children, findings and proposals included (they stay only as the SYR identifiers they cite)."
+  },
+  "quote-anchor": {
+   "description": "An anchor in a source: a text-quote selector with its role.",
+   "type": "object",
+   "required": [
+    "version",
+    "section",
+    "exact",
+    "role"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "version": {
+     "type": "string",
+     "minLength": 1,
+     "description": "The source version the quote was taken from."
+    },
+    "section": {
+     "type": "string",
+     "pattern": "^(?:[0-9]+(?:\\.[0-9]+)*|[A-Z](?:\\.[0-9]+)*)$",
+     "description": "The nearest section id: the section number of the passage, as passages.py gives it."
+    },
+    "exact": {
+     "type": "string",
+     "minLength": 3,
+     "description": "Exact text at the anchor."
+    },
+    "prefix": {
+     "type": "string",
+     "description": "Text just before the exact text."
+    },
+    "suffix": {
+     "type": "string",
+     "description": "Text just after the exact text."
+    },
+    "role": {
+     "$ref": "#/$defs/vocab-role"
+    }
+   }
+  },
+  "placed-anchor": {
+   "description": "WI-025: the anchor of a placed candidate, a piece of the existing set: path#section at a pinned revision.",
+   "type": "object",
+   "required": [
+    "ref",
+    "rev",
+    "role"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "ref": {
+     "type": "string",
+     "pattern": "^[^#\\s]+#[^#\\s]+$",
+     "description": "Path of the document in its repository, '#', section id."
+    },
+    "rev": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{7,40}$",
+     "description": "The pinned Git revision of that repository."
+    },
+    "role": {
+     "const": "placed"
+    },
+    "exact": {
+     "type": "string",
+     "minLength": 3,
+     "description": "Optional quote of the placed text."
+    }
+   }
+  },
+  "regref": {
+   "type": "string",
+   "pattern": "^[^#\\s]+\\.ya?ml#[A-Za-z][A-Za-z0-9_]*\\.[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)?$",
+   "description": "Register reference: <path of the register-list YAML>#<BLOCK>.<REGISTER>[.<FIELD>] (D-3 Driver method, AC-5)."
+  },
+  "option": {
+   "description": "D-4: one option of a decision, with its evaluation against the criteria and an evidence anchor.",
+   "type": "object",
+   "required": [
+    "name"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1,
+     "description": "What the option is."
+    },
+    "evaluation": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "Criterion -> assessment of the option against it."
+    },
+    "evidence": {
+     "type": "string",
+     "description": "Evidence anchor: path#section, ext-ref or URL of the practice cited."
+    },
+    "chosen": {
+     "type": "boolean",
+     "description": "True on the one option chosen."
+    }
+   }
+  },
+  "step": {
+   "description": "D-3: one step of a scenario of functions. It calls a driver method (<module>.<method>) or another flow (its item id), or it is a wait (predicate: a read method and the value awaited; deadline; on_expiry). It names no register and states no value of its own. WI-033 I1d: at the system level a step names its participant (`element`), the item it performs (`item`) and the interface it crosses (`via`); it calls no method.",
+   "type": "object",
+   "additionalProperties": false,
+   "anyOf": [
+    {
+     "required": [
+      "call"
+     ]
+    },
+    {
+     "required": [
+      "predicate"
+     ]
+    },
+    {
+     "required": [
+      "element",
+      "item"
+     ]
+    }
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$",
+     "description": "Name of the step, for @<id> references of later steps."
+    },
+    "call": {
+     "type": "string",
+     "minLength": 1,
+     "description": "<module>.<method> (module by key or id) or the id of a scenario item."
+    },
+    "args": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "Argument name -> reference: the id of an item (a parameter) or @<id of an earlier step>."
+    },
+    "guard": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Condition under which the step runs (an off-nominal branch)."
+    },
+    "predicate": {
+     "type": "object",
+     "required": [
+      "read"
+     ],
+     "additionalProperties": false,
+     "properties": {
+      "read": {
+       "type": "string",
+       "minLength": 1,
+       "description": "<module>.<method> of a read method."
+      },
+      "value": {
+       "type": "string",
+       "description": "The value awaited, or the id of the parameter holding it."
+      }
+     }
+    },
+    "deadline": {
+     "type": "string",
+     "description": "The bound of the wait: the id of a parameter, or a value with its unit."
+    },
+    "on_expiry": {
+     "type": "string",
+     "description": "What happens when the deadline passes."
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    },
+    "element": {
+     "type": "string",
+     "minLength": 1,
+     "description": "WI-033 I1d, system level: the participant of the step, an element or external system of the product tree (id or key)."
+    },
+    "item": {
+     "$ref": "#/$defs/syr-input-id",
+     "description": "WI-033 I1d, system level: the item the step performs: a requirement, child or decision, or the open issue of a request of proposals."
+    },
+    "via": {
+     "$ref": "#/$defs/id",
+     "description": "WI-033 I1d, system level: the interface of the product tree the step crosses."
+    },
+    "instance": {
+     "$ref": "#/$defs/id",
+     "description": "A step at level ps that acts on one instance of a module names its instance element (AD 7)."
+    }
+   }
+  },
+  "clock": {
+   "description": "WI-025 I3a, D-2 Clocks and resets: the parameter item is a clock domain; its `value` per variant is the frequency or the period, its `unit` the unit. Its id is the domain reference that product-tree elements and interface ends name.",
+   "type": "object",
+   "required": [
+    "name"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[A-Za-z][A-Za-z0-9_]*$",
+     "description": "Name of the clock signal, as the module specification names it."
+    },
+    "source": {
+     "$ref": "#/$defs/id",
+     "description": "The product-tree item that generates it (a clock device, a clock-modifying block, the PS)."
+    },
+    "synchronous_with": {
+     "$ref": "#/$defs/refs",
+     "description": "Other clock domains it is synchronous to (same source, related phase): an interface between them needs no crossing. Every pair not named is asynchronous."
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "budget-value": {
+   "description": "A number for every variant, or one number per variant (variant -> number; key `v` or `all` for every variant).",
+   "anyOf": [
+    {
+     "type": "number"
+    },
+    {
+     "type": "object",
+     "minProperties": 1,
+     "additionalProperties": {
+      "type": "number"
+     }
+    }
+   ]
+  },
+  "budget": {
+   "description": "WI-025 I3a, D-2 Budgets: a budget held as data. On a parameter item the limit is the parameter's value and unit unless `limit` and `unit` are given; on a requirement of type performance, `limit` (a number, one per variant, or the id of the parameter that holds it) and `unit`.",
+   "type": "object",
+   "required": [
+    "quantity",
+    "allocations"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "quantity": {
+     "type": "string",
+     "minLength": 1,
+     "description": "The resource or quantity budgeted: latency, DSP, LUT, FF, BRAM, power, ..."
+    },
+    "unit": {
+     "type": "string",
+     "minLength": 1
+    },
+    "limit": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/budget-value"
+      },
+      {
+       "$ref": "#/$defs/id"
+      }
+     ],
+     "description": "The limit: a number, one number per variant, or the id of a parameter item."
+    },
+    "allocations": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "element",
+       "value"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "element": {
+        "$ref": "#/$defs/id",
+        "description": "The product-tree element the share is allocated to."
+       },
+       "value": {
+        "$ref": "#/$defs/budget-value"
+       },
+       "derives-from": {
+        "$ref": "#/$defs/ids",
+        "description": "Items the share rests on (an estimate, a decision)."
+       },
+       "note": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     },
+     "description": "The share of each element; their sum stays within the limit for every variant (rule budget)."
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "vocab-subtype-issue": {
+   "enum": [
+    "assumption",
+    "contradiction",
+    "gap"
+   ],
+   "description": "WI-033: SYR 4.1, issue subtypes. An assumption that an item rests on is an issue of subtype assumption that concerns that item."
+  },
+  "vocab-basis": {
+   "enum": [
+    "stated",
+    "child",
+    "reworded-child",
+    "proposed",
+    "derived",
+    "placed"
+   ],
+   "description": "stated, child, reworded-child, proposed: items of SYR. derived, placed: requirements at level pl or ps, set by script (P-5; ADA.R110)."
+  },
+  "revised-item": {
+   "description": "WI-033, revised format: an item of a file whose header states the level. It carries no level; an assumption is an issue of subtype assumption, not a context item.",
+   "allOf": [
+    {
+     "$ref": "#/$defs/item"
+    },
+    {
+     "properties": {
+      "level": false
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "context"
+       }
+      },
+      "required": [
+       "kind"
+      ]
+     },
+     "then": {
+      "properties": {
+       "subtype": {
+        "not": {
+         "const": "assumption"
+        }
+       }
+      }
+     }
+    }
+   ]
+  },
+  "instance": {
+   "type": "object",
+   "required": [
+    "name",
+    "elements"
+   ],
+   "additionalProperties": false,
+   "description": "WI-033: one instance of an operational scenario or scenario of functions (for example DL or UL of one module type): its name and the product-tree elements (module instances, by id or key) that play it.",
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[A-Za-z][A-Za-z0-9_-]*$",
+     "description": "Name of the instance, unique in the item."
+    },
+    "elements": {
+     "type": "array",
+     "minItems": 1,
+     "uniqueItems": true,
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "description": "Product-tree elements of this instance, by id or key (rule instances)."
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "syr-input-id": {
+   "description": "WI-033 I1b: an identifier of the SYR input: opaque (SYR 4.2), or, in the WI-025 pilot output only, a path: a child `<sid>/<path>`, a finding `<unit>/F<n>`, a proposal `<unit>/P<n>` (not opaque: methodology finding of I1b).",
+   "anyOf": [
+    {
+     "$ref": "#/$defs/id"
+    },
+    {
+     "type": "string",
+     "pattern": "^[A-Z][A-Z0-9-]*/[0-9]+(\\.[0-9]+)*$"
+    },
+    {
+     "type": "string",
+     "pattern": "^[0-9]+(\\.[0-9]+)*/[FP][0-9]+$"
+    }
+   ]
+  },
+  "syr-anchor": {
+   "description": "WI-033 I1b: an anchor of the SYR input: a text-quote selector with its role; `of` names the field of a child it anchors (text or when), `ref` the row or passage the quote lies in, `cell` the cell of a row other than its requirement cell. Role `parameter-index-row` is the spelling of the WI-025 pilot output.",
+   "type": "object",
+   "required": [
+    "version",
+    "section",
+    "exact",
+    "role"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "version": {
+     "type": "string",
+     "minLength": 1
+    },
+    "section": {
+     "type": "string",
+     "pattern": "^(?:[0-9]+(?:\\.[0-9]+)*|[A-Z](?:\\.[0-9]+)*)$",
+     "description": "The nearest section id: the section number of the passage, as passages.py gives it."
+    },
+    "exact": {
+     "type": "string",
+     "minLength": 1
+    },
+    "prefix": {
+     "type": "string"
+    },
+    "suffix": {
+     "type": "string"
+    },
+    "role": {
+     "enum": [
+      "text",
+      "requirement-table-row",
+      "parameters-index-row",
+      "open-issue-row",
+      "placed",
+      "parameter-index-row"
+     ]
+    },
+    "of": {
+     "enum": [
+      "text",
+      "when"
+     ]
+    },
+    "ref": {
+     "type": "string",
+     "minLength": 1
+    },
+    "cell": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "syr-answer": {
+   "description": "WI-033 I1b: the answer of the project authority to a finding or proposal: the option taken, its text, how it was taken, the answers file.",
+   "type": [
+    "object",
+    "null"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "option": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "taken": {
+     "type": "string"
+    },
+    "file": {
+     "type": "string"
+    }
+   }
+  },
+  "syr-reconciled": {
+   "description": "WI-033 I1b: the fields the reconcile call of one unit gave a stated row (SYR 4.2 writers): type, verification, uses by name and by identifier, element, the passages that restate it.",
+   "type": "object",
+   "required": [
+    "unit"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "unit": {
+     "type": "string"
+    },
+    "ref": {
+     "type": "string"
+    },
+    "type": {
+     "$ref": "#/$defs/vocab-type"
+    },
+    "verification": {
+     "$ref": "#/$defs/vocab-verification"
+    },
+    "uses": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "uses_ids": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     }
+    },
+    "element": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "anchors": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     }
+    }
+   }
+  },
+  "syr-node": {
+   "description": "WI-033 I1b (SYR 4.1, 4.2, 4.6): a child of a stated requirement, a node of its tree: `when` and `text` verbatim parts of the cell, `reworded` and `reason` where the tree cannot carry the reading, its children below it. Its derivation is its place in the tree.",
+   "type": "object",
+   "required": [
+    "id",
+    "text",
+    "source"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/syr-input-id"
+    },
+    "path": {
+     "type": "string",
+     "pattern": "^[0-9]+(\\.[0-9]+)*$"
+    },
+    "when": {
+     "type": "string",
+     "minLength": 1
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1
+    },
+    "reworded": {
+     "type": "string",
+     "minLength": 1
+    },
+    "reason": {
+     "type": "string",
+     "minLength": 1
+    },
+    "source": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/syr-anchor"
+     }
+    },
+    "children": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/syr-node"
+     }
+    },
+    "status": {
+     "$ref": "#/$defs/vocab-status"
+    },
+    "note": {
+     "type": "string"
+    },
+    "element": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Allocation written by SYA (architecture definition 7)."
+    }
+   }
+  },
+  "syr-row": {
+   "description": "WI-033 I1b (SYR 4.1, 4.6): a stated requirement, a live row of the source's requirement tables: the cell verbatim, its value and apply, its tree of children, the parts of the cell that state no obligation.",
+   "type": "object",
+   "required": [
+    "id",
+    "sid",
+    "text",
+    "source"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "sid": {
+     "type": "string",
+     "minLength": 1
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1
+    },
+    "value": {
+     "type": "string"
+    },
+    "apply": {
+     "type": "string"
+    },
+    "source_cell": {
+     "type": "string"
+    },
+    "source": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/syr-anchor"
+     }
+    },
+    "reconciled": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/syr-reconciled"
+     }
+    },
+    "tree": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/syr-node"
+     }
+    },
+    "no_obligation": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "exact"
+      ],
+      "additionalProperties": false,
+      "properties": {
+       "exact": {
+        "type": "string"
+       },
+       "why": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "status": {
+     "$ref": "#/$defs/vocab-status"
+    },
+    "note": {
+     "type": "string"
+    },
+    "element": {
+     "type": "string",
+     "minLength": 1,
+     "description": "Allocation written by SYA (architecture definition 7)."
+    }
+   }
+  },
+  "syr-proposal": {
+   "description": "WI-033 I1b (SYR 4.1 basis proposed): an obligation of a unit stated only in the text, proposed with its quote, and its answer.",
+   "type": "object",
+   "required": [
+    "id",
+    "text",
+    "source"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/syr-input-id"
+    },
+    "page": {
+     "type": "string"
+    },
+    "unit": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1
+    },
+    "type": {
+     "$ref": "#/$defs/vocab-type"
+    },
+    "verification": {
+     "$ref": "#/$defs/vocab-verification"
+    },
+    "uses": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "uses_ids": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     }
+    },
+    "element": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "passage": {
+     "$ref": "#/$defs/id"
+    },
+    "source": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/syr-anchor"
+     }
+    },
+    "reason": {
+     "type": "string"
+    },
+    "answer": {
+     "$ref": "#/$defs/syr-answer"
+    },
+    "status": {
+     "$ref": "#/$defs/vocab-status"
+    },
+    "note": {
+     "type": "string"
+    }
+   }
+  },
+  "syr-area": {
+   "description": "WI-033 I1b (SYR 4.6): one functional area: its identifier and name, its stated requirements, the proposals of its units.",
+   "type": "object",
+   "required": [
+    "area",
+    "rows"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "area": {
+     "type": "string",
+     "minLength": 1
+    },
+    "name": {
+     "type": "string"
+    },
+    "rows": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/syr-row"
+     }
+    },
+    "proposals": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/syr-proposal"
+     }
+    }
+   }
+  },
+  "syr-finding": {
+   "description": "WI-033 I1b (SYR 4.1 issue): a finding of SYR as an issue: its subtype, the items it concerns, its question, options, recommendation, anchors and answer.",
+   "type": "object",
+   "required": [
+    "id",
+    "subtype",
+    "concerns",
+    "source"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/syr-input-id"
+    },
+    "iss": {
+     "type": "string",
+     "pattern": "^ISS-[0-9]+$",
+     "description": "Issue items only: the issue number the architect uses."
+    },
+    "page": {
+     "type": "string"
+    },
+    "unit": {
+     "type": "string"
+    },
+    "area": {
+     "type": "string"
+    },
+    "mark": {
+     "type": "string"
+    },
+    "subtype": {
+     "$ref": "#/$defs/vocab-subtype-issue"
+    },
+    "concerns": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/syr-input-id"
+     }
+    },
+    "concerns_refs": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "passages": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     }
+    },
+    "question": {
+     "type": "string",
+     "minLength": 1
+    },
+    "source": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/syr-anchor"
+     }
+    },
+    "options": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "key": {
+        "type": "string"
+       },
+       "text": {
+        "type": "string"
+       }
+      }
+     }
+    },
+    "recommendation": {
+     "type": "string"
+    },
+    "reason": {
+     "type": "string"
+    },
+    "answer": {
+     "$ref": "#/$defs/syr-answer"
+    },
+    "reworded": {
+     "type": "string"
+    },
+    "status": {
+     "$ref": "#/$defs/vocab-status"
+    },
+    "note": {
+     "type": "string"
+    }
+   }
+  },
+  "syr-parameter": {
+   "description": "WI-033 I1b (SYR 4.1 parameter): one named quantity of the parameters index, its value as written, unit, anchors, the sections it cites and the rows that use it.",
+   "type": "object",
+   "required": [
+    "id",
+    "name",
+    "value",
+    "source"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "value": {
+     "type": [
+      "string",
+      "number",
+      "object"
+     ]
+    },
+    "unit": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "source_cell": {
+     "type": "string"
+    },
+    "source": {
+     "type": "array",
+     "minItems": 1,
+     "items": {
+      "$ref": "#/$defs/syr-anchor"
+     }
+    },
+    "cites": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "used_by": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "status": {
+     "$ref": "#/$defs/vocab-status"
+    },
+    "note": {
+     "type": "string"
+    }
+   }
+  },
+  "syr-passage": {
+   "description": "WI-033 I1b (SYR 2, passage index): a passage record, not an item: its identifier, order, section, block, text and anchor; the items that cite or cover it.",
+   "type": "object",
+   "required": [
+    "id",
+    "section",
+    "text"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "n": {
+     "type": "integer"
+    },
+    "section": {
+     "type": "string"
+    },
+    "block": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "role": {
+     "type": "string"
+    },
+    "anchor": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "prefix": {
+       "type": "string"
+      },
+      "exact": {
+       "type": "string"
+      },
+      "suffix": {
+       "type": "string"
+      },
+      "section": {
+       "type": "string"
+      }
+     }
+    },
+    "cited_by": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "covered_by": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   }
+  }
+ },
+ "anyOf": [
+  {
+   "description": "Graph file: the items of one level; the header states level and status once.",
+   "required": [
+    "items",
+    "level"
+   ]
+  },
+  {
+   "description": "WI-033 I1b: inputs of the system level read from the output of SYR (syr_input.py).",
+   "required": [
+    "level"
+   ],
+   "not": {
+    "required": [
+     "items"
+    ]
+   },
+   "anyOf": [
+    {
+     "required": [
+      "areas"
+     ]
+    },
+    {
+     "required": [
+      "issues"
+     ]
+    },
+    {
+     "required": [
+      "parameters"
+     ]
+    },
+    {
+     "required": [
+      "passages"
+     ]
+    }
+   ]
+  }
+ ],
+ "allOf": [
+  {
+   "if": {
+    "required": [
+     "items"
+    ]
+   },
+   "then": {
+    "required": [
+     "level",
+     "status"
+    ],
+    "properties": {
+     "items": {
+      "items": {
+       "$ref": "#/$defs/revised-item"
+      }
+     }
+    }
+   }
+  },
+  {
+   "if": {
+    "anyOf": [
+     {
+      "required": [
+       "areas"
+      ]
+     },
+     {
+      "required": [
+       "issues"
+      ]
+     },
+     {
+      "required": [
+       "parameters"
+      ]
+     }
+    ]
+   },
+   "then": {
+    "required": [
+     "status"
+    ],
+    "properties": {
+     "level": {
+      "const": "system"
+     }
+    }
+   },
+   "description": "WI-033 I1b: an input file of items states its status once; SYR writes level system only."
+  }
+ ]
+}

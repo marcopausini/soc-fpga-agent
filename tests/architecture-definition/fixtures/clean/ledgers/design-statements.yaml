@@ -1,0 +1,35 @@
+# Made-up fixture of the architecture-definition tests (evaluation 3.1): a widget card, no project content.
+rows:
+- passage: P01
+  outcome: no-design-content
+- passage: P02
+  outcome: no-design-content
+- passage: P03
+  outcome: no-design-content
+- passage: P04
+  outcome: no-design-content
+- passage: P05
+  outcome: no-design-content
+- passage: P06
+  outcome: no-design-content
+- passage: P07
+  outcome: no-design-content
+- passage: P08
+  outcome: no-design-content
+- passage: P09
+  outcome: no-design-content
+- passage: P10
+  outcome: taken-up
+  decision: DECPWD
+- passage: P11
+  outcome: taken-up
+  decision: DECDRF
+- passage: P12
+  outcome: same-as-placed
+  decision: DECNEW
+- ruling: RUL001
+  outcome: taken-up
+  decision: DECPWD
+- ruling: RUL002
+  outcome: rejected
+  reason: Restates a decision already taken.

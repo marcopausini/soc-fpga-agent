@@ -1,0 +1,310 @@
+# Made-up fixture of the architecture-definition tests (evaluation 3.1): a widget card, no project content.
+thread: widget
+level: system
+status: draft
+allocation_pass: true
+source:
+  version: widget-doc v1
+items:
+- id: OPSTNE
+  kind: context
+  subtype: operational-scenario
+  text: The operator starts a test tone and waits until it is stable.
+  instances:
+  - name: DL
+    elements:
+    - gain/gain_dl
+  - name: UL
+    elements:
+    - gain/gain_ul
+  source:
+  - version: widget-doc v1
+    section: '1'
+    exact: The operator console asks for the tone through the host.
+    role: text
+- id: ASMCLK
+  kind: issue
+  subtype: assumption
+  iss: ISS-1
+  text: The sample clock runs when the PS software starts.
+  concerns:
+  - DECPWD
+- id: PRMSTP
+  kind: parameter
+  text: Tone step
+  value:
+    v: '1024'
+  source:
+  - version: widget-doc v1
+    section: '2'
+    exact: The tone step is set through a register of the tone generator.
+    role: text
+- id: PRMDLN
+  kind: parameter
+  text: Start bound
+  value:
+    v: '10'
+  unit: ms
+  source:
+  - version: widget-doc v1
+    section: '1'
+    exact: The widget card emits a test tone on request.
+    role: text
+- id: PRMGAN
+  kind: parameter
+  text: Test gain
+  value:
+    v: '2'
+  source:
+  - version: widget-doc v1
+    section: '1'
+    exact: The widget card emits a test tone on request.
+    role: text
+- id: PRMPER
+  kind: parameter
+  text: Sample clock period
+  value:
+    v: '4'
+  unit: ns
+  clock:
+    name: clk_smp
+    source: CLKDEV
+  source:
+  - version: widget-doc v1
+    section: '3'
+    exact: The sample clock period is 4 ns.
+    role: text
+- id: PRMBUS
+  kind: parameter
+  text: Bus clock frequency
+  value:
+    v: '100'
+  unit: MHz
+  clock:
+    name: clk_bus
+  source:
+  - version: widget-doc v1
+    section: '3'
+    exact: The sample clock period is 4 ns.
+    role: text
+- id: PRMLNK
+  kind: parameter
+  text: Link clock frequency
+  value:
+    v: '150'
+  unit: MHz
+  clock:
+    name: clk_lnk
+    source: HOSTXT
+  source:
+  - version: widget-doc v1
+    section: '4'
+    exact: The host receives the tone samples over the data link.
+    role: text
+- id: PRMLTB
+  kind: parameter
+  text: Logic budget of the programmable logic
+  value:
+    v: '1000'
+  unit: LUT
+  budget:
+    quantity: LUT
+    allocations:
+    - element: TONEPL
+      value: 600
+    - element: GAINPL
+      value: 300
+  source:
+  - version: widget-doc v1
+    section: '3'
+    exact: The sample clock period is 4 ns.
+    role: text
+- id: PRMLAT
+  kind: parameter
+  text: Path delay bound
+  value:
+    v: '12'
+  unit: cycles
+  source:
+  - version: widget-doc v1
+    section: '1'
+    exact: The widget card emits a test tone on request.
+    role: text
+- id: PRMWID
+  kind: parameter
+  text: Sample width
+  value:
+    v: '16'
+  unit: bits
+  range:
+    minimum: 8
+    maximum: 32
+    unit: bits
+  source:
+  - version: widget-doc v1
+    section: '4'
+    exact: The host receives the tone samples over the data link.
+    role: text
+- id: PRMBSW
+  kind: parameter
+  text: Bus data width
+  value:
+    v: '32'
+  unit: bits
+  source:
+  - version: widget-doc v1
+    section: '3'
+    exact: The sample clock period is 4 ns.
+    role: text
+- id: PRMERR
+  kind: parameter
+  text: Oracle error bound
+  value:
+    v: '2'
+  unit: LSB
+  source:
+  - version: widget-doc v1
+    section: '2'
+    exact: The tone generator is a module of the programmable logic.
+    role: text
+- id: PRMGDL
+  kind: parameter
+  text: Gain, downlink
+  value:
+    v: '2'
+  source:
+  - version: widget-doc v1
+    section: '2'
+    exact: A gain stage is used twice, once for the downlink and once for the uplink.
+    role: text
+- id: PRMGUL
+  kind: parameter
+  text: Gain, uplink
+  value:
+    v: '4'
+  source:
+  - version: widget-doc v1
+    section: '2'
+    exact: A gain stage is used twice, once for the downlink and once for the uplink.
+    role: text
+- id: SYSREQ
+  kind: requirement
+  type: functional
+  basis: stated
+  area: a1
+  text: The card shall emit a test tone at the configured step.
+  allocated-to:
+  - PLGATE
+  status: approved
+  source:
+  - version: widget-doc v1
+    section: '1'
+    exact: The widget card emits a test tone on request.
+    role: text
+- id: SYSRQA
+  kind: requirement
+  type: functional
+  basis: child
+  area: a1
+  text: The tone generator shall produce the tone.
+  derives-from:
+  - SYSREQ
+  allocated-to:
+  - PLGATE
+  status: approved
+  source:
+  - version: widget-doc v1
+    section: '2'
+    exact: The tone generator is a module of the programmable logic.
+    role: text
+- id: SYSRQB
+  kind: requirement
+  type: functional
+  basis: child
+  area: a1
+  text: The gain stage shall scale the tone.
+  derives-from:
+  - SYSREQ
+  allocated-to:
+  - PLGATE
+  status: approved
+  source:
+  - version: widget-doc v1
+    section: '2'
+    exact: A gain stage is used twice, once for the downlink and once for the uplink.
+    role: text
+- id: SYSREI
+  kind: requirement
+  type: interface
+  basis: stated
+  area: a1
+  text: The PL and the PS shall exchange the tone step through registers.
+  allocated-to:
+  - HSISYS
+  status: approved
+  source:
+  - version: widget-doc v1
+    section: '2'
+    exact: The tone step is set through a register of the tone generator.
+    role: text
+- id: SYSREM
+  kind: requirement
+  type: functional
+  basis: stated
+  area: a2
+  text: The PL and the PS shall each hold their own part of the start sequence.
+  allocated-to:
+  - PLGATE
+  - PSSOFT
+  status: approved
+  source:
+  - version: widget-doc v1
+    section: '1'
+    exact: The widget card emits a test tone on request.
+    role: text
+- id: DECPWD
+  kind: decision
+  subtype: architecture
+  text: The test tone is generated in the PL.
+  governs:
+  - PLGATE
+  realizes:
+  - SYSREQ
+  project_wide: true
+  question: Where is the test tone generated?
+  criteria:
+  - latency
+  - effort
+  options:
+  - name: a. PL
+    text: A tone generator module in the PL.
+    evaluation:
+      latency: one sample
+      effort: one module
+    evidence: passage:P10
+    chosen: true
+  - name: b. PS
+    text: The PS software computes the samples.
+    evaluation:
+      latency: milliseconds
+      effort: none in the PL
+    evidence: passage:P10
+  - name: c. Clock device
+    text: A spare output of the clock device.
+    evaluation:
+      latency: none
+      effort: board change
+    evidence: 'public practice: clock synthesisers as tone sources'
+  choice: A tone generator module in the PL generates the test tone.
+  rationale: Only the PL meets the latency at one module of effort.
+  assumptions:
+  - ASMCLK
+  consequences:
+  - The PL holds one more module.
+  confirmation: The module test shows the tone at the set step.
+  summary: In the context of the test tone, facing latency, we chose the PL over the PS and the clock device.
+  status: approved
+  source:
+  - ref: existing/rec/0001.md#decision
+    rev: a1b2c3d
+    role: placed

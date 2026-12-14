@@ -1,0 +1,8 @@
+# Made-up fixture of the architecture-definition tests (evaluation 3.1): a widget card, no project content.
+rulings:
+- id: RUL001
+  text: The tone is generated in the logic.
+  unit: U4
+- id: RUL002
+  text: Methods return at once.
+  unit: U4

@@ -1,0 +1,8 @@
+# Made-up fixture of the architecture-definition tests (evaluation 3.1): a widget card, no project content.
+gate: g1
+rows: []
+approval:
+  by: project-authority
+  set:
+  - DECPWD
+  - DECNEW

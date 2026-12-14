@@ -1,0 +1,406 @@
+# Made-up fixture of the architecture-definition tests (evaluation 3.1): a widget card, no project content.
+pieces:
+- id: p01
+  class: decision
+  text: 'Piece 1: a decision with three options.'
+  path: existing/units/u1.md
+  section: '1'
+  outcome: placed
+  kind: decision
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u1.md#1
+  state: draft
+- id: p02
+  class: decision
+  text: 'Piece 2: a decision with one option.'
+  path: existing/units/u2.md
+  section: '2'
+  outcome: placed
+  kind: decision
+  container: PLGATE
+  level: pl
+  anchor: existing/units/u2.md#2
+  state: draft
+- id: p03
+  class: decision
+  text: 'Piece 3: a decision with no option.'
+  path: existing/units/u3.md
+  section: '3'
+  outcome: excluded
+  reason: A decision with no option cannot be placed as a decision.
+- id: p04
+  class: decision
+  text: 'Piece 4: a decision reused as it stands.'
+  path: existing/units/u4.md
+  section: '4'
+  outcome: placed
+  kind: decision
+  container: PLGATE
+  level: pl
+  anchor: existing/units/u4.md#4
+  state: draft
+- id: p05
+  class: decision
+  text: 'Piece 5: a decision superseded by another.'
+  path: existing/units/u1.md
+  section: '1'
+  outcome: placed
+  kind: decision
+  container: TONEPL
+  level: pl
+  anchor: existing/units/u1.md#1
+  state: draft
+- id: p06
+  class: withdrawn
+  text: 'Piece 6: a withdrawn analysis file.'
+  path: existing/units/u2.md
+  section: '2'
+  outcome: excluded
+  reason: A withdrawn file.
+- id: p07
+  class: process
+  text: 'Piece 7: a process note.'
+  path: existing/units/u3.md
+  section: '3'
+  outcome: excluded
+  reason: Process material, not design.
+- id: p08
+  class: retired
+  text: 'Piece 8: a piece resting on a retired ground.'
+  path: existing/units/u4.md
+  section: '4'
+  outcome: excluded
+  reason: Rests on a retired ground (version string).
+- id: p09
+  class: verification
+  text: 'Piece 9: verification content.'
+  path: existing/units/u1.md
+  section: '1'
+  outcome: placed
+  kind: interface
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u1.md#1
+  state: draft
+- id: p10
+  class: step
+  text: 'Piece 10: a placed flow step without callee.'
+  path: existing/units/u2.md
+  section: '2'
+  outcome: placed
+  kind: requirement
+  container: PLGATE
+  level: pl
+  anchor: existing/units/u2.md#2
+  state: draft
+- id: p11
+  class: scenario
+  text: 'Piece 11: a placed operational scenario at level ps.'
+  path: existing/units/u3.md
+  section: '3'
+  outcome: placed
+  kind: scenario
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u3.md#3
+  state: draft
+- id: p12
+  class: scenario
+  text: 'Piece 12: a placed operational scenario at level pl.'
+  path: existing/units/u4.md
+  section: '4'
+  outcome: placed
+  kind: scenario
+  container: PLGATE
+  level: pl
+  anchor: existing/units/u4.md#4
+  state: draft
+- id: p13
+  class: interface
+  text: 'Piece 13: a PS-PL interface of class full.'
+  path: existing/units/u1.md
+  section: '1'
+  outcome: placed
+  kind: interface
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u1.md#1
+  state: draft
+- id: p14
+  class: interface
+  text: 'Piece 14: a PS-PL interface of class reference.'
+  path: existing/units/u2.md
+  section: '2'
+  outcome: placed
+  kind: interface
+  container: PLGATE
+  level: pl
+  anchor: existing/units/u2.md#2
+  state: draft
+- id: p15
+  class: interface
+  text: 'Piece 15: a PS-PL interface of class none.'
+  path: existing/units/u3.md
+  section: '3'
+  outcome: placed
+  kind: interface
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u3.md#3
+  state: draft
+- id: p16
+  class: interface
+  text: 'Piece 16: a PS-PL interface of class full with a register no method reads.'
+  path: existing/units/u4.md
+  section: '4'
+  outcome: placed
+  kind: interface
+  container: PLGATE
+  level: pl
+  anchor: existing/units/u4.md#4
+  state: draft
+- id: p17
+  class: component
+  text: 'Piece 17: a PS component of class service.'
+  path: existing/units/u1.md
+  section: '1'
+  outcome: placed
+  kind: element
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u1.md#1
+  state: draft
+- id: p18
+  class: component
+  text: 'Piece 18: a PS component of class computation.'
+  path: existing/units/u2.md
+  section: '2'
+  outcome: placed
+  kind: element
+  container: PLGATE
+  level: pl
+  anchor: existing/units/u2.md#2
+  state: draft
+- id: p19
+  class: component
+  text: 'Piece 19: a PS component of class given.'
+  path: existing/units/u3.md
+  section: '3'
+  outcome: placed
+  kind: element
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u3.md#3
+  state: draft
+- id: p20
+  class: requirement
+  text: 'Piece 20: a requirement on the interaction of the PL and the PS.'
+  path: existing/units/u4.md
+  section: '4'
+  outcome: placed
+  kind: requirement
+  container: PLGATE
+  level: pl
+  anchor: existing/units/u4.md#4
+  state: draft
+- id: p21
+  class: requirement
+  text: 'Piece 21: a placed requirement with no derives-from.'
+  path: existing/units/u1.md
+  section: '1'
+  outcome: placed
+  kind: requirement
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u1.md#1
+  state: draft
+- id: p22
+  class: decision
+  text: 'Piece 22: a decision with three options.'
+  path: existing/units/u2.md
+  section: '2'
+  outcome: placed
+  kind: decision
+  container: PLGATE
+  level: pl
+  anchor: existing/units/u2.md#2
+  state: draft
+- id: p23
+  class: decision
+  text: 'Piece 23: a decision with one option.'
+  path: existing/units/u3.md
+  section: '3'
+  outcome: placed
+  kind: decision
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u3.md#3
+  state: draft
+- id: p24
+  class: decision
+  text: 'Piece 24: a decision with no option.'
+  path: existing/units/u4.md
+  section: '4'
+  outcome: excluded
+  reason: A decision with no option cannot be placed as a decision.
+- id: p25
+  class: decision
+  text: 'Piece 25: a decision reused as it stands.'
+  path: existing/units/u1.md
+  section: '1'
+  outcome: placed
+  kind: decision
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u1.md#1
+  state: draft
+- id: p26
+  class: decision
+  text: 'Piece 26: a decision superseded by another.'
+  path: existing/units/u2.md
+  section: '2'
+  outcome: placed
+  kind: decision
+  container: TONEPL
+  level: pl
+  anchor: existing/units/u2.md#2
+  state: draft
+- id: p27
+  class: withdrawn
+  text: 'Piece 27: a withdrawn analysis file.'
+  path: existing/units/u3.md
+  section: '3'
+  outcome: excluded
+  reason: A withdrawn file.
+- id: p28
+  class: process
+  text: 'Piece 28: a process note.'
+  path: existing/units/u4.md
+  section: '4'
+  outcome: excluded
+  reason: Process material, not design.
+- id: p29
+  class: retired
+  text: 'Piece 29: a piece resting on a retired ground.'
+  path: existing/units/u1.md
+  section: '1'
+  outcome: excluded
+  reason: Rests on a retired ground (version string).
+- id: p30
+  class: verification
+  text: 'Piece 30: verification content.'
+  path: existing/units/u2.md
+  section: '2'
+  outcome: referenced
+  register: regs/tone_cfg.yaml#TONE_CFG.CTRL
+- id: p31
+  class: step
+  text: 'Piece 31: a placed flow step without callee.'
+  path: existing/units/u3.md
+  section: '3'
+  outcome: placed
+  kind: requirement
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u3.md#3
+  state: draft
+- id: p32
+  class: scenario
+  text: 'Piece 32: a placed operational scenario at level ps.'
+  path: existing/units/u4.md
+  section: '4'
+  outcome: placed
+  kind: scenario
+  container: PLGATE
+  level: pl
+  anchor: existing/units/u4.md#4
+  state: draft
+- id: p33
+  class: scenario
+  text: 'Piece 33: a placed operational scenario at level pl.'
+  path: existing/units/u1.md
+  section: '1'
+  outcome: placed
+  kind: scenario
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u1.md#1
+  state: draft
+- id: p34
+  class: interface
+  text: 'Piece 34: a PS-PL interface of class full.'
+  path: existing/units/u2.md
+  section: '2'
+  outcome: placed
+  kind: interface
+  container: PLGATE
+  level: pl
+  anchor: existing/units/u2.md#2
+  state: draft
+- id: p35
+  class: interface
+  text: 'Piece 35: a PS-PL interface of class reference.'
+  path: existing/units/u3.md
+  section: '3'
+  outcome: placed
+  kind: interface
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u3.md#3
+  state: draft
+- id: p36
+  class: interface
+  text: 'Piece 36: a PS-PL interface of class none.'
+  path: existing/units/u4.md
+  section: '4'
+  outcome: placed
+  kind: interface
+  container: PLGATE
+  level: pl
+  anchor: existing/units/u4.md#4
+  state: draft
+- id: p37
+  class: interface
+  text: 'Piece 37: a PS-PL interface of class full with a register no method reads.'
+  path: existing/units/u1.md
+  section: '1'
+  outcome: placed
+  kind: interface
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u1.md#1
+  state: draft
+- id: p38
+  class: component
+  text: 'Piece 38: a PS component of class service.'
+  path: existing/units/u2.md
+  section: '2'
+  outcome: placed
+  kind: element
+  container: PLGATE
+  level: pl
+  anchor: existing/units/u2.md#2
+  state: draft
+- id: p39
+  class: component
+  text: 'Piece 39: a PS component of class computation.'
+  path: existing/units/u3.md
+  section: '3'
+  outcome: placed
+  kind: element
+  container: PSSOFT
+  level: ps
+  anchor: existing/units/u3.md#3
+  state: draft
+- id: p40
+  class: component
+  text: 'Piece 40: a PS component of class given.'
+  path: existing/units/u4.md
+  section: '4'
+  outcome: placed
+  kind: element
+  container: PLGATE
+  level: pl
+  anchor: existing/units/u4.md#4
+  state: draft

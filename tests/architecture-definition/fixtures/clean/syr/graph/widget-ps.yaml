@@ -1,0 +1,179 @@
+# Made-up fixture of the architecture-definition tests (evaluation 3.1): a widget card, no project content.
+thread: widget
+level: ps
+status: draft
+items:
+- id: PSREQA
+  kind: requirement
+  type: functional
+  basis: derived
+  text: The tone driver shall set the tone step.
+  allocated-to:
+  - TDRVPS
+  derives-from:
+  - SYSREQ
+- id: PSREQB
+  kind: requirement
+  type: functional
+  basis: derived
+  text: The PS software shall start a test tone and confirm it stable within the start bound.
+  allocated-to:
+  - FLOWPS
+  uses:
+  - PRMDLN
+  derives-from:
+  - SYSREQ
+- id: PSREQC
+  kind: requirement
+  type: functional
+  basis: derived
+  text: The configuration store shall keep the settings of the card.
+  allocated-to:
+  - CFGSVC
+  derives-from:
+  - SYSREQ
+- id: DECOLD
+  kind: decision
+  subtype: design
+  text: A driver method may poll.
+  governs:
+  - TDRVPS
+  question: May a driver method wait?
+  criteria:
+  - simplicity
+  options:
+  - name: a. Poll in the method
+    evaluation:
+      simplicity: high
+    evidence: passage:P12
+    chosen: true
+  - name: b. Return at once
+    evaluation:
+      simplicity: medium
+    evidence: passage:P12
+  choice: A driver method may poll its status.
+  rationale: Polling in the method is simplest.
+  consequences:
+  - Methods block.
+  confirmation: Code review of the driver.
+  summary: For waits, we chose polling in the method over returning at once.
+  superseded_by:
+  - DECNEW
+  status: superseded
+- id: DECNEW
+  kind: decision
+  subtype: design
+  text: A driver method returns at once; the flow waits.
+  governs:
+  - TDRVPS
+  realizes:
+  - PSREQB
+  project_wide: true
+  question: May a driver method wait?
+  criteria:
+  - simplicity
+  - testability
+  options:
+  - name: a. Return at once, the flow waits
+    evaluation:
+      simplicity: medium
+      testability: high
+    evidence: passage:P12
+    chosen: true
+  - name: b. Poll with a bounded timeout from the caller
+    evaluation:
+      simplicity: high
+      testability: medium
+    evidence: passage:P12
+  - name: c. Both kinds, named apart
+    evaluation:
+      simplicity: low
+      testability: high
+    evidence: passage:P12
+  choice: A driver method returns at once and the flow holds every wait.
+  rationale: Waits in the flow keep each deadline visible in the scenario.
+  consequences:
+  - Every wait is a step of a flow.
+  confirmation: The checker finds no wait outside a flow.
+  summary: For waits, we chose return-at-once methods over polling methods, accepting more flow steps.
+  supersedes:
+  - DECOLD
+  status: approved
+- id: FLWSTA
+  kind: scenario
+  text: Start a test tone.
+  derives-from:
+  - OPSTNE
+  realizes:
+  - PSREQB
+  scope:
+  - tone
+  - cfg_store
+  trigger: The operator asks for a test tone.
+  preconditions: The tone generator is in IDLE.
+  outcome: The tone is present at the data link.
+  test_case: Start the tone and read the stable flag.
+  steps:
+  - id: cfg
+    call: cfg_store.get_value
+  - id: set
+    call: tone.set_tone
+    args:
+      step: PRMSTP
+  - id: en
+    call: tone.enable
+  - id: wait_stable
+    predicate:
+      read: tone.read_status
+      value: '1'
+    deadline: PRMDLN
+    on_expiry: Report a start fault to the caller.
+- id: FLWTOP
+  kind: scenario
+  text: Start a test tone at the test gain.
+  derives-from:
+  - OPSTNE
+  realizes:
+  - PSREQB
+  scope:
+  - tone
+  - gain
+  - cfg_store
+  trigger: The operator asks for a test tone at gain.
+  preconditions: The tone generator is in IDLE.
+  outcome: The tone at the test gain is present.
+  test_case: Start the tone at the test gain.
+  steps:
+  - call: FLWSTA
+  - call: gain.set_gain
+    args:
+      gain: PRMGAN
+    guard: The tone is stable.
+    instance: GAINDL
+  instances:
+  - name: DL
+    elements:
+    - gain/gain_dl
+  - name: UL
+    elements:
+    - gain/gain_ul
+- id: FLWSYS
+  kind: scenario
+  text: Start a test tone, at system level.
+  derives-from:
+  - OPSTNE
+  realizes:
+  - SYSREQ
+  scope:
+  - HOSTXT
+  - PLGATE
+  trigger: The operator asks for a tone.
+  preconditions: The card is idle.
+  outcome: The tone is present.
+  test_case: System test.
+  steps:
+  - element: HOSTXT
+    item: SYSREQ
+    via: DATAIF
+  - element: PLGATE
+    item: SYSRQA

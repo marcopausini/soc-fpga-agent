@@ -1,0 +1,68 @@
+pieces-not-placed:
+- piece: p03
+  outcome: excluded
+  reason: A decision with no option cannot be placed as a decision.
+  judgement: ''
+- piece: p06
+  outcome: excluded
+  reason: A withdrawn file.
+  judgement: ''
+- piece: p07
+  outcome: excluded
+  reason: Process material, not design.
+  judgement: ''
+- piece: p08
+  outcome: excluded
+  reason: Rests on a retired ground (version string).
+  judgement: ''
+- piece: p24
+  outcome: excluded
+  reason: A decision with no option cannot be placed as a decision.
+  judgement: ''
+- piece: p27
+  outcome: excluded
+  reason: A withdrawn file.
+  judgement: ''
+- piece: p28
+  outcome: excluded
+  reason: Process material, not design.
+  judgement: ''
+- piece: p29
+  outcome: excluded
+  reason: Rests on a retired ground (version string).
+  judgement: ''
+- piece: p30
+  outcome: referenced
+  reason: regs/tone_cfg.yaml#TONE_CFG.CTRL
+  judgement: ''
+decisions-not-reused:
+- piece: p01
+  reason: 'taken-up: no reason recorded'
+  judgement: ''
+- piece: p02
+  reason: 'held: One option only: held, marked incomplete.'
+  judgement: ''
+- piece: p03
+  reason: A decision with no option cannot be placed as a decision.
+  judgement: ''
+- piece: p04
+  reason: 'merged: no reason recorded'
+  judgement: ''
+- piece: p05
+  reason: 'held: Superseded by a decision of the thread.'
+  judgement: ''
+- piece: p22
+  reason: 'taken-up: no reason recorded'
+  judgement: ''
+- piece: p23
+  reason: 'held: One option only: held, marked incomplete.'
+  judgement: ''
+- piece: p24
+  reason: A decision with no option cannot be placed as a decision.
+  judgement: ''
+- piece: p25
+  reason: 'merged: no reason recorded'
+  judgement: ''
+- piece: p26
+  reason: 'held: Superseded by a decision of the thread.'
+  judgement: ''

@@ -1,0 +1,144 @@
+# Made-up fixture of the architecture-definition tests (evaluation 3.1): a widget card, no project content.
+thread: widget
+level: pl
+status: draft
+items:
+- id: PLREQA
+  kind: requirement
+  type: functional
+  basis: derived
+  text: The tone generator shall produce a tone whose step the PS software sets.
+  allocated-to:
+  - TONEPL
+  derives-from:
+  - SYSREQ
+  - DECPWD
+  uses:
+  - PRMSTP
+- id: DECDRF
+  kind: decision
+  subtype: design
+  text: A step change takes effect at the next sample.
+  governs:
+  - TONEPL
+  realizes:
+  - PLREQA
+  question: When does a new step take effect?
+  criteria:
+  - continuity
+  - delay
+  options:
+  - name: a. Next sample
+    evaluation:
+      continuity: phase-continuous
+      delay: one sample
+    evidence: passage:P11
+    chosen: true
+  - name: b. Next frame
+    evaluation:
+      continuity: phase-continuous
+      delay: one frame
+    evidence: passage:P11
+  choice: A new step takes effect at the next sample.
+  rationale: The next sample keeps the delay shortest.
+  consequences:
+  - No frame alignment of a step change.
+  confirmation: A control-row assertion of the module.
+  summary: For a step change, we chose the next sample over the next frame, accepting no frame alignment.
+  status: draft
+- id: PLREQB
+  kind: requirement
+  type: functional
+  basis: derived
+  text: The tone generator shall apply a written step at the next sample.
+  allocated-to:
+  - TONEPL
+  derives-from:
+  - DECDRF
+  - SYSREQ
+  held:
+  - DECDRF
+  ears:
+    pattern: event
+    condition: When STEP is written
+  title: step change
+  cycle_bound: PRMLAT
+- id: PLREQC
+  kind: requirement
+  type: interface
+  basis: derived
+  text: The stream out shall pass from the sample clock to the link clock through a first-in first-out buffer.
+  allocated-to:
+  - DATAIF
+  - GAINUL
+  derives-from:
+  - SYSREQ
+- id: PLREQD
+  kind: requirement
+  type: functional
+  basis: derived
+  text: While the gain stage is bypassed, it shall pass each sample unchanged.
+  allocated-to:
+  - GAINPL
+  derives-from:
+  - SYSREQ
+  ears:
+    pattern: state
+    condition: While the gain stage is bypassed
+  title: bypass
+  cycle_bound: PRMLAT
+- id: PLREQU
+  kind: requirement
+  type: functional
+  basis: derived
+  text: The uplink gain stage shall use the uplink gain.
+  allocated-to:
+  - GAINUL
+  derives-from:
+  - SYSRQB
+  uses:
+  - PRMGUL
+- id: PLREQI
+  kind: requirement
+  type: interface
+  basis: derived
+  text: The tone generator shall output one sample per clock on the stream.
+  allocated-to:
+  - STRINA
+  - TONEPL
+  derives-from:
+  - SYSRQA
+  uses:
+  - PRMWID
+- id: PLREQL
+  kind: requirement
+  type: performance
+  basis: derived
+  text: The tone generator and the gain stage together shall delay a sample by no more than the path delay bound.
+  allocated-to:
+  - PLGATE
+  uses:
+  - PRMLAT
+  derives-from:
+  - SYSREQ
+  budget:
+    quantity: latency
+    limit: PRMLAT
+    allocations:
+    - element: TONEPL
+      value: 8
+    - element: GAINPL
+      value: 3
+- id: PLREQP
+  kind: requirement
+  type: functional
+  basis: placed
+  text: The tone generator shall hold a placed rule of the existing design.
+  allocated-to:
+  - TONEPL
+  derives-from:
+  - SYSREQ
+  source:
+  - ref: existing/units/tone.md#p1
+    rev: a1b2c3d
+    role: placed
