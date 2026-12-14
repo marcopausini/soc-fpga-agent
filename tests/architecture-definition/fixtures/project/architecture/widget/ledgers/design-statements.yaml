@@ -1,0 +1,21 @@
+# Made-up design-statement ledger of the thread `widget`: one outcome per passage record of its units and per ruling.
+thread: widget
+rows:
+- {passage: PSGAAA, outcome: context, items: [CTXAAA], call: design 1}
+- {passage: PSGAAB, outcome: decision, items: [DECAAA], call: design 1}
+- {passage: PSGAAC, outcome: decision, items: [DECAAC], call: design 1}
+- {passage: PSGAAD, outcome: decision, items: [DECAAB], call: design 2}
+- {passage: PSGAAE, outcome: covered, items: [REQAAA], reason: A stated requirement of SYR., call: design 2}
+- {passage: PSGAAF, outcome: covered, items: [REQAAB], reason: A stated requirement of SYR., call: design 2}
+- {passage: PSGAAG, outcome: covered, items: [REQAAC], reason: A stated requirement of SYR., call: design 2}
+- {passage: PSGAAH, outcome: covered, items: [REQAAE], reason: A stated requirement of SYR., call: design 3}
+- {passage: PSGAAI, outcome: covered, items: [REQAAD], reason: A stated requirement of SYR., call: design 3}
+- {passage: PSGAAJ, outcome: covered, items: [REQAAF], reason: A stated requirement of SYR., call: design 3}
+- {passage: PSGAAK, outcome: rejected, reason: The ruling on the link loss answers it; no design statement., call: design 3}
+- {passage: PSGAAL, outcome: covered, items: [PARAAA], reason: A parameter of SYR., call: design 3}
+- {passage: PSGAAN, outcome: covered, items: [PARAAB], reason: A parameter of SYR., call: design 3}
+- {passage: PSGAAM, outcome: rejected, reason: The ruling on the restart overrides it., call: design 4}
+- {passage: PSGAAP, outcome: context, items: [OPSAAA], call: design 4}
+- {passage: PSGAAQ, outcome: requirement, items: [PRMSMP, PRMBUS], reason: Clock sources of the thread., call: design 4}
+- {ruling: RULAAA, outcome: requirement, items: [PLRAAH], call: design 3}
+- {ruling: RULAAB, outcome: requirement, items: [PSRAAC], call: design 4}

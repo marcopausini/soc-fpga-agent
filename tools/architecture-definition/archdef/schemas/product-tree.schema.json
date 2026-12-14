@@ -1,0 +1,1052 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:archdef:product-tree",
+ "title": "Product-tree file (the approved file, read only by this capability; ADA.R5)",
+ "description": "Elements, external systems and interfaces with their fields (AD §7 product tree). This capability reads the approved file and writes its additions in `<thread>-tree.yaml`.",
+ "type": "object",
+ "required": [
+  "items"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "documents": {
+   "type": "object"
+  },
+  "items": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/item"
+   },
+   "minItems": 1
+  },
+  "exclusions": {
+   "type": "array",
+   "items": {
+    "type": "object"
+   }
+  },
+  "status": {
+   "type": "string"
+  }
+ },
+ "$defs": {
+  "id": {
+   "type": "string",
+   "pattern": "^[A-Z2-9]{6}$",
+   "description": "Opaque identifier: six characters from A-Z and 2-9, encoding no kind, place or order (ADA.R7)."
+  },
+  "regref": {
+   "type": "string",
+   "pattern": "^[^#\\s]+#[A-Za-z0-9_]+\\.[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)?$",
+   "description": "<register list>#<BLOCK>.<REGISTER>[.<FIELD>] (AD §7 HSI; rule regref)."
+  },
+  "placed-source": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "ref": {
+     "type": "string",
+     "pattern": "^[^#\\s]+#[^#\\s]+$"
+    },
+    "rev": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{7,40}$"
+    },
+    "quote": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "ref",
+    "rev"
+   ]
+  },
+  "doc-source": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "doc": {
+     "type": "string",
+     "minLength": 1
+    },
+    "section": {
+     "type": "string",
+     "minLength": 1
+    },
+    "page": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "quote": {
+     "type": "string",
+     "minLength": 3
+    }
+   },
+   "required": [
+    "doc",
+    "quote"
+   ]
+  },
+  "source": {
+   "if": {
+    "type": "object",
+    "required": [
+     "ref"
+    ]
+   },
+   "then": {
+    "$ref": "#/$defs/placed-source"
+   },
+   "else": {
+    "$ref": "#/$defs/doc-source"
+   }
+  },
+  "method": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "purpose": {
+     "type": "string",
+     "minLength": 1
+    },
+    "registers": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/regref"
+     }
+    },
+    "precondition": {
+     "type": "string",
+     "minLength": 1
+    },
+    "completion": {
+     "type": "string",
+     "minLength": 1
+    },
+    "idempotency": {
+     "type": "string",
+     "minLength": 1
+    },
+    "returns": {
+     "type": "string",
+     "minLength": 1
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    },
+    "status": {
+     "enum": [
+      "draft",
+      "candidate",
+      "approved",
+      "rejected"
+     ]
+    },
+    "sources": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/source"
+     },
+     "minItems": 1
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "purpose"
+   ],
+   "description": "A driver method under a PL module, its type element where it has instances (AD §7 Driver methods)."
+  },
+  "function": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "purpose": {
+     "type": "string",
+     "minLength": 1
+    },
+    "precondition": {
+     "type": "string",
+     "minLength": 1
+    },
+    "completion": {
+     "type": "string",
+     "minLength": 1
+    },
+    "idempotency": {
+     "type": "string",
+     "minLength": 1
+    },
+    "returns": {
+     "type": "string",
+     "minLength": 1
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    },
+    "status": {
+     "enum": [
+      "draft",
+      "candidate",
+      "approved",
+      "rejected"
+     ]
+    },
+    "sources": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/source"
+     },
+     "minItems": 1
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    },
+    "api": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "purpose"
+   ],
+   "description": "A function of a PS component, with the fields of a method that apply; a given component's functions by reference to its API (`api`) (AD §7, P-3)."
+  },
+  "exclusion": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "register": {
+     "$ref": "#/$defs/regref"
+    },
+    "reason": {
+     "type": "string",
+     "minLength": 1
+    },
+    "by": {
+     "$ref": "#/$defs/id"
+    }
+   },
+   "required": [
+    "register",
+    "reason",
+    "by"
+   ],
+   "description": "A register of a `full` HSI that no driver method uses, excluded with its reason by a decision or an issue (AD §8 `hsi-coverage`)."
+  },
+  "hsi": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "class"
+   ],
+   "description": "The HSI of a PS-PL interface, by class (AD §7 HSI, P-2): full (register blocks, apply class, timing; at level pl the registers by reference), reference (the vendor's register documentation by ext-ref), none (the reason).",
+   "properties": {
+    "class": {
+     "enum": [
+      "full",
+      "reference",
+      "none"
+     ]
+    },
+    "blocks": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "apply": {
+     "type": "string"
+    },
+    "timing": {
+     "type": "string"
+    },
+    "registers": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/regref"
+     }
+    },
+    "ext_ref": {
+     "type": "string"
+    },
+    "reason": {
+     "type": "string"
+    },
+    "exclusions": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/exclusion"
+     }
+    }
+   }
+  },
+  "signal": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "direction": {
+     "enum": [
+      "in",
+      "out",
+      "inout"
+     ]
+    },
+    "width": {
+     "$ref": "#/$defs/id"
+    },
+    "format": {
+     "type": "string",
+     "minLength": 1
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "direction"
+   ],
+   "description": "A port signal: name, direction relative to its end, width as a parameter, number format (AD §7 Port signals)."
+  },
+  "port": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "protocol": {
+     "type": "string",
+     "minLength": 1
+    },
+    "direction": {
+     "enum": [
+      "in",
+      "out",
+      "inout"
+     ]
+    },
+    "signals": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/signal"
+     }
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "description": "The end of an interface at a PL module or instance element: its port name, protocol, direction and signals (AD §7 Port signals)."
+  },
+  "oracle": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "reference": {
+     "type": "string",
+     "minLength": 1
+    },
+    "entry": {
+     "type": "string",
+     "minLength": 1
+    },
+    "error_bound": {
+     "$ref": "#/$defs/id"
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    }
+   },
+   "required": [
+    "reference",
+    "entry",
+    "error_bound"
+   ],
+   "description": "The reference model of a PL module by ext-ref, its entry point and its error bound, a parameter (AD §7)."
+  },
+  "clock-use": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "domain": {
+     "$ref": "#/$defs/id"
+    },
+    "role": {
+     "type": "string",
+     "minLength": 1
+    },
+    "reset": {
+     "$ref": "#/$defs/resetref"
+    },
+    "reset_class": {
+     "enum": [
+      "control-path",
+      "all",
+      "none",
+      "ip-internal"
+     ]
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    }
+   },
+   "required": [
+    "domain"
+   ]
+  },
+  "resetref": {
+   "type": "string",
+   "pattern": "^[A-Za-z0-9_]+\\.[A-Za-z][A-Za-z0-9_]*$"
+  },
+  "reset": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+    },
+    "domain": {
+     "$ref": "#/$defs/id"
+    },
+    "active": {
+     "enum": [
+      "high",
+      "low"
+     ]
+    },
+    "synchronous": {
+     "type": "boolean"
+    },
+    "from": {
+     "$ref": "#/$defs/resetref"
+    },
+    "generation": {
+     "type": "string",
+     "minLength": 1
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "domain"
+   ]
+  },
+  "crossing": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "between": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    },
+    "class": {
+     "type": "string",
+     "minLength": 1
+    },
+    "at": {
+     "$ref": "#/$defs/id"
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "machine": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "states": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "name": {
+        "type": "string",
+        "minLength": 1
+       },
+       "initial": {
+        "type": "boolean"
+       },
+       "note": {
+        "type": "string",
+        "minLength": 1
+       }
+      },
+      "required": [
+       "name"
+      ]
+     },
+     "minItems": 1
+    },
+    "transitions": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "from": {
+        "type": "string",
+        "minLength": 1
+       },
+       "to": {
+        "type": "string",
+        "minLength": 1
+       },
+       "condition": {
+        "type": "string",
+        "minLength": 1
+       },
+       "derives-from": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/id"
+        },
+        "uniqueItems": true
+       }
+      },
+      "required": [
+       "from",
+       "to",
+       "condition"
+      ]
+     }
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "anyOf": [
+    {
+     "required": [
+      "states"
+     ]
+    },
+    {
+     "required": [
+      "derives-from"
+     ]
+    }
+   ]
+  },
+  "clock": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+    },
+    "frequency": {
+     "$ref": "#/$defs/id"
+    },
+    "source": {
+     "$ref": "#/$defs/id"
+    },
+    "synchronous_with": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "frequency"
+   ]
+  },
+  "domain": {
+   "anyOf": [
+    {
+     "$ref": "#/$defs/id"
+    },
+    {
+     "type": "null"
+    }
+   ]
+  },
+  "item": {
+   "type": "object",
+   "required": [
+    "id",
+    "kind",
+    "name"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "kind": {
+     "enum": [
+      "external",
+      "element",
+      "interface"
+     ]
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "level": {
+     "enum": [
+      "system",
+      "pl",
+      "ps"
+     ]
+    },
+    "owner": {
+     "enum": [
+      "SYA",
+      "PLA",
+      "SWA",
+      "SYR"
+     ]
+    },
+    "key": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "soi": {
+     "const": true
+    },
+    "origin": {
+     "enum": [
+      "given",
+      "developed"
+     ]
+    },
+    "parent": {
+     "$ref": "#/$defs/id"
+    },
+    "ends": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "minItems": 1,
+     "maxItems": 2
+    },
+    "instance-of": {
+     "$ref": "#/$defs/id",
+     "description": "Instance element -> the type element of its PL module (AD §7 Instances, P-6 d)."
+    },
+    "role": {
+     "type": "string",
+     "minLength": 1
+    },
+    "base_address": {
+     "type": [
+      "string",
+      "integer"
+     ],
+     "description": "Instance element: the base address of its register blocks."
+    },
+    "class": {
+     "enum": [
+      "driver",
+      "service",
+      "given",
+      "flow-layer",
+      "register-access-layer"
+     ],
+     "description": "PS component: its class (AD §7 Functions of a PS component; ADA.R108)."
+    },
+    "hsi": {
+     "$ref": "#/$defs/hsi"
+    },
+    "methods": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/method"
+     }
+    },
+    "functions": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/function"
+     }
+    },
+    "ports": {
+     "type": "object",
+     "additionalProperties": {
+      "$ref": "#/$defs/port"
+     },
+     "description": "Interfaces: end identifier -> the port at that end (AD §7 Port signals)."
+    },
+    "oracle": {
+     "$ref": "#/$defs/oracle"
+    },
+    "register_list": {
+     "type": "string",
+     "minLength": 1
+    },
+    "clock": {
+     "$ref": "#/$defs/clock"
+    },
+    "clocks": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/clock-use"
+     }
+    },
+    "resets": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/reset"
+     }
+    },
+    "crossings": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/crossing"
+     }
+    },
+    "modes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/machine"
+     }
+    },
+    "domains": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/domain"
+     },
+     "minItems": 2,
+     "maxItems": 2
+    },
+    "crossing": {
+     "$ref": "#/$defs/crossing"
+    },
+    "constraint": {
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "draft",
+      "candidate",
+      "approved",
+      "rejected"
+     ]
+    },
+    "sources": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/source"
+     },
+     "minItems": 1
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "allOf": [
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "element"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "origin"
+      ],
+      "not": {
+       "anyOf": [
+        {
+         "required": [
+          "hsi"
+         ]
+        },
+        {
+         "required": [
+          "domains"
+         ]
+        },
+        {
+         "required": [
+          "crossing"
+         ]
+        },
+        {
+         "required": [
+          "ends"
+         ]
+        },
+        {
+         "required": [
+          "ports"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "interface"
+       }
+      }
+     },
+     "then": {
+      "required": [
+       "ends"
+      ],
+      "not": {
+       "anyOf": [
+        {
+         "required": [
+          "origin"
+         ]
+        },
+        {
+         "required": [
+          "parent"
+         ]
+        },
+        {
+         "required": [
+          "soi"
+         ]
+        },
+        {
+         "required": [
+          "methods"
+         ]
+        },
+        {
+         "required": [
+          "functions"
+         ]
+        },
+        {
+         "required": [
+          "key"
+         ]
+        },
+        {
+         "required": [
+          "clocks"
+         ]
+        },
+        {
+         "required": [
+          "resets"
+         ]
+        },
+        {
+         "required": [
+          "crossings"
+         ]
+        },
+        {
+         "required": [
+          "modes"
+         ]
+        },
+        {
+         "required": [
+          "instance-of"
+         ]
+        },
+        {
+         "required": [
+          "oracle"
+         ]
+        }
+       ]
+      }
+     }
+    },
+    {
+     "if": {
+      "properties": {
+       "kind": {
+        "const": "external"
+       }
+      }
+     },
+     "then": {
+      "not": {
+       "anyOf": [
+        {
+         "required": [
+          "origin"
+         ]
+        },
+        {
+         "required": [
+          "parent"
+         ]
+        },
+        {
+         "required": [
+          "ends"
+         ]
+        },
+        {
+         "required": [
+          "soi"
+         ]
+        },
+        {
+         "required": [
+          "methods"
+         ]
+        },
+        {
+         "required": [
+          "functions"
+         ]
+        },
+        {
+         "required": [
+          "hsi"
+         ]
+        },
+        {
+         "required": [
+          "clocks"
+         ]
+        },
+        {
+         "required": [
+          "resets"
+         ]
+        },
+        {
+         "required": [
+          "crossings"
+         ]
+        },
+        {
+         "required": [
+          "modes"
+         ]
+        },
+        {
+         "required": [
+          "domains"
+         ]
+        },
+        {
+         "required": [
+          "crossing"
+         ]
+        },
+        {
+         "required": [
+          "instance-of"
+         ]
+        },
+        {
+         "required": [
+          "ports"
+         ]
+        },
+        {
+         "required": [
+          "oracle"
+         ]
+        }
+       ]
+      }
+     }
+    }
+   ]
+  }
+ }
+}

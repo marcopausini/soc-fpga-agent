@@ -1,0 +1,579 @@
+# Made-up doubts file of G1 of the thread `widget` (explorer §4.4 fields), 20 doubts, 12 in full form. No project content.
+gate: g1
+thread: widget
+bound:
+  full: 12
+  threshold: 50
+doubts:
+- number: 1
+  question: Where is the test tone generated, in the programmable logic or in the processor software?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: DECAAA
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - DECAAA
+  context: []
+  spread: 1
+  class: major
+  rank: 1
+  form: full
+  group: system
+  cause: project-wide decision
+  decision: DECAAA
+- number: 2
+  question: Is the gain stage one module used for both channels, or two modules?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: DECAAB
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - DECAAB
+  context: []
+  spread: 1
+  class: major
+  rank: 2
+  form: full
+  group: system
+  cause: agent's note
+- number: 3
+  question: Does the processor software set the tone step through registers or through a stream?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: DECAAC
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - DECAAC
+  context: []
+  spread: 1
+  class: minor
+  rank: 6
+  form: full
+  group: system
+  cause: agent's note
+- number: 4
+  question: Does the tone generator take the step from the processor software only?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: PLRAAA
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - PLRAAA
+  context: []
+  spread: 1
+  class: minor
+  rank: 7
+  form: full
+  group: system
+  cause: agent's note
+- number: 5
+  question: Does a written step apply at the next sample or at the next frame?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: PLRAAB
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - PLRAAB
+  context: []
+  spread: 1
+  class: minor
+  rank: 8
+  form: full
+  group: system
+  cause: agent's note
+  cluster: step
+- number: 6
+  question: When does a new tone step take effect?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: DECPAA
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - DECPAA
+  context: []
+  spread: 1
+  class: minor
+  rank: 9
+  form: full
+  group: system
+  cause: agent's note
+  cluster: step
+- number: 7
+  question: Is the sample width the same on every stream of the tone?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: PRMSWD
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - PRMSWD
+  context: []
+  spread: 1
+  class: minor
+  rank: 10
+  form: full
+  group: system
+  cause: check failure
+- number: 8
+  question: Is the left gain bounded by the same range as the right gain?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: PRMGNL
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - PRMGNL
+  context: []
+  spread: 1
+  class: minor
+  rank: 11
+  form: full
+  group: system
+  cause: agent's note
+- number: 9
+  question: Does the placed rule of clearing the level on read stay a requirement of the gain stage?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: PLRAAF
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - PLRAAF
+  context: []
+  spread: 1
+  class: minor
+  rank: 12
+  form: full
+  group: system
+  cause: check failure
+- number: 10
+  question: Does the tone restart by itself when the sample link returns?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: PLRAAH
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - PLRAAH
+  context: []
+  spread: 1
+  class: major
+  rank: 3
+  form: full
+  group: system
+  cause: contradiction
+  rulings:
+  - gate: SYR units
+    row: 3
+    text: Yes. The tone stops while the link is lost and restarts when the host asks again.
+  evidence:
+  - passage: PSGAAK
+- number: 11
+  question: Does the flow layer confirm the tone stable within the start bound?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: PSRAAB
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - PSRAAB
+  context: []
+  spread: 1
+  class: minor
+  rank: 13
+  form: consent
+  group: system
+  cause: agent's note
+- number: 12
+  question: May a driver method wait, or does the flow hold every wait?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: DECSAA
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - DECSAA
+  context: []
+  spread: 1
+  class: major
+  rank: 4
+  form: full
+  group: system
+  cause: project-wide decision
+  decision: DECSAA
+- number: 13
+  question: Does the start flow wait on the stable flag or on a fixed delay?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: FLWTON
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - FLWTON
+  context: []
+  spread: 1
+  class: minor
+  rank: 14
+  form: consent
+  group: system
+  cause: agent's note
+- number: 14
+  question: Does the restore flow set the left gain before the right gain?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: FLWGAN
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - FLWGAN
+  context: []
+  spread: 1
+  class: minor
+  rank: 15
+  form: consent
+  group: system
+  cause: agent's note
+- number: 15
+  question: Is the identity register of the tone generator read by any software?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: HSITNE
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - HSITNE
+  context: []
+  spread: 1
+  class: minor
+  rank: 16
+  form: consent
+  group: system
+  cause: check failure
+  evidence:
+  - register: regs/tone_cfg.yaml#TONE_CFG.IDENT
+- number: 16
+  question: Does the host read back the level of each channel after it starts a tone?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: OPSAAA
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - OPSAAA
+  context: []
+  spread: 1
+  class: major
+  rank: 5
+  form: full
+  group: system
+  cause: scenario not stated
+- number: 17
+  question: Is the link clock asynchronous to the sample clock?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: PRMLNK
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - PRMLNK
+  context: []
+  spread: 1
+  class: minor
+  rank: 17
+  form: consent
+  group: system
+  cause: agent's note
+- number: 18
+  question: Is the logic budget of the programmable logic a limit per variant?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: PRMLTB
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - PRMLTB
+  context: []
+  spread: 1
+  class: minor
+  rank: 18
+  form: consent
+  group: system
+  cause: agent's note
+- number: 19
+  question: Does the path delay bound cover the tone generator and the gain stage together?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: PLRAAL
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - PLRAAL
+  context: []
+  spread: 1
+  class: minor
+  rank: 19
+  form: consent
+  group: system
+  cause: agent's note
+- number: 20
+  question: Does the tone stream carry one sample in each cycle of the sample clock?
+  options:
+  - key: a
+    text: Keep the model as it is.
+  - key: b
+    text: Change the item as the question proposes.
+  recommendation: a
+  reason: The model follows the source and the earlier rulings.
+  edits:
+  - option: a
+    changes: []
+    checked: true
+  - option: b
+    changes:
+    - id: PLRAAC
+      set:
+        note: Changed at G1.
+    checked: true
+  changes:
+  - PLRAAC
+  context: []
+  spread: 1
+  class: minor
+  rank: 20
+  form: consent
+  group: system
+  cause: agent's note

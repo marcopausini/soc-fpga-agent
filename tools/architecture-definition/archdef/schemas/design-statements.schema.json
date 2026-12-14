@@ -1,0 +1,64 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:archdef:design-statements",
+ "title": "Design-statement ledger (`ledgers/design-statements.yaml`; AD §2, §3 step 1)",
+ "description": "One row per outcome of a passage record of the thread's units, or of a ruling on them (check Coverage of the ledger).",
+ "type": "object",
+ "required": [
+  "thread",
+  "rows"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "thread": {
+   "type": "string",
+   "minLength": 1
+  },
+  "rows": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "passage": {
+      "type": "string",
+      "pattern": "^[A-Z2-9]{6}$",
+      "description": "Opaque identifier: six characters from A-Z and 2-9, encoding no kind, place or order (ADA.R7)."
+     },
+     "ruling": {
+      "type": "string",
+      "pattern": "^[A-Z2-9]{6}$",
+      "description": "Opaque identifier: six characters from A-Z and 2-9, encoding no kind, place or order (ADA.R7)."
+     },
+     "outcome": {
+      "enum": [
+       "decision",
+       "requirement",
+       "context",
+       "covered",
+       "rejected"
+      ]
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/id"
+      },
+      "uniqueItems": true
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1
+     },
+     "call": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "required": [
+     "outcome"
+    ]
+   }
+  }
+ }
+}

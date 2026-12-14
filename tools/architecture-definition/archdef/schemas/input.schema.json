@@ -1,0 +1,641 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:archdef:input",
+ "title": "Input form of the system level (ADA.R12, ADA.R14)",
+ "description": "What the input adapter writes from the output of SYR for the units of the thread: the stated requirements with their trees of children, the proposals with their status, the issues with their answers (rulings), the parameters the thread uses, the passage records. Read into items in memory (model.py); nothing converted on disk.",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "thread",
+  "level",
+  "status",
+  "source"
+ ],
+ "properties": {
+  "thread": {
+   "type": "string",
+   "minLength": 1
+  },
+  "level": {
+   "const": "system"
+  },
+  "status": {
+   "$ref": "#/$defs/vocab-status"
+  },
+  "source": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "version": {
+     "type": "string",
+     "minLength": 1
+    },
+    "hash": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$"
+    }
+   },
+   "required": [
+    "version"
+   ]
+  },
+  "units": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "minLength": 1
+   },
+   "description": "The units (sections) of the thread."
+  },
+  "read": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string",
+    "pattern": "^[0-9a-f]{64}$"
+   },
+   "description": "Each SYR file read, with its SHA-256 (specification §2.3 inputs/)."
+  },
+  "areas": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/area"
+   }
+  },
+  "issues": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/finding"
+   }
+  },
+  "parameters": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/parameter"
+   }
+  },
+  "passages": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/passage"
+   }
+  }
+ },
+ "$defs": {
+  "id": {
+   "type": "string",
+   "pattern": "^[A-Z2-9]{6}$",
+   "description": "Opaque identifier: six characters from A-Z and 2-9, encoding no kind, place or order (ADA.R7)."
+  },
+  "vocab-kind": {
+   "enum": [
+    "requirement",
+    "parameter",
+    "decision",
+    "context",
+    "issue",
+    "scenario"
+   ]
+  },
+  "vocab-subtype-decision": {
+   "enum": [
+    "architecture",
+    "design",
+    "allocation"
+   ]
+  },
+  "vocab-subtype-context": {
+   "enum": [
+    "operational-scenario",
+    "other"
+   ]
+  },
+  "vocab-subtype-issue": {
+   "enum": [
+    "assumption",
+    "contradiction",
+    "gap"
+   ]
+  },
+  "vocab-type": {
+   "enum": [
+    "functional",
+    "performance",
+    "interface",
+    "operational",
+    "quality",
+    "environmental",
+    "design-constraint",
+    "compliance"
+   ]
+  },
+  "vocab-status": {
+   "enum": [
+    "draft",
+    "candidate",
+    "approved",
+    "baselined",
+    "frozen",
+    "rejected",
+    "superseded"
+   ]
+  },
+  "vocab-verification": {
+   "enum": [
+    "inspection",
+    "analysis",
+    "demonstration",
+    "test"
+   ]
+  },
+  "vocab-role": {
+   "enum": [
+    "text",
+    "requirement-table-row",
+    "parameters-index-row",
+    "open-issue-row",
+    "placed"
+   ]
+  },
+  "vocab-level": {
+   "enum": [
+    "system",
+    "pl",
+    "ps"
+   ]
+  },
+  "vocab-tbx": {
+   "enum": [
+    "TBD",
+    "TBR"
+   ]
+  },
+  "vocab-basis": {
+   "enum": [
+    "stated",
+    "child",
+    "reworded-child",
+    "proposed",
+    "derived",
+    "placed"
+   ],
+   "description": "SYR 4.1 values for the items of SYR; `derived` or `placed` on a requirement at level pl or ps, set by script (AD §7 `basis`, P-5; ADA.R110)."
+  },
+  "quote-anchor": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "passage": {
+     "$ref": "#/$defs/id",
+     "description": "The passage record the quote lies in (AD §6: a passage cited by its identifier; the quote written by script)."
+    },
+    "version": {
+     "type": "string",
+     "minLength": 1
+    },
+    "section": {
+     "type": "string",
+     "pattern": "^(?:[0-9]+(?:\\.[0-9]+)*|[A-Z](?:\\.[0-9]+)*)$"
+    },
+    "exact": {
+     "type": "string",
+     "minLength": 3
+    },
+    "prefix": {
+     "type": "string"
+    },
+    "suffix": {
+     "type": "string"
+    },
+    "role": {
+     "$ref": "#/$defs/vocab-role"
+    }
+   },
+   "required": [
+    "section",
+    "exact",
+    "role"
+   ],
+   "description": "An anchor in the source: a text-quote selector of the passage index (rule quote)."
+  },
+  "placed-anchor": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "ref": {
+     "type": "string",
+     "pattern": "^[^#\\s]+#[^#\\s]+$",
+     "description": "path#section of the pinned copy of the existing design (AD §5)."
+    },
+    "rev": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{7,40}$",
+     "description": "The pinned revision."
+    },
+    "role": {
+     "const": "placed"
+    },
+    "exact": {
+     "type": "string",
+     "minLength": 3
+    },
+    "piece": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "ref",
+    "rev",
+    "role"
+   ],
+   "description": "The anchor of a placed piece of the existing design: path#section at the pinned revision (AD §5)."
+  },
+  "anchor": {
+   "if": {
+    "type": "object",
+    "required": [
+     "ref"
+    ]
+   },
+   "then": {
+    "$ref": "#/$defs/placed-anchor"
+   },
+   "else": {
+    "$ref": "#/$defs/quote-anchor"
+   }
+  },
+  "regref": {
+   "type": "string",
+   "pattern": "^[^#\\s]+#[A-Za-z0-9_]+\\.[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)?$",
+   "description": "<register list>#<BLOCK>.<REGISTER>[.<FIELD>] (AD §7 HSI; rule regref)."
+  },
+  "answer": {
+   "type": [
+    "object",
+    "null"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "option": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "taken": {
+     "type": "string"
+    },
+    "file": {
+     "type": "string"
+    },
+    "row": {
+     "type": [
+      "string",
+      "integer"
+     ]
+    }
+   }
+  },
+  "node": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "when": {
+     "type": "string",
+     "minLength": 1
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1
+    },
+    "reworded": {
+     "type": "string",
+     "minLength": 1
+    },
+    "reason": {
+     "type": "string",
+     "minLength": 1
+    },
+    "source": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/quote-anchor"
+     },
+     "minItems": 1
+    },
+    "children": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/node"
+     }
+    },
+    "status": {
+     "$ref": "#/$defs/vocab-status"
+    },
+    "element": {
+     "$ref": "#/$defs/id"
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "text",
+    "source"
+   ],
+   "description": "A child of a stated requirement, a node of its tree (SYR 4.1, 4.6); a child is addressed by its identifier (ADA.R14)."
+  },
+  "row": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "sid": {
+     "type": "string",
+     "minLength": 1
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1
+    },
+    "value": {
+     "type": "string"
+    },
+    "apply": {
+     "type": "string"
+    },
+    "type": {
+     "$ref": "#/$defs/vocab-type"
+    },
+    "verification": {
+     "$ref": "#/$defs/vocab-verification"
+    },
+    "uses": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    },
+    "element": {
+     "$ref": "#/$defs/id"
+    },
+    "source": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/quote-anchor"
+     },
+     "minItems": 1
+    },
+    "tree": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/node"
+     }
+    },
+    "status": {
+     "$ref": "#/$defs/vocab-status"
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "sid",
+    "text",
+    "source"
+   ],
+   "description": "A stated requirement, with the tree of its children (SYR 4.1)."
+  },
+  "proposal": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "unit": {
+     "type": "string",
+     "minLength": 1
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1
+    },
+    "type": {
+     "$ref": "#/$defs/vocab-type"
+    },
+    "verification": {
+     "$ref": "#/$defs/vocab-verification"
+    },
+    "uses": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    },
+    "source": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/quote-anchor"
+     },
+     "minItems": 1
+    },
+    "answer": {
+     "$ref": "#/$defs/answer"
+    },
+    "status": {
+     "$ref": "#/$defs/vocab-status"
+    },
+    "request": {
+     "type": "string",
+     "minLength": 1
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "text",
+    "source"
+   ],
+   "description": "A proposal of SYR with its status (SYR 4.1 basis proposed)."
+  },
+  "area": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "area": {
+     "type": "string",
+     "minLength": 1
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "rows": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/row"
+     }
+    },
+    "proposals": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/proposal"
+     }
+    }
+   },
+   "required": [
+    "area",
+    "rows"
+   ]
+  },
+  "finding": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "iss": {
+     "type": "string",
+     "pattern": "^ISS-[0-9]+$"
+    },
+    "unit": {
+     "type": "string",
+     "minLength": 1
+    },
+    "subtype": {
+     "$ref": "#/$defs/vocab-subtype-issue"
+    },
+    "concerns": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    },
+    "question": {
+     "type": "string",
+     "minLength": 1
+    },
+    "source": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/quote-anchor"
+     }
+    },
+    "answer": {
+     "$ref": "#/$defs/answer"
+    },
+    "status": {
+     "$ref": "#/$defs/vocab-status"
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "subtype",
+    "concerns",
+    "question"
+   ],
+   "description": "An issue or finding of SYR, with its answer verbatim where answered (a ruling, ADA.R14)."
+  },
+  "parameter": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "value": {
+     "type": [
+      "string",
+      "number",
+      "object"
+     ]
+    },
+    "unit": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "source": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/quote-anchor"
+     },
+     "minItems": 1
+    },
+    "status": {
+     "$ref": "#/$defs/vocab-status"
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "name",
+    "value",
+    "source"
+   ]
+  },
+  "passage": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "n": {
+     "type": "integer"
+    },
+    "section": {
+     "type": "string",
+     "pattern": "^(?:[0-9]+(?:\\.[0-9]+)*|[A-Z](?:\\.[0-9]+)*)$"
+    },
+    "unit": {
+     "type": "string",
+     "minLength": 1
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1
+    },
+    "role": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "id",
+    "section",
+    "text"
+   ],
+   "description": "A passage record of the passage index of SYR: not an item."
+  }
+ }
+}

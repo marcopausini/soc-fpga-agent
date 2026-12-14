@@ -1,0 +1,23 @@
+# Made-up project configuration of the fixture: the fields part 1 of I3a reads (thread, namespace, issues, regs, spec,
+# plm_schema, existing, git, seed); the schema of the configuration and its other fields are part 2.
+thread:
+  name: widget
+  units: ['1', '2', '3', '4']
+  modules:
+  - key: tone
+    name: Tone generator
+  - key: gain
+    name: Gain stage
+    instances:
+    - {name: gain_l, role: left channel}
+    - {name: gain_r, role: right channel}
+  components: [storage, buslib, flows, ral]
+tree: syr/product-tree.yaml
+regs: regs
+plm_schema: plm/spec.schema.json
+spec: spec/{module}
+existing: {copy: existing, revision: a1b2c3d}
+namespace: [syr/stated/reserved.yaml]
+issues: [syr/issues.md]
+git: {branch: run-widget, base: main, open_runs: [run-syr]}
+seed: 7

@@ -1,0 +1,139 @@
+# Made-up graph file of the system level of the thread `widget` (decision ADA-05). No project content.
+thread: widget
+level: system
+status: draft
+source: {version: widget-spec v2, hash: 3b1f0c9e8d7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c}
+allocation: declared
+allocated:
+- {id: CHDAAA, allocated-to: [PLFABR]}
+- {id: CHDAAB, allocated-to: [PLFABR]}
+- {id: REQAAA, allocated-to: [PLFABR]}
+- {id: REQAAC, allocated-to: [PSPLIF]}
+- {id: CHDAAC, allocated-to: [GAINLL]}
+- {id: CHDAAD, allocated-to: [GAINRR]}
+- {id: REQAAE, allocated-to: [PSPROC, PLFABR]}
+- {id: REQAAD, allocated-to: [DATAIF]}
+- {id: CHDAAG, allocated-to: [PSPROC]}
+- {id: CHDAAH, allocated-to: [PSPROC]}
+- {id: CHDAAE, allocated-to: [PSPROC]}
+- {id: CHDAAF, allocated-to: [DATAIF]}
+items:
+- id: OPSAAA
+  kind: context
+  subtype: operational-scenario
+  text: The host starts a test tone, then reads back the level of each channel.
+  source: [{passage: PSGAAP, section: '4', exact: The host starts a test tone, role: text}]
+  instances:
+  - {name: left, elements: {gain: gain_l}}
+  - {name: right, elements: {gain: GAINRR}}
+- id: CTXAAA
+  kind: context
+  subtype: other
+  text: The host is outside the thread; it only receives samples and asks for a tone.
+- id: ASMAAA
+  kind: issue
+  subtype: assumption
+  iss: ISS-21
+  text: The sample clock runs when the processor software starts.
+  concerns: [DECAAA]
+  raised_by: design call of unit 1
+- id: DECAAA
+  kind: decision
+  subtype: architecture
+  status: approved
+  text: The test tone is generated in the programmable logic.
+  governs: [PLFABR, TONEPL]
+  realizes: [REQAAA]
+  project_wide: true
+  question: Where is the test tone generated?
+  criteria: [latency, effort]
+  options:
+  - {name: a. Programmable logic, text: A tone generator module in the programmable logic., evaluation: {latency: one sample, effort: one module}, evidence: 'passage:PSGAAB', chosen: true}
+  - {name: b. Processor software, text: The processor software computes the samples., evaluation: {latency: a software period, effort: no logic}, evidence: 'item:REQAAA'}
+  - {name: c. Clock device, text: A spare output of the clock device., evaluation: {latency: none, effort: a board change}, evidence: public practice of signal generators with a numerically controlled oscillator}
+  choice: A tone generator module in the programmable logic generates the test tone.
+  rationale: Only the programmable logic meets the latency at the effort of one module.
+  assumptions: [ASMAAA]
+  consequences: [The programmable logic holds one more module.]
+  confirmation: The module test shows the tone at the set step.
+  summary: In the context of the test tone, facing latency, we chose the programmable logic over the software and the clock device.
+  source: [{passage: PSGAAB, section: '1', exact: A tone generator in the programmable logic, role: text}]
+- id: DECAAB
+  kind: decision
+  subtype: allocation
+  text: The gain stage is one module used for both channels.
+  governs: [GAINPL, GAINLL, GAINRR]
+  realizes: [REQAAB]
+  question: Is the gain stage one module used twice, or two modules?
+  criteria: [effort, testability]
+  options:
+  - {name: a. One module used twice, evaluation: {effort: one design, testability: one test bench}, evidence: 'passage:PSGAAD', chosen: true}
+  - {name: b. Two modules, evaluation: {effort: two designs, testability: two test benches}, evidence: 'passage:PSGAAD'}
+  choice: One gain-stage module is used for both channels.
+  rationale: One design halves the effort and the test benches.
+  consequences: [Each channel is an instance element of the module.]
+  confirmation: The specification of the module holds both instances.
+  summary: For the channel gains, we chose one module used twice over two modules.
+  source: [{passage: PSGAAD, section: '2', exact: Two gain stages of one design, role: text}]
+- id: DECAAC
+  kind: decision
+  subtype: design
+  text: The processor software sets the step through the register interface of the tone generator.
+  governs: [HSITNE]
+  realizes: [REQAAC]
+  question: How does the processor software set the tone step?
+  criteria: [effort]
+  options:
+  - {name: a. Through registers, evaluation: {effort: one register block}, evidence: 'passage:PSGAAC', chosen: true}
+  - {name: b. Through a stream, evaluation: {effort: one more stream port}, evidence: 'passage:PSGAAC'}
+  choice: The processor software sets the step through registers.
+  rationale: Registers need no further port.
+  consequences: [The tone generator has a register block.]
+  confirmation: The interface specification lists the step register.
+  summary: For the tone step, we chose registers over a stream.
+  source: [{passage: PSGAAC, section: '1', exact: sets the tone step through registers, role: text}]
+- id: PRMSMP
+  kind: parameter
+  text: Sample clock period
+  value: {all: '8'}
+  unit: ns
+  clock: {name: clk_smp, source: CLKDEV}
+  source: [{passage: PSGAAQ, section: '4', exact: The sample clock comes from the clock device, role: text}]
+- id: PRMBUS
+  kind: parameter
+  text: Bus clock frequency
+  value: {all: '100'}
+  unit: MHz
+  clock: {name: clk_bus, source: PSPROC}
+  source: [{passage: PSGAAQ, section: '4', exact: the bus clock from the processing system, role: text}]
+- id: PRMLNK
+  kind: parameter
+  text: Link clock frequency
+  value: {all: '125'}
+  unit: MHz
+  clock: {name: clk_lnk, source: HOSTXT}
+  derives-from: [REQAAD]
+- id: PRMLTB
+  kind: parameter
+  text: Logic budget of the programmable logic
+  value: {all: '1000'}
+  unit: LUT
+  derives-from: [DECAAA]
+  budget:
+    quantity: LUT
+    allocations:
+    - {element: TONEPL, value: 600}
+    - {element: GAINPL, value: 300}
+- id: FLWSYS
+  kind: scenario
+  text: Start a test tone and pass its samples to the host.
+  derives-from: [OPSAAA]
+  realizes: [REQAAA]
+  scope: [HOSTXT, PSPROC, PLFABR]
+  trigger: The host asks for a test tone.
+  outcome: The samples reach the host.
+  test_case: The host receives samples at the configured step.
+  steps:
+  - {element: HOSTXT, item: REQAAD, via: DATAIF}
+  - {element: PSPROC, item: REQAAC, via: PSPLIF}
+  - {element: PLFABR, item: CHDAAA}

@@ -1,0 +1,45 @@
+# Made-up selection of the existing design of the thread `widget` (40 pieces), one outcome each (AD §5). The pinned
+# copy is `existing/` at revision a1b2c3d. No project content.
+thread: widget
+revision: a1b2c3d
+pieces:
+- {id: P01, anchor: 'arch/main.md#overview', kind: context, text: The card makes a test tone for the host., outcome: placed, items: [CTXAAA], level: system, container: CARDSY, by: call}
+- {id: P02, anchor: 'arch/main.md#tone', kind: requirement, text: The tone runs at the set step., outcome: placed, items: [PLRAAA], level: pl, container: TONEPL, by: call}
+- {id: P03, anchor: 'arch/rec/0001.md#decision', kind: decision, decision: 'rec 0001', options: 3, text: Tone in the programmable logic., outcome: placed, items: [DECAAA], level: system, container: PLFABR, by: call}
+- {id: P04, anchor: 'arch/rec/0002.md#decision', kind: decision, decision: 'rec 0002', options: 1, text: The gain register is cleared on read., outcome: placed, items: [PLRAAF], level: pl, container: GAINPL, by: call}
+- {id: P05, anchor: 'arch/rec/0003.md#decision', kind: decision, decision: 'rec 0003', options: 0, text: The bus runs at one clock., outcome: placed, items: [ISSPAC], level: pl, container: TONEPL, by: call, note: A decision with no options, held, marked incomplete.}
+- {id: P06, anchor: 'arch/modules/tone.md#step', kind: decision, decision: 'tone step', options: 2, text: A step change takes effect at the next sample., outcome: placed, items: [DECPAA], level: pl, container: TONEPL, by: call}
+- {id: P07, anchor: 'arch/modules/tone.md#methods', kind: method, text: Driver methods of the tone generator., outcome: placed, items: [TONEPL], level: pl, container: TONEPL, by: call}
+- {id: P08, anchor: 'arch/modules/tone.md#clocks', kind: requirement, text: Clocks of the tone generator., outcome: placed, items: [PLRAAA], level: pl, container: TONEPL, by: call}
+- {id: P09, anchor: 'arch/modules/tone.md#modes', kind: requirement, text: The drain state holds the output at zero., outcome: placed, items: [PLRAAG], level: pl, container: TONEPL, by: call}
+- {id: P10, anchor: 'arch/modules/tone.md#registers', kind: register-list, text: The register map of the tone generator., outcome: referenced, reason: Referenced to the register list regs/tone_cfg.yaml., by: script}
+- {id: P11, anchor: 'arch/modules/gain.md#limits', kind: requirement, text: The level register clears on read., outcome: placed, items: [PLRAAF], level: pl, container: GAINPL, by: call}
+- {id: P12, anchor: 'arch/modules/gain.md#saturation', kind: requirement, text: A scaled sample saturates., outcome: placed, items: [PLRAAE], level: pl, container: GAINPL, by: call}
+- {id: P13, anchor: 'arch/modules/gain.md#registers', kind: register-list, text: The register map of the gain stage., outcome: referenced, reason: Referenced to the register list regs/gain_cfg.yaml., by: script}
+- {id: P14, anchor: 'arch/modules/gain.md#instances', kind: decision, decision: 'gain instances', options: 2, text: One gain stage per channel., outcome: placed, items: [DECAAB], level: system, container: GAINPL, by: call}
+- {id: P15, anchor: 'arch/flows/start.md#scenario', kind: operational-scenario, level: ps, text: The host starts a tone and waits until it is stable., outcome: placed, items: [OPSAAA], container: PSSOFT, by: call, note: Placed at level ps; the same scenario as a system one.}
+- {id: P16, anchor: 'arch/flows/levels.md#scenario', kind: operational-scenario, level: pl, text: The gain stages report their levels., outcome: placed, items: [FLWGAN], container: GAINPL, by: call, note: Placed at level pl; rewritten as a scenario of functions.}
+- {id: P17, anchor: 'arch/flows/start.md#steps', kind: flow-step, text: Set the step, enable, wait for stable., outcome: placed, items: [FLWTON], level: ps, container: FLOWPS, by: call}
+- {id: P18, anchor: 'arch/flows/start.md#restore', kind: flow-step, text: Call the restore of the gains., outcome: placed, items: [FLWGAN], level: ps, container: FLOWPS, by: call, note: A step whose callee was not declared; placed with its callee as a draft method.}
+- {id: P19, anchor: 'arch/sw/drivers.md#tone', kind: requirement, text: The tone driver sets the step., outcome: placed, items: [PSRAAA], level: ps, container: RALPSS, by: call}
+- {id: P20, anchor: 'arch/sw/drivers.md#loops', kind: decision, decision: 'no loop in drivers', options: 3, text: No loop in a driver method., outcome: placed, items: [DECSAA], level: ps, container: FLOWPS, by: call}
+- {id: P21, anchor: 'arch/sw/store.md#settings', kind: requirement, text: The settings are kept in a store., outcome: placed, items: [PSRAAC], level: ps, container: STORPS, by: call}
+- {id: P22, anchor: 'arch/sw/store.md#api', kind: function, text: Save and load of the settings., outcome: placed, items: [STORPS], level: ps, container: STORPS, by: call}
+- {id: P23, anchor: 'arch/sw/lib.md#api', kind: function, text: The vendor bus library writes a word., outcome: placed, items: [LIBRPS], level: ps, container: LIBRPS, by: call}
+- {id: P24, anchor: 'arch/main.md#interfaces', kind: interface, text: The register interface of the tone generator., outcome: placed, items: [HSITNE], level: pl, container: TONEPL, by: call}
+- {id: P25, anchor: 'arch/main.md#master', kind: interface, text: The master port of the processor., outcome: placed, items: [HSIMST], level: system, container: PLFABR, by: call}
+- {id: P26, anchor: 'arch/main.md#xbar', kind: interface, text: The interconnect registers are the vendor's., outcome: placed, items: [HSIXBR], level: pl, container: XBARPL, by: call}
+- {id: P27, anchor: 'arch/main.md#budget', kind: requirement, text: The logic budget of the card., outcome: placed, items: [PRMLTB], level: system, container: PLFABR, by: call}
+- {id: P28, anchor: 'arch/main.md#latency', kind: requirement, text: The path delay of a sample., outcome: placed, items: [PLRAAL], level: pl, container: PLFABR, by: call}
+- {id: P29, anchor: 'arch/main.md#link', kind: requirement, text: The samples cross to the link clock., outcome: placed, items: [PLRAAC], level: pl, container: TONEPL, by: call}
+- {id: P30, anchor: 'arch/main.md#retired', kind: requirement, text: The tone uses the first bus version., outcome: excluded, reason: Rests on a retired ground., retired: bus version 1, by: script}
+- {id: P31, anchor: 'arch/old/withdrawn.md#all', kind: requirement, text: An earlier tone design., outcome: excluded, reason: Withdrawn file., by: script}
+- {id: P32, anchor: 'arch/process.md#reviews', kind: process, text: How the design is reviewed., outcome: excluded, reason: Process material., by: script}
+- {id: P33, anchor: 'arch/process.md#tools', kind: process, text: The tools of the team., outcome: excluded, reason: Process material., by: script}
+- {id: P34, anchor: 'arch/verif/tone_tb.md#checks', kind: verification, text: The test bench compares the tone with the model., outcome: placed, items: [PLRAAA], level: pl, container: TONEPL, by: call, note: Verification content taken up at the PL level.}
+- {id: P35, anchor: 'arch/verif/tone_tb.md#coverage', kind: verification, text: Coverage goals of the tone., outcome: excluded, reason: Micro-architecture of the test bench., by: call}
+- {id: P36, anchor: 'arch/modules/tone.md#pipeline', kind: requirement, text: The tone has three pipeline stages., outcome: excluded, reason: Micro-architecture., by: call}
+- {id: P37, anchor: 'arch/main.md#restart', kind: requirement, text: The tone restarts after a link loss., outcome: placed, items: [PLRAAH], level: pl, container: TONEPL, by: call}
+- {id: P38, anchor: 'arch/main.md#clocks', kind: requirement, text: The clocks of the card., outcome: placed, items: [PRMSMP, PRMBUS], level: system, container: CLKDEV, by: call}
+- {id: P39, anchor: 'arch/rec/0004.md#decision', kind: decision, decision: 'rec 0004', options: 2, text: The levels are read by polling., outcome: excluded, reason: Superseded by the decision on waits in flows., by: call}
+- {id: P40, anchor: 'arch/sw/ral.md#blocks', kind: requirement, text: One access block per register block., outcome: placed, items: [PSRAAA], level: ps, container: RALPSS, by: call}

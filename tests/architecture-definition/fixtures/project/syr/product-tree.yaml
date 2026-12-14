@@ -1,0 +1,10 @@
+# Made-up approved product-tree file of the fixture (the border of SYR): read only by architecture definition (ADA.R5).
+status: approved
+items:
+- {id: CARDSY, kind: element, name: Widget card, soi: true, origin: given, status: approved}
+- {id: PSPROC, kind: element, name: Processing system, origin: given, parent: CARDSY, status: approved}
+- {id: PLFABR, kind: element, name: Programmable logic, origin: given, parent: CARDSY, status: approved}
+- {id: CLKDEV, kind: element, name: Clock device, origin: given, parent: CARDSY, status: approved}
+- {id: HOSTXT, kind: external, name: Host, status: approved}
+- {id: PSPLIF, kind: interface, name: Processor to logic, ends: [PSPROC, PLFABR], status: approved}
+- {id: DATAIF, kind: interface, name: Sample link, ends: [PLFABR, HOSTXT], status: approved}

@@ -1,0 +1,184 @@
+# Made-up product-tree additions of the thread `widget` (specification §2.3): new elements and interfaces, and fields
+# added by identifier to items of the approved file. No project content.
+thread: widget
+fields:
+  PLFABR:
+    resets:
+    - {name: rst_bus, domain: PRMBUS, active: high, synchronous: true, generation: Taken from the reset output of the processing system.}
+    - {name: rst_smp, domain: PRMSMP, active: high, synchronous: true, from: PLFABR.rst_bus, generation: Bridged on entry to the sample domain.}
+  PSPLIF:
+    hsi: {class: full, blocks: [TONE_CFG, GAIN_CFG], apply: immediate, timing: one bus access per write}
+  DATAIF:
+    domains: [PRMSMP, PRMLNK]
+    crossing: {class: asynchronous FIFO, at: PLFABR, derives-from: [PLRAAC]}
+items:
+- {id: PSSOFT, kind: element, name: PS software, level: ps, origin: developed, owner: SWA, parent: PSPROC}
+- id: STORPS
+  kind: element
+  name: Settings store
+  level: ps
+  key: storage
+  class: service
+  origin: developed
+  owner: SWA
+  parent: PSSOFT
+  functions:
+  - {name: save, purpose: Keep the channel gains in the settings area., precondition: The settings area is mounted., completion: The write is confirmed., idempotency: Idempotent., derives-from: [PSRAAC]}
+  - {name: load, purpose: Read the channel gains back from the settings area., precondition: The settings area is mounted., completion: The values are returned., idempotency: Idempotent, no side effect., returns: The stored gains., derives-from: [PSRAAC]}
+- id: LIBRPS
+  kind: element
+  name: Bus access library
+  level: ps
+  key: buslib
+  class: given
+  origin: given
+  parent: PSSOFT
+  functions:
+  - {name: write_word, purpose: Write one word on the processor bus., api: vendor bus library, word write}
+- {id: FLOWPS, kind: element, name: Flow layer, level: ps, key: flows, class: flow-layer, origin: developed, owner: SWA, parent: PSSOFT}
+- {id: RALPSS, kind: element, name: Register access layer, level: ps, key: ral, class: register-access-layer, origin: developed, owner: SWA, parent: PSSOFT}
+- id: TONEPL
+  kind: element
+  name: Tone generator
+  level: pl
+  key: tone
+  origin: developed
+  owner: PLA
+  parent: PLFABR
+  register_list: regs/tone_cfg.yaml
+  clocks:
+  - {domain: PRMSMP, role: datapath, reset: PLFABR.rst_smp, reset_class: control-path, derives-from: [PLRAAA]}
+  - {domain: PRMBUS, role: register interface, reset: PLFABR.rst_bus, reset_class: control-path}
+  crossings:
+  - {between: [PRMBUS, PRMSMP], class: handshake, at: TONEPL, derives-from: [PLRAAB]}
+  modes:
+  - name: lifecycle
+    states: [{name: IDLE, initial: true}, {name: RUN}, {name: DRAIN}]
+    transitions:
+    - {from: IDLE, to: RUN, condition: The enable flag is set.}
+    - {from: RUN, to: DRAIN, condition: The enable flag is cleared., derives-from: [PLRAAG]}
+    - {from: DRAIN, to: IDLE, condition: The last sample has left.}
+    derives-from: [PLRAAG]
+  oracle: {reference: 'ext-ref: reference model of the tone generator', entry: run_tone, error_bound: PRMERR, derives-from: [PLRAAA]}
+  methods:
+  - {name: set_step, purpose: Set the tone step., registers: ['regs/tone_cfg.yaml#TONE_CFG.STEP.INC'], precondition: The tone generator is out of reset., completion: The bus write is acknowledged., idempotency: Idempotent., derives-from: [PLRAAA]}
+  - {name: enable, purpose: Start the tone., registers: ['regs/tone_cfg.yaml#TONE_CFG.CTRL.EN'], precondition: The step is set., completion: The bus write is acknowledged., idempotency: Idempotent., derives-from: [PSRAAB]}
+  - {name: read_status, purpose: Read whether the tone is stable., registers: ['regs/tone_cfg.yaml#TONE_CFG.STATUS.STABLE'], precondition: None., completion: The bus read returns., idempotency: Idempotent, no side effect., returns: The stable flag., derives-from: [PSRAAB]}
+- id: GAINPL
+  kind: element
+  name: Gain stage
+  level: pl
+  key: gain
+  origin: developed
+  owner: PLA
+  parent: PLFABR
+  register_list: regs/gain_cfg.yaml
+  clocks:
+  - {domain: PRMSMP, role: datapath and registers, reset: PLFABR.rst_smp, reset_class: control-path}
+  oracle: {reference: 'ext-ref: reference model of the gain stage', entry: run_gain, error_bound: PRMEGN, derives-from: [PLRAAE]}
+  methods:
+  - {name: set_gain, purpose: Set the gain of one instance., registers: ['regs/gain_cfg.yaml#GAIN_CFG.GAIN.VALUE'], precondition: None., completion: The bus write is acknowledged., idempotency: Idempotent., derives-from: [PLRAAD]}
+  - {name: read_level, purpose: Read the level of one instance., registers: ['regs/gain_cfg.yaml#GAIN_CFG.LEVEL.VALUE'], precondition: None., completion: The bus read returns., idempotency: Idempotent, no side effect., returns: The channel level., derives-from: [PLRAAE]}
+- {id: GAINLL, kind: element, name: Gain stage, left, level: pl, key: gain_l, origin: developed, owner: PLA, parent: PLFABR, instance-of: GAINPL, role: left channel, base_address: '0x1000'}
+- {id: GAINRR, kind: element, name: Gain stage, right, level: pl, key: gain_r, origin: developed, owner: PLA, parent: PLFABR, instance-of: GAINPL, role: right channel, base_address: '0x2000'}
+- {id: XBARPL, kind: element, name: Bus interconnect, level: pl, origin: given, parent: PLFABR}
+- id: HSITNE
+  kind: interface
+  name: Software to tone generator registers
+  level: pl
+  ends: [PSSOFT, TONEPL]
+  domains: [null, PRMBUS]
+  hsi:
+    class: full
+    blocks: [TONE_CFG]
+    apply: immediate
+    timing: one bus access per write
+    registers: ['regs/tone_cfg.yaml#TONE_CFG.STEP', 'regs/tone_cfg.yaml#TONE_CFG.CTRL', 'regs/tone_cfg.yaml#TONE_CFG.STATUS', 'regs/tone_cfg.yaml#TONE_CFG.IDENT']
+    exclusions:
+    - {register: 'regs/tone_cfg.yaml#TONE_CFG.IDENT', reason: No flow of the thread reads the identity of the module., by: ISSPAC}
+  ports:
+    TONEPL:
+      name: s_axil
+      protocol: axi4-lite
+      direction: inout
+      signals: [{name: wdata, direction: in, width: PRMAXW}, {name: rdata, direction: out, width: PRMAXW}]
+- id: HSIGNL
+  kind: interface
+  name: Software to left gain registers
+  level: pl
+  ends: [PSSOFT, GAINLL]
+  hsi:
+    class: full
+    blocks: [GAIN_CFG]
+    apply: immediate
+    timing: one bus access per write
+    registers: ['regs/gain_cfg.yaml#GAIN_CFG.GAIN', 'regs/gain_cfg.yaml#GAIN_CFG.LEVEL']
+  ports:
+    GAINLL:
+      name: s_axil
+      protocol: axi4-lite
+      direction: inout
+      signals: [{name: wdata, direction: in, width: PRMAXW}, {name: rdata, direction: out, width: PRMAXW}]
+- id: HSIGNR
+  kind: interface
+  name: Software to right gain registers
+  level: pl
+  ends: [PSSOFT, GAINRR]
+  hsi:
+    class: full
+    blocks: [GAIN_CFG]
+    apply: immediate
+    timing: one bus access per write
+    registers: ['regs/gain_cfg.yaml#GAIN_CFG.GAIN', 'regs/gain_cfg.yaml#GAIN_CFG.LEVEL']
+  ports:
+    GAINRR:
+      name: s_axil
+      protocol: axi4-lite
+      direction: inout
+      signals: [{name: wdata, direction: in, width: PRMAXW}, {name: rdata, direction: out, width: PRMAXW}]
+- id: HSIXBR
+  kind: interface
+  name: Software to interconnect registers
+  level: pl
+  ends: [PSSOFT, XBARPL]
+  hsi: {class: reference, ext_ref: 'ext-ref: vendor register reference of the bus interconnect'}
+- id: HSIMST
+  kind: interface
+  name: Processor master port
+  ends: [PSSOFT, PLFABR]
+  hsi: {class: none, reason: It carries only the master port of the processor; no register of the thread.}
+- id: TONGNL
+  kind: interface
+  name: Tone stream to left gain
+  level: pl
+  ends: [TONEPL, GAINLL]
+  domains: [PRMSMP, PRMSMP]
+  ports:
+    TONEPL: {name: m_tone_l, protocol: axi4-stream, direction: out, signals: [{name: tdata, direction: out, width: PRMSWD, format: signed}]}
+    GAINLL: {name: s_in, protocol: axi4-stream, direction: in, signals: [{name: tdata, direction: in, width: PRMSWD, format: signed}]}
+- id: TONGNR
+  kind: interface
+  name: Tone stream to right gain
+  level: pl
+  ends: [TONEPL, GAINRR]
+  domains: [PRMSMP, PRMSMP]
+  ports:
+    TONEPL: {name: m_tone_r, protocol: axi4-stream, direction: out, signals: [{name: tdata, direction: out, width: PRMSWD, format: signed}]}
+    GAINRR: {name: s_in, protocol: axi4-stream, direction: in, signals: [{name: tdata, direction: in, width: PRMSWD, format: signed}]}
+- id: GNLHST
+  kind: interface
+  name: Left channel to host
+  level: pl
+  ends: [GAINLL, HOSTXT]
+  domains: [PRMSMP, PRMLNK]
+  crossing: {class: asynchronous FIFO, at: GAINLL, derives-from: [PLRAAC]}
+  ports:
+    GAINLL: {name: m_out, protocol: axi4-stream, direction: out, signals: [{name: tdata, direction: out, width: PRMSWD, format: signed}]}
+- id: GNRXBR
+  kind: interface
+  name: Right channel to interconnect
+  level: pl
+  ends: [GAINRR, XBARPL]
+  domains: [PRMSMP, PRMSMP]
+  ports:
+    GAINRR: {name: m_out, protocol: axi4-stream, direction: out, signals: [{name: tdata, direction: out, width: PRMSWD, format: signed}]}

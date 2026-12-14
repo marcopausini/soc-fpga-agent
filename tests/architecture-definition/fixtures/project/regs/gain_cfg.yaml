@@ -1,0 +1,15 @@
+# Made-up register list of the fixture (reg-assist form): the gain stage, one block per instance at its base address.
+block:
+  name: GAIN_CFG
+  description: Gain stage of the fixture
+  registers:
+    - name: GAIN
+      options: {addressOffset: 0x0, size: 32, access: RW}
+      fields:
+        - name: VALUE
+          options: {bitOffset: 0, bitWidth: 4, access: RW}
+    - name: LEVEL
+      options: {addressOffset: 0x4, size: 32, access: RO}
+      fields:
+        - name: VALUE
+          options: {bitOffset: 0, bitWidth: 16, access: RO}
