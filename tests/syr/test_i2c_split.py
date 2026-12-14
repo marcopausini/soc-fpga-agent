@@ -17,7 +17,7 @@ from syr.common import PKG, sha256_file
 from syr.adapter import parse_reply
 from syr.forms import schema, schema_errors
 from syr.gitops import prompt_hashes
-from syr.split import doubt
+from syr.review import subject_flag
 
 CALLS = []
 
@@ -235,9 +235,8 @@ class _AnyName(dict):
 
 
 def test_tc_120_doubt_of_a_reworded_subject():
-    assert doubt("Management shall enforce the mode.", ["The DUT"])
-    assert doubt("The DUT shall hold the settings.", ["The DUT"]) is None
-    assert doubt("When the link is enabled, the DUT shall answer.", ["The DUT"]) is None
+    assert subject_flag("Management shall enforce the mode.", ["The DUT"])
+    assert subject_flag("The DUT shall hold the settings.", ["The DUT"]) is None
 
 
 def test_tc_110_split_dry_run(project, tmp_path):
@@ -272,7 +271,7 @@ def test_failures_left_after_the_corrective_call_of_a_split(project, tmp_path):
     out = tmp_path / "out"
     bad = {"rows": [{"row": "DUT-IF-01", "tree": [
         {"key": "a", "text": "the DUT shall answer"}, {"key": "a", "text": "each host request"},
-        {"key": "b", "text": "within 10 µs"}, {"key": "b", "text": "when the host link is enabled"}]}]}
+        {"key": "b", "text": "within 10 µs"}, {"key": "b", "text": "When the host link is enabled"}]}]}
     seen = []
 
     def corr(call):

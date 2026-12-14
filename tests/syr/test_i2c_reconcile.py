@@ -200,6 +200,8 @@ def test_tc_124_one_finding_of_each_mark(project, tmp_path):
     rec = unit_yaml(project, "reconcile", "2.1")
     assert [f["issue"] for f in rec["findings"]] == [i["iss"] for i in its]
     assert rec["findings"][0]["options"][0] == {"key": "a", "text": "Keep the row.", "effect": "close"}
+    page = (out / "syr/review/items-2.1.md").read_text(encoding="utf-8")  # the gate's page, by `syr.review`
+    assert all(f"Question f{k}?" in page for k in range(1, 8))
 
 
 def test_tc_125_equal_findings(project, tmp_path):
@@ -233,6 +235,9 @@ def test_tc_125_equal_findings(project, tmp_path):
 
 def test_tc_126_fields(project, tmp_path):
     out = ready(project, tmp_path)
+    add_yaml(project, out, "syr/rulings.yaml", lambda d: d.update(rulings=[  # the ruling the rationale quotes
+        {"id": "R1", "gate": "items-2.1", "question": "Q1", "items": [IF01], "answer": "Measured at the pin.",
+         "date": "2026-01-10", "applied": "recorded"}]))
     st = project.store(out)
     n = nodes(row(st, "DUT-IF-01"))
     rows = fields_for(st, "2.1", **{

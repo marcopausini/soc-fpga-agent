@@ -11,8 +11,8 @@ SYRA.R177: a reply that passes its checks is written: the tree of each row under
 identifier mapped from its key (for a node without `key`, its path in the tree, such as `1.2`) and a `source` that
 anchors its `when` and its `text` in the row's requirement cell (role `requirement-table-row`), and the parts of the
 cell that state no obligation under `no_obligation`.
-SYRA.R120: the reading of a node (`packet.reading`). SYRA.R122: `doubt()`, the flag of a `reworded` text whose subject
-does not open with a name of `system_names`, for the review page.
+SYRA.R120: the reading of a node (`packet.reading`, that is `review.reading`). SYRA.R122: the flag of a `reworded`
+text is the review page's (`review.subject_flag`).
 SYRA.R222: a row named by `--rows` whose tree is `draft` or `rejected` is split again (`resplit()`).
 Checks after the call: `call.split`, then `graph.schema`, `graph.verbatim`, `graph.condition`, `graph.number`,
 `graph.id` on the files as staged; one corrective call (SYRA.R105); the failures left become issues (SYRA.R216).
@@ -37,19 +37,6 @@ from syr.ids import new_ids
 STAGE = "split"
 GRAPH_CHECKS = ("graph.schema", "graph.verbatim", "graph.condition", "graph.number", "graph.id")
 reading = P.reading
-
-
-def doubt(text, system_names):
-    """SYRA.R122: the doubt of a `reworded` text whose subject, the words before its first "shall", does not open with
-    a name of `system_names` (M-7 interim, finding M18); None where it opens with one. A leading condition clause
-    ("When …,", "While …,", "If …,", "Where …,") is not read as the subject."""
-    m = re.search(r"\bshall\b", text or "")
-    subject = (text[:m.start()] if m else text or "").strip()
-    if re.match(r"(?i)(when|while|if|where)\b", subject) and "," in subject:
-        subject = subject.rsplit(",", 1)[1].strip()
-    if any(subject.lower().startswith(n.lower()) for n in system_names):
-        return None
-    return f"the subject \"{subject}\" does not open with a name of the system ({', '.join(system_names)}) (SYRA.R122)"
 
 
 def _slug(s):

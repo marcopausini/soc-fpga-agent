@@ -13,10 +13,11 @@ SYRA.R129 (a finding equal to an issue already in the issue file: no new issue, 
 Checks after the call: `call.reconcile` and the graph checks of `GRAPH_CHECKS`; one corrective call (SYRA.R105), whose
 change of the type of an item is not taken (SYRA.R22); the failures left become issues (SYRA.R216).
 SYRA.R173: the unit that completes the run of every unit of a chapter whose graph file `earlier.graphs` names removes
-that file in its commit, its identifiers written to `reserved.yaml`.
+that file in its commit, its identifiers written to `reserved.yaml` (`earlier.chapter_done`).
 
 One driver event per unit (§1 Terms): its project files are staged and written, and in a project run committed, at
-its end; the review page of its gate is written by `syr.review.write_gate(ctx, gate)`, where that module is built.
+its end; the review page of its gate is written by `syr.review.write_gate(store, record, run)`, its record built from
+the unit record (`gate_record()`).
 
 The unit record `unit.yaml` of the run folder holds, by script, what the review page of the gate needs and no graph
 file holds (`unit_record()` reads it): per finding its issue number and item, its quotes, question, options with
@@ -38,11 +39,11 @@ from pathlib import Path
 
 from syr import packet as P
 from syr.adapter import Call, merge_by_key, message
-from syr.callrun import (Writer, check_issues, failures_for_corrective, note, packet_passages, relevant, run_named,
+from syr.callrun import (Writer, check_issues, failures_for_corrective, packet_passages, relevant, run_named,
                          type_guard, unit_context)
 from syr.common import Refused, collapse, dump_yaml, load_yaml, write
-from syr.forms import ids_in, schema
-from syr.ids import new_ids, reserve
+from syr.forms import schema
+from syr.ids import new_ids
 from syr.issues import table_line
 
 GRAPH_CHECKS = ("graph.schema", "graph.vocabulary", "graph.link-kind", "graph.dangling", "graph.quote",
@@ -139,25 +140,64 @@ def run_unit(ctx, kind, section, totals):
             write_propose(ctx, run, ad, call, section, reply, reqkey)
         post = P.Project(store)
         run.finish(kind, P.unit_inputs_sig(post, post.unit(section), run), [run.dir / "unit.yaml"])
-        review_hook(ctx, f"{'items' if kind == 'reconcile' else 'proposals'}-{section}")
+        review_hook(ctx, run, kind, section)
 
 
-def review_hook(ctx, gate):
-    """The views and the review page of the gate, written in the unit's event by `syr.review.write_gate(ctx, gate)`
-    where that module is built (§3.4); listed as information where it is not."""
-    import importlib
-    try:
-        review = importlib.import_module("syr.review")
-    except ModuleNotFoundError as e:
-        if e.name not in ("syr.review",):
-            raise
-        note(ctx, f"review page of gate {gate}: not written: module syr.review not built")
-        return
-    fn = getattr(review, "write_gate", None)
-    if fn is None:
-        note(ctx, f"review page of gate {gate}: not written: syr.review has no write_gate(ctx, gate)")
-        return
-    fn(ctx, gate)
+def chapter_complete(ctx, kind, section):
+    """The chapter whose units, the skipped aside, are all run once this unit is (the unit's own run counted done),
+    or None."""
+    chapter = section.split(".")[0]
+    model = P.Project(ctx.store)
+    units = [u for u in model.units() if (u.section == chapter or u.section.startswith(chapter + ".")) and not u.skip]
+    if units and all(u.section == section or unit_done(ctx.cfg, kind, u.section) for u in units):
+        return chapter
+    return None
+
+
+def gate_record(ctx, kind, section, rec):
+    """The record of the unit's gate in the form of `syr.review` (its module docstring), from the unit record."""
+    model = P.Project(ctx.store)
+    u = model.unit(section)
+    out = {"gate": f"{'items' if kind == 'reconcile' else 'proposals'}-{section}", "unit": section,
+           "packet_rows": u.row_ids()}
+    first = []
+    for _, r in u.rows:  # SYRA.R210: rows citing no section of the map whose first unit holding them is this one
+        if model.cited(r):
+            continue
+        holder = next((x.section for x in model.units() if not x.skip and r["id"] in x.row_ids()), None)
+        if holder == section:
+            first.append(r["id"])
+    out["first_rows"] = first
+    if kind == "reconcile":
+        out["findings"] = [{"issue": f["issue"], "question": f.get("question") or "",
+                            "options": [{k: o.get(k) for k in ("key", "text", "effect")} for o in f.get("options") or []],
+                            "recommendation": f.get("recommendation"), "reason": f.get("reason") or ""}
+                           for f in rec.get("findings") or []]
+        answered = []
+        for f in rec.get("repeats") or []:
+            if not f.get("answered"):
+                continue
+            qs = [a for a in (quote_anchor(model, u, q) for q in f.get("quotes") or []) if a]
+            answered.append({"issue": f["issue"], "mark": f.get("mark"),
+                             "quotes": [{"section": a["section"], "exact": a["exact"]} for a in qs]})
+        out["answered"] = answered
+        out["areas"] = [{"row": a["row"], "area": a["area"]} for a in rec.get("area_questions") or []]
+        out["closes"] = [{"issue": e["iss"], "reason": e.get("reason") or ""} for e in rec.get("earlier_issues") or []
+                         if e.get("action") == "close"]
+    else:
+        out["proposals"] = [{"id": p["id"], "reason": p.get("reason") or ""} for p in rec.get("proposals") or []]
+    chapter = chapter_complete(ctx, kind, section)
+    if chapter is not None:  # SYRA.R38, SYRA.R179: at the gate of the last unit run of the chapter
+        out["chapter"] = chapter
+    return out
+
+
+def review_hook(ctx, run, kind, section):
+    """The views and the review page of the unit's gate, written in the unit's event by
+    `syr.review.write_gate(store, record, run)` (§3.4), from the gate record built from the unit record."""
+    from syr import review
+    rec = load_yaml(run.dir / "unit.yaml") or {}
+    review.write_gate(ctx.store, gate_record(ctx, kind, section, rec), run)
 
 
 # ------------------------------------------------------------------ the reply
@@ -452,26 +492,14 @@ def write_reconcile(ctx, run, ad, call, section, reply, reqkey):
 
 
 def earlier_graphs_done(ctx, model, section):
-    """SYRA.R173: when this unit completes the run of every unit of a chapter whose graph file `earlier.graphs`
-    names, that file removed in this unit's event and its identifiers written to `reserved.yaml`."""
-    store = ctx.store
+    """SYRA.R173: when this unit completes the run of every unit of its chapter, the chapter's earlier graph files
+    removed in this unit's event and their identifiers reserved (`earlier.chapter_done`)."""
+    from syr import earlier
     chapter = section.split(".")[0]
-    for g in (ctx.cfg.get("earlier") or {}).get("graphs") or []:
-        if str(g.get("chapter")) != chapter or not store.exists(g["file"]):
-            continue
-        model = P.Project(store)
-        units = [u for u in model.units() if (u.section == chapter or u.section.startswith(chapter + ".")) and not u.skip]
-        if not all(u.section == section or unit_done(ctx.cfg, "reconcile", u.section) for u in units):
-            continue
-        held = set()
-        for rel in store.graph_files():
-            if store.exists(rel):
-                held |= set(ids_in(store.read_yaml(rel)))
-        held |= {p["id"] for p in model.passages}
-        gone = [(i, g["file"]) for i in dict.fromkeys(ids_in(store.read_yaml(g["file"]))) if i not in held]
-        reserve(store, gone, datetime.date.today().isoformat())
-        store.remove(g["file"])
-        ctx.info(f"{g['file']}: every unit of chapter {chapter} run: removed, {len(gone)} identifiers reserved (SYRA.R173)")
+    if not earlier.graphs_of_chapter(ctx.cfg, chapter) or chapter_complete(ctx, "reconcile", section) is None:
+        return
+    for line in earlier.chapter_done(ctx.store, chapter, datetime.date.today().isoformat()):
+        ctx.info(line)
 
 
 def unit_done(cfg, kind, section):

@@ -56,18 +56,10 @@ def write_input(run_dir, name, text):
 
 
 def reading(path):
-    """SYRA.R120: the reading of a node from its path (the nodes from the top down to it): the `when` values of the
-    nodes of the path, in order, then their `text` values, in order, joined by one space; where a node of the path
-    carries `reworded`, the reworded text of the deepest such node stands for the path down to it, and the `when`
-    and `text` values of the nodes below it follow as above (M-2 interim, finding M13)."""
-    path = list(path)
-    d = max((i for i, n in enumerate(path) if n.get("reworded")), default=None)
-    head, rest = ([path[d]["reworded"]], path[d + 1:]) if d is not None else ([], path)
-    whens = [n["when"] for n in rest if n.get("when")]
-    texts = [n["text"] for n in rest if n.get("text")]
-    if d is not None:
-        return " ".join([*whens, *head, *texts])
-    return " ".join([*whens, *texts])
+    """SYRA.R120: the reading of a node from its path (the nodes from the top down to it); one rule for the calls and
+    the review page: `syr.review.reading`."""
+    from syr.review import reading as rule
+    return rule(path)
 
 
 def tree_paths(tree):

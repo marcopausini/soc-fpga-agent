@@ -6,7 +6,7 @@ fake replies of the calls, and reads of the graph files.
 `control`, `io`, `power`, `none` (the live rows by the area of their first cited section, the withdrawn row
 `rejected`), `parameters` and `issues` (the stub issue ISS-14 on section 1.2); `reserved.yaml` with the
 identifiers of the sentence children of the removed flat graph. The files of `earlier.replace` are removed, as the
-import removes them, and `adopt.graph` is taken out of the configuration (its file is one of them). Committed on
+import removes them (`adopt.graph` names one of them: an `adopt` file may be absent at a command's start). Committed on
 branch `run`, so that a project run passes the guard of SYRA.R188.
 """
 import shutil
@@ -25,7 +25,6 @@ def imported(project, commit=True):
         p = project.path(rel)
         if p.exists():
             p.unlink()
-    project.edit_config(lambda c: c["adopt"].pop("graph", None))
     p = project.path("syr/issues.md")
     p.write_text(p.read_text(encoding="utf-8") + "| ISS-14 | Section 1.2 is a stub. `section 1.2` | import | project authority | open | |\n",
                  encoding="utf-8")

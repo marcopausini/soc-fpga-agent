@@ -50,6 +50,8 @@ def test_tc_127_propose(project, tmp_path):
     assert props[0]["uses"] == ["DRD9MQ"] and props[1]["element"] == "IFHOST"
     rec = yaml.safe_load((project.calls / "propose" / "2.1" / "unit.yaml").read_text(encoding="utf-8"))
     assert [(p["id"], p["reason"]) for p in rec["proposals"]] == [(p["id"], q["reason"]) for p, q in zip(props, PROPOSALS)]
+    page = (out / "syr/review/proposals-2.1.md").read_text(encoding="utf-8")  # their reasons on the review page
+    assert all(q["reason"] in page for q in PROPOSALS)
 
 
 def _snapshot(root, skip=()):
@@ -119,7 +121,8 @@ def test_tc_140_commits_of_split_sets_and_units(project):
         assert f"Syr-Prompt: {model}.md {ph[model + '.md']}" in msg
     assert cs[0][2] == ["syr/graph/io.yaml"]  # the first set: DUT-IF-01, DUT-IF-02, both of io
     assert cs[1][2] == ["syr/graph/io.yaml"]  # DUT-IF-03, DUT-IF-06, both of io
-    assert cs[2][2] == ["syr/graph/io.yaml"] and cs[3][2] == ["syr/graph/io.yaml"]  # the fields of the units' rows
+    for k, s in ((2, "2.1"), (3, "2.2")):  # the fields of the units' rows, the gate's review page and the views
+        assert cs[k][2] == ["syr/graph/io.yaml", f"syr/review/items-{s}.md", f"syr/review/items-{s}.yaml", "syr/views.md"]
     assert [m.splitlines()[0] for _, m, _ in cs] == ["syr split: split set DUT-IF-01", "syr split: split set DUT-IF-03",
                                                      "syr reconcile: reconcile unit 2.1", "syr reconcile: reconcile unit 2.2"]
     assert row(project.store(), "DUT-IF-06")["tree"]
