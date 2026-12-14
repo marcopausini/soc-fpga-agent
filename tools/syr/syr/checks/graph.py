@@ -16,8 +16,9 @@ Readings of this build (named in the report of I2b):
   passage index where it is of that version, else the source parsed); where the header names another version, each
   quote not found is listed as changed or vanished (SYRA.R63);
 - `graph.condition`: the source sentence of a quote is the sentence of its passage (of its cell, for a table row) that
-  holds the quote or that the quote holds; its condition clause opens at "When", "While", "If" or "Where" (any case;
-  a lower-case "where" inside a sentence is not read as one) and runs to the next comma or the sentence end; the text
+  holds the quote or that the quote holds; its condition clause is one that opens the sentence: the sentence's first
+  word is "When", "While", "If" or "Where", as written (capitalised); a keyword elsewhere in the sentence is not read
+  as its condition clause; the clause runs to the next comma or the sentence end; the text
   fails when it lacks the clause's keyword or a number or identifier of the clause;
 - `graph.number`: a number is a run of digits (with `.` or `,` groups, or `0x…`) not inside a word; an identifier is a
   word of letters and digits joined by `_` or `-` that holds an upper-case letter and a digit or an `_`; "its row or
@@ -51,7 +52,7 @@ KIND_NAME = {F.ROW: "stated requirement", F.CHILD: "child", F.REWORDED: "reworde
              F.OLD: "old node", F.PARAMETER: "parameter", F.ISSUE: "issue item"}
 TBX = re.compile(r"\b(TBD|TBR)\b")
 EARS = re.compile(r"^\s*(While|When|Where|If)\b")
-COND = re.compile(r"\b(when|while|if|where)\b", re.I)
+COND = re.compile(r"^\s*(When|While|If|Where)\b")
 NUM = re.compile(r"(?<![A-Za-z0-9_.\-])(?:0x[0-9A-Fa-f]+|\d+(?:[.,]\d+)*)")
 WORDISH = re.compile(r"(?<![A-Za-z0-9_\-])[A-Za-z0-9]+(?:[_\-][A-Za-z0-9]+)+(?![A-Za-z0-9_\-])")
 
@@ -489,13 +490,11 @@ def quoted(ctx, it):
 
 def clause(sentence):
     """(keyword, clause) of the condition clause of a sentence, or None."""
-    for m in COND.finditer(sentence):
-        kw = m.group(1)
-        if kw == "where" and m.start() > 0:
-            continue
-        end = sentence.find(",", m.end())
-        return kw.lower(), sentence[m.start(): end if end > 0 else len(sentence)]
-    return None
+    m = COND.match(sentence)
+    if not m:
+        return None
+    end = sentence.find(",", m.end())
+    return m.group(1).lower(), sentence[m.start(1): end if end > 0 else len(sentence)]
 
 
 def reworded_texts(v):

@@ -27,8 +27,10 @@ a row by `sid` or identifier, or a passage by identifier, and `exact`), `questio
 `recommendation`, `reason`, optional `reworded`. Its answers file: a Markdown table whose rows give a finding and
 the key of the option chosen (`| F1 | a |`).
 """
+import re
+
 from syr import forms, issues
-from syr.common import collapse
+from syr.common import Refused, collapse
 from syr.forms import ID_PATTERN, SUBTYPE_OF_MARK, ids_in
 from syr.ids import PASSAGES, reserve
 
@@ -39,19 +41,54 @@ def graphs_of_chapter(cfg, chapter):
     return [g["file"] for g in (cfg.get("earlier") or {}).get("graphs") or [] if str(g["chapter"]) == str(chapter)]
 
 
-def _held_now(store):
-    """The identifiers that the passage index and the configured graph files hold, as staged."""
+def _is_yaml(rel):
+    return str(rel).endswith((".yaml", ".yml"))
+
+
+def _read_yaml_file(store, rel, role):
+    """The parsed document of a YAML file named by `earlier.replace` or `earlier.graphs`; a file that does not parse is
+    refused by name (exit 1), never a traceback."""
+    try:
+        return store.read_yaml(rel)
+    except Exception as e:  # noqa: BLE001 - any read or parse error of the file is a refusal naming it
+        why = " ".join(str(e).split())[:200]
+        raise Refused(f"{role}: {rel} does not parse as YAML ({type(e).__name__}: {why}); nothing written",
+                      [f"file {rel}"]) from None
+
+
+def _file_ids(store, rel, role):
+    """The identifiers a file of `earlier.replace` or `earlier.graphs` holds: only a `.yaml` or `.yml` file is read (every
+    `id` value at any depth that is an identifier; a scalar or list document included); any other file holds none read."""
+    if not _is_yaml(rel):
+        return []
+    return ids_in(_read_yaml_file(store, rel, role))
+
+
+def _held_now(store, leaving=()):
+    """The identifiers that a new file holds (SYRA.R170): every file the project holds after the import, in the working
+    files as staged: the passage index, the configured graph files (areas, parameters, issues), the product-tree file,
+    the files of `namespace` and of `earlier.graphs`, but not `leaving`, the files being removed."""
+    cfg = store.cfg
+    leaving = {str(x) for x in leaving}
+    files = [PASSAGES, *store.graph_files(), cfg["tree"]]
+    for g in cfg.get("namespace") or []:
+        files += store.glob(g)
+    files += [g["file"] for g in (cfg.get("earlier") or {}).get("graphs") or []]
     held = set()
-    for rel in [PASSAGES, *store.graph_files()]:
-        if store.exists(rel):
+    for rel in dict.fromkeys(files):
+        if rel in leaving or not store.exists(rel):
+            continue
+        try:
             held |= set(ids_in(store.read_yaml(rel)))
+        except Exception:  # noqa: BLE001 - a file that does not parse holds no identifier that can be read
+            continue
     return held
 
 
-def _reserve_file(store, rel, date):
-    data = store.read_yaml(rel)
-    held = _held_now(store)
-    pairs = [(i, rel) for i in ids_in(data) if ID_PATTERN.fullmatch(i) and i not in held]
+def _reserve_file(store, rel, date, leaving=()):
+    ids = _file_ids(store, rel, "earlier")
+    held = _held_now(store, leaving=[rel, *leaving])
+    pairs = [(i, rel) for i in dict.fromkeys(ids) if ID_PATTERN.fullmatch(i) and i not in held]
     return reserve(store, pairs, date)
 
 
@@ -59,12 +96,14 @@ def _reserve_file(store, rel, date):
 
 
 def remove_replaced(store, date):
-    """SYRA.R170: remove each file of `earlier.replace` and reserve its identifiers that no new file holds."""
+    """SYRA.R170: remove each file of `earlier.replace` and reserve its identifiers that no new file holds; the
+    identifiers are read only from a `.yaml` or `.yml` file, any other file is removed with none read."""
     out = []
-    for rel in (store.cfg.get("earlier") or {}).get("replace") or []:
+    names = (store.cfg.get("earlier") or {}).get("replace") or []
+    for rel in names:
         if not store.exists(rel):
             continue
-        added = _reserve_file(store, rel, date)
+        added = _reserve_file(store, rel, date, leaving=names)
         store.remove(rel)
         out.append(f"{rel} removed (SYRA.R170); {len(added)} identifiers reserved")
     return out
@@ -136,7 +175,10 @@ class _Rows:
         for rel in [n for n in names if n]:
             if not store.exists(rel):
                 continue
-            d = store.read_yaml(rel) or {}
+            if not _is_yaml(rel):
+                continue
+            d = _read_yaml_file(store, rel, "earlier")
+            d = d if isinstance(d, dict) else {}
             for it in d.get("items") or []:
                 if isinstance(it, dict) and it.get("id"):
                     self.earlier[str(it["id"])] = it
@@ -147,6 +189,9 @@ class _Rows:
         ref = str(ref)
         if ref in self.by_sid:
             return self.by_sid[ref]
+        child = re.fullmatch(r"(.+)/\d+", ref)  # SYRA.R219: a sentence child `<sid>/<n>` counts as its row
+        if child and child.group(1) in self.by_sid:
+            return self.by_sid[child.group(1)]
         if self.g.kind(ref) == forms.ROW:
             return ref
         if self.children.get(ref) in self.by_sid:

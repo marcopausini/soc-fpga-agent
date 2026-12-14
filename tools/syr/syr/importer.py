@@ -343,7 +343,9 @@ class Import:
         self.reserve_adopted(a_stated, a_params)
         self.write_issues(ps, tables)
         self.write_graph_files()
+        before = len(self.issue_items)
         self.call_earlier()
+        self.count_issue_items(len(self.issue_items) - before)
         self.ids.save()
 
     def write_passages(self, ps, old_index):
@@ -623,6 +625,13 @@ class Import:
         old = self.old.get(rel_i) or {}
         g = {"header": F.header(self.cfg, (old.get("header") or {}).get("status") or "draft"), "issues": self.issue_items}
         self.store.write_yaml(rel_i, g)
+
+    def count_issue_items(self, earlier):
+        """The summary count of issue items (SYRA.R219): every item the issue file holds after the import; where earlier
+        findings were imported, their number apart."""
+        total = len(self.issue_items)
+        self.counts["issue items"] = (f"{total} ({total - earlier} of the import, {earlier} earlier findings)" if earlier
+                                      else total)
 
     def call_earlier(self):
         """§3.9 (SYRA.R170, SYRA.R172, SYRA.R219): the function `EARLIER_HOOK` of I2d's `syr.earlier`, given this import."""

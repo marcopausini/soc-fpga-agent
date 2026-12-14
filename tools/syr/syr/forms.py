@@ -142,14 +142,16 @@ def walk_graph(g, schema_name="graph"):
 
 
 def ids_in(data):
-    """Every value of an `id` field anywhere in a YAML structure, as strings, in document order."""
+    """Every value of an `id` field anywhere in a YAML structure that is an identifier (SYRA.R183: six characters from
+    `A`-`Z` and `2`-`9`), as strings, in document order; any other `id` value (`ev`, `count`) is not one."""
     out = []
 
     def visit(x):
         if isinstance(x, dict):
             for k, v in x.items():
                 if k == "id" and isinstance(v, (str, int)):
-                    out.append(str(v))
+                    if ID_PATTERN.fullmatch(str(v)):
+                        out.append(str(v))
                 else:
                     visit(v)
         elif isinstance(x, list):
