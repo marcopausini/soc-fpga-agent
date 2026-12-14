@@ -292,6 +292,15 @@ def _type(t):
     return TYPE_WORDS.get(str(t).strip().lower(), str(t).strip()) if t else t
 
 
+def _no_nulls(v):
+    """SYRA.R178: a field of a reply entry whose value is null is left out of the graph file."""
+    if isinstance(v, list):
+        return [_no_nulls(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _no_nulls(x) for k, x in v.items() if x is not None}
+    return v
+
+
 def set_fields(item, e, node):
     """SYRA.R178: the fields of a row or node from its entry of the reply."""
     for f in ("type", "verification"):
@@ -300,7 +309,7 @@ def set_fields(item, e, node):
     for f in ("uses", "element", "ext-ref", "note") + (("rationale",) if node else ()):
         if f in e:
             if e[f]:
-                item[f] = list(map(str, e[f])) if f == "uses" else e[f]
+                item[f] = list(map(str, e[f])) if f == "uses" else _no_nulls(e[f])
             else:
                 item.pop(f, None)
 
