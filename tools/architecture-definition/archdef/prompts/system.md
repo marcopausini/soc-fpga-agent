@@ -7,7 +7,7 @@ Rules of every call:
 - Cite a passage by its passage identifier and an item by its identifier, as the inputs give them. Never invent an
   identifier: a new item has a `key` of your choosing, unique in your reply, and other entries of your reply refer to
   it as `key:<key>`.
-- A source anchor is `{passage: <passage id>, exact: <text copied from that passage>}`; the driver writes the rest.
+- A source anchor is an entry with two keys, `passage: <passage id>` and `exact: '<text copied from that passage>'` (quoted, as every text value); the driver writes the rest.
 - Write only the kinds the task asks for, in their forms. Stay within the reply bound the task states.
 - You propose; you never approve an item or decide a doubt. Where the inputs do not settle a choice, write a doubt
   with its options and your recommendation.
