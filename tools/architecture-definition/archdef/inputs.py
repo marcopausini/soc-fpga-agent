@@ -26,7 +26,9 @@ the passage of the anchor's section whose text holds its exact text (ADA.R29).
 
 Gating (ADA.R15): in a project run, an item of a unit of the thread that is not `approved` (proposals that answer a
 request of this capability apart) stops the adapter with exit 1 before any call, listing the items. In evaluation
-mode the items keep their status.
+mode the items keep their status. A row or statement part rejected at its items gate was gated and is not an input of
+the thread: in both modes it is left out of the form, with what lies under it, and listed with its row in the
+manifest (`left out`) and the command's output (CA-17).
 
 Provenance: `trial/syr_input.py` (one reader per form, one writer; `PilotAdapter`: the anchors computed in the row's
 cell, the subtype by mark, the parameter names joined, the review page's recommendations and withheld items),
@@ -662,8 +664,11 @@ def walk(nodes):
         yield from walk(n.get("children"))
 
 
-def build(rec, cfg):
-    """The input form of the thread from the neutral records."""
+def build(rec, cfg, left=None):
+    """The input form of the thread from the neutral records. A row or statement part rejected at its items gate of
+    `SYR` is not an input of the thread (ADA.R15, AD §1 inputs "gated in `SYR`"; SYR §4.5 `rejected`, "Not kept"): it is
+    left out, with what lies under it, and listed in `left` with its row (CA-17), so that nothing is dropped silently."""
+    left = [] if left is None else left
     th = cfg["thread"]
     units = [str(u) for u in th.get("units") or []]
     wanted = set(th.get("requirements") or [])
@@ -683,12 +688,15 @@ def build(rec, cfg):
                 continue
             if not wanted and not any(unit_of.get(s.get("passage")) in units for s in src):
                 continue
+            if r.get("status") == "rejected":
+                left.extend(left_out(r, n, "rejected") for n in [r, *walk(r.get("tree"))])
+                continue
             row = {k: copy.deepcopy(r[k]) for k in ROW_KEYS if r.get(k) not in (None, [], "")}
             if row.get("status") == "approved":
                 row.pop("status")
             row["source"] = src
             if r.get("tree"):
-                row["tree"] = [node_out(n, anchors) for n in r["tree"]]
+                row["tree"] = [node_out(n, anchors, r, left) for n in r["tree"] if keep(n, r, left)]
             used |= set(r.get("uses") or [])
             cited |= {s.get("passage") for s in src}
             for n in walk(row.get("tree")):
@@ -742,13 +750,31 @@ def build(rec, cfg):
             "issues": issues, "parameters": params, "passages": pas}
 
 
-def node_out(n, anchors):
+def left_out(r, n, why):
+    """An item left out of the input form, with its row (CA-17)."""
+    return {"id": n["id"], "row": r["id"], "sid": r.get("sid"), "status": n.get("status") or f"{why} (its row)"}
+
+
+def keep(n, r, left):
+    """False for a statement part rejected at its items gate of `SYR`, which is listed in `left` with what lies under
+    it (CA-17)."""
+    if n.get("status") != "rejected":
+        return True
+    left.extend(left_out(r, x, "rejected") if x is n else
+                {**left_out(r, x, "rejected"), "status": x.get("status") or "under a rejected statement part"}
+                for x in [n, *walk(n.get("children"))])
+    return False
+
+
+def node_out(n, anchors, r=None, left=None):
     out = {k: copy.deepcopy(n[k]) for k in NODE_KEYS if n.get(k) not in (None, [], "")}
     if out.get("status") == "approved":
         out.pop("status")
     out["source"] = anchors(n.get("source"))
-    if n.get("children"):
-        out["children"] = [node_out(c, anchors) for c in n["children"]]
+    left = [] if left is None else left
+    kids = [c for c in n.get("children") or [] if r is None or keep(c, r, left)]
+    if kids:
+        out["children"] = [node_out(c, anchors, r, left) for c in kids]
     return out
 
 
@@ -791,7 +817,8 @@ def run(cfg, store, project_run):
     else:
         reader = READERS[rd](cfg, cfg.project)
     rec = reader.read()
-    form = build(rec, cfg)
+    left = []
+    form = build(rec, cfg, left)
     errs = schema_errors(form, "input")
     if errs:
         raise Refused("input adapter: the input form fails its schema: " +
@@ -806,13 +833,15 @@ def run(cfg, store, project_run):
                     f"# Input form of the system level, written by `archdef inputs` (reader {rd}). Never edit.\n"
                     + dump_yaml(form))
     man = {"reader": rd, "read": dict(sorted(reader.read_files.items()))}
+    if left:
+        man["left out"] = left                     # rejected at their items gate of SYR: not inputs (CA-17)
     summary = reader.summary() if hasattr(reader, "summary") else {}
     if rd == "pilot":
         man["map"] = dict(sorted(reader.ids.map.items()))
         man["summary"] = {"identifiers": len(reader.ids.map),
                           **{k: v for k, v in summary.items() if not k.startswith("identifiers")}}
     b = store.write(lay.manifest(), dump_yaml(man))
-    return form, [a, b], summary
+    return form, [a, b], summary, left
 
 
 def summary_line(summary):

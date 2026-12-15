@@ -223,12 +223,15 @@ def cmd_inputs(a):
     if fails:
         raise Stop("configuration check failed (ADA.R11, ADA.R8):\n  " + "\n  ".join(fails))
     store = Store(a.project, cfg, a.out)
-    form, paths, summary = IN.run(cfg, store, project_run=a.out is None and not a.evaluation)
+    form, paths, summary, left = IN.run(cfg, store, project_run=a.out is None and not a.evaluation)
     n = sum(len(x["rows"]) for x in form["areas"])
     print(f"wrote the input form: {n} stated requirements, {len(form['issues'])} issues, "
           f"{len(form['parameters'])} parameters, {len(form['passages'])} passage records (reader {cfg['syr']['reader']})")
     if summary:
         print(f"reader {cfg['syr']['reader']}: {IN.summary_line(summary)}; details in the manifest")
+    if left:                                           # CA-17: nothing left out silently
+        print(f"{len(left)} items rejected at their items gate of SYR left out of the input form (listed in the "
+              "manifest, `left out`): " + ", ".join(f"{x['id']} (row {x['sid'] or x['row']})" for x in left))
     return OK
 
 
