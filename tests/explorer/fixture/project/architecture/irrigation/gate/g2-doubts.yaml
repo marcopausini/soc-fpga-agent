@@ -1,0 +1,118 @@
+# Made-up fixture of the explorer (evaluation §3): a greenhouse irrigation controller. No project content.
+gate: G2
+doubts:
+- number: D-1
+  question: Should the valve driver report its state on a status register?
+  options:
+  - label: a
+    text: Keep the model as it is.
+  - label: b
+    text: Change the model as the question says.
+  recommendation: a
+  reason: The level holds no need for the change.
+  changes:
+  - RPB3Z4
+  context: []
+  spread: 9
+  class: major
+  group: elements
+  rank: 1
+  form: full
+  evidence:
+  - passage: PSE6W7
+- number: D-2
+  question: Is the coil drive time of 50 ms enough for the valves of the north beds?
+  options:
+  - label: a
+    text: Keep the model as it is.
+  - label: b
+    text: Change the model as the question says.
+  recommendation: a
+  reason: The level holds no need for the change.
+  changes:
+  - PPA2B4
+  context:
+  - VDN4F5
+  spread: 8
+  class: major
+  group: requirements
+  rank: 2
+  form: full
+  evidence:
+  - passage: PSE6W7
+- number: D-3
+  question: Should the flush wait report a fault on expiry?
+  options:
+  - label: a
+    text: Keep the model as it is.
+  - label: b
+    text: Change the model as the question says.
+  recommendation: a
+  reason: The level holds no need for the change.
+  changes:
+  - SFB5E7
+  context: []
+  spread: 7
+  class: minor
+  group: behaviour
+  rank: 3
+  form: full
+  evidence:
+  - passage: PSE6W7
+- number: D-4
+  question: Should the PS software flush one bed at a time?
+  options:
+  - label: a
+    text: Keep the model as it is.
+  - label: b
+    text: Change the model as the question says.
+  recommendation: a
+  reason: The level holds no need for the change.
+  changes:
+  - RSA2C5
+  context: []
+  spread: 6
+  class: minor
+  group: requirements
+  rank: 4
+  form: full
+  evidence:
+  - passage: PSE6W7
+- number: D-5
+  question: Is the flow limit of each valve still open?
+  options:
+  - label: a
+    text: Keep the model as it is.
+  - label: b
+    text: Change the model as the question says.
+  recommendation: a
+  reason: The level holds no need for the change.
+  changes:
+  - ISF7R8
+  context: []
+  spread: 5
+  class: minor
+  group: holds
+  rank: 5
+  form: full
+  evidence:
+  - passage: PSE6W7
+- number: D-6
+  question: Should the polarity decision be approved now?
+  options:
+  - label: a
+    text: Keep the model as it is.
+  - label: b
+    text: Change the model as the question says.
+  recommendation: a
+  reason: The level holds no need for the change.
+  changes:
+  - DCC4U5
+  context: []
+  spread: 4
+  class: minor
+  group: decisions
+  rank: 6
+  form: full
+  evidence:
+  - passage: PSE6W7

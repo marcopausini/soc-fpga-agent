@@ -1,0 +1,21 @@
+# Made-up fixture of the explorer (evaluation §3): a greenhouse irrigation controller. No project content.
+gate: G1
+date: '2026-12-11'
+rows:
+- doubt: D-2
+  answer: 'Change: allocate the open command to each valve driver instance, not to the type.'
+  outcome: edit
+  changed:
+  - RPA2Y3
+  added:
+  - PPA2B4
+- doubt: D-3
+  answer: 'Open: ask the hydraulics lead which flow limit each valve takes.'
+  outcome: open
+  party: hydraulics lead
+  issue: ISF7R8
+- doubt: D-4
+  answer: Keep.
+  outcome: answer
+  changed: []
+  added: []

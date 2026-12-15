@@ -1,0 +1,56 @@
+# Made-up fixture of the explorer (evaluation §3): a greenhouse irrigation controller. No project content.
+level: ps
+status: draft
+items:
+- id: RSA2C5
+  kind: requirement
+  basis: derived
+  text: The PS software shall flush a bed on an operator request.
+  derives-from:
+  - CHC5E6
+  allocated-to:
+  - PSW6C7
+  type: functional
+- id: RSB3D6
+  kind: requirement
+  basis: derived
+  text: The PS software shall wait for the valve state before it reports a flush.
+  derives-from:
+  - CHC5E6
+  allocated-to:
+  - PSW6C7
+  type: functional
+- id: SFB5E7
+  kind: scenario
+  text: Manual flush of one bed
+  derives-from:
+  - OSB3W4
+  scope:
+  - PSW6C7
+  - VDT2E3
+  trigger: The operator asks to flush one bed.
+  preconditions: No watering cycle runs.
+  outcome: The bed is flushed, or a flush fault is reported.
+  test_case: 'Bench test: flush the north bed.'
+  instances:
+  - name: both beds
+    elements:
+    - VDN4F5
+    - VDS6G7
+  steps:
+  - call: valve_drv.open_valve
+    args:
+    - VDN4F5
+    instance: VDN4F5
+  - call: valve_drv.read_state
+    predicate:
+      read: valve_drv.read_state
+      value: open
+    deadline: PAR4R5
+    on_expiry: report a flush fault to the operator console
+  - call: ps_sw.notify_console
+    guard: the valve is open
+    via: IFO4P5
+  realizes:
+  - RSA2C5
+  - RSB3D6

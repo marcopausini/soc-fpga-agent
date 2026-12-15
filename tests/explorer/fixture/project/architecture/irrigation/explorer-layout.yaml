@@ -1,0 +1,18 @@
+# Made-up fixture of the explorer (evaluation §3): a greenhouse irrigation controller. No project content.
+# Layout file of the block diagram: presentation only.
+categories:
+  drive:
+    name: Valve drive
+    ids:
+    - IFN6L7
+    - IFS8M9
+  bus:
+    name: Register bus
+    ids:
+    - IFR2N3
+  operator:
+    name: Operator link
+    ids:
+    - IFO4P5
+aliases:
+  SOI2A3: Controller

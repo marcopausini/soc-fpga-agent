@@ -1,0 +1,25 @@
+# Made-up fixture of the explorer (evaluation §3): a greenhouse irrigation controller. No project content.
+header:
+  source:
+    version: '3'
+    hash: 5f1e0c9a7b3d2e4f6a8b0c1d3e5f7a9b1c3d5e7f9a0b2c4d6e8f0a1b3c5d7e9f
+  level: system
+  status: draft
+issues:
+- id: ISA2K3
+  iss: ISS-1
+  subtype: gap
+  concerns:
+  - RQD6F7
+  text: Which moisture range does the sensor hub SHB8H9 report?
+  source:
+  - section: '2.2'
+    exact: soil moisture of each bed
+    role: requirement-table-row
+- id: ISC4M5
+  iss: ISS-3
+  subtype: gap
+  concerns:
+  - OPC4K5
+  text: Is the operator console a safety device?
+  answer: 'No: the console is not a safety device (items gate, 2026-11-30).'

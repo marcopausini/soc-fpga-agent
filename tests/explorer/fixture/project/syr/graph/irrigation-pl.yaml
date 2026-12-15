@@ -1,0 +1,49 @@
+# Made-up fixture of the explorer (evaluation §3): a greenhouse irrigation controller. No project content.
+level: pl
+status: draft
+items:
+- id: RPA2Y3
+  kind: requirement
+  basis: derived
+  text: The valve driver shall drive the valve coil within the coil drive time of the open command.
+  derives-from:
+  - CHB4D5
+  allocated-to:
+  - VDT2E3
+  uses:
+  - PPA2B4
+  held:
+  - DCC4U5
+  type: performance
+- id: RPB3Z4
+  kind: requirement
+  basis: derived
+  text: The valve driver shall report the state of its valve.
+  derives-from:
+  - CHB4D5
+  allocated-to:
+  - VDT2E3
+  type: functional
+- id: RPC4A5
+  kind: requirement
+  basis: derived
+  text: The sensor hub shall filter each moisture sample.
+  allocated-to:
+  - SHB8H9
+  type: functional
+  note: 'Agent''s note: no source passage asks for a filter; written from the existing design.'
+- id: PPA2B4
+  kind: parameter
+  text: Coil drive time
+  value:
+    all: '50'
+  unit: ms
+  derives-from:
+  - RPA2Y3
+- id: ISF7R8
+  kind: issue
+  iss: ISS-4
+  subtype: gap
+  text: 'Asked of the hydraulics lead: what flow limit does each valve take?'
+  concerns:
+  - RPB3Z4

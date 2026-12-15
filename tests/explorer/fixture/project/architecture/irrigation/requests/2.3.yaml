@@ -1,0 +1,17 @@
+# Made-up fixture of the explorer (evaluation §3): a greenhouse irrigation controller. No project content.
+unit: '2.3'
+request: An obligation to record each watering cycle, which only the text of section 2.3 states.
+passages:
+- PSD5V6
+waits:
+- CHC5E6
+proposals:
+- id: PRA8H9
+  number: P-1
+  allocation:
+  - PSW6C7
+- id: PRB9Q2
+  number: P-2
+  text: The controller shall keep the record of the cycles for 30 days.
+  allocation:
+  - PSW6C7
