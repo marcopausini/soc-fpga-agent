@@ -91,37 +91,67 @@ def write(level, mg, m):
     return {"open": {u: len(v) for u, v in by_unit.items()}, "closed": closed, "written": [str(p) for p in written]}
 
 
+def request_files(level):
+    """The request files of the thread, read under `--out` where written there."""
+    th = level.cfg.thread
+    names = set()
+    for b in ([level.store.out] if level.store.out else []) + [level.store.project]:
+        d = b / f"architecture/{th}/requests"
+        if d.is_dir():
+            names |= {p.name for p in d.glob("*.yaml")}
+    return [level.paths.eff(f"architecture/{th}/requests/{n}") for n in sorted(names)]
+
+
 def proposals(level, mg, m):
-    """ADA.R47, ADA.R48."""
+    """ADA.R47, ADA.R48: the proposals that answer a request allocated as `draft` items held by its open request.
+
+    In evaluation mode with `stand_in` configured, one match call per unit with a request answers it from the stand-in
+    proposals or leaves it open. Otherwise the answers are those the `syr` agent recorded for the unit (its
+    `review/proposals-<unit>.yaml`, P5 of the interface agreement), read where the configuration names `syr.review`;
+    in a project run without them the stage does nothing (ADA.R45)."""
     cfg, th = level.cfg, level.cfg.thread
-    d = level.paths.eff(f"architecture/{th}/requests")
-    files = sorted(p for p in (level.store.root / f"architecture/{th}/requests").glob("*.yaml")) if \
-        (level.store.root / f"architecture/{th}/requests").is_dir() else []
-    if not files or not (cfg.get("stand_in") and cfg.evaluation):
+    files = request_files(level)
+    if not files:
         return {"match calls": 0}
-    from archdef.levels import Call, task_text, forms_text
     from archdef.common import PKG
-    sys = PKG / "prompts/system.md"
-    stand = level.store.project / next(iter(cfg["stand_in"].values()))
-    task, kinds = task_text("match")
+    from archdef.levels import Call, forms_text, task_text
+    answers = {}                                               # unit -> {request id: {proposals, allocations}}
     calls = []
+    if cfg.get("stand_in") and cfg.evaluation:
+        stand = level.store.project / (cfg["stand_in"].get("proposals") or next(iter(cfg["stand_in"].values())))
+        task, kinds = task_text("match")
+        for f in files:
+            req = f.read_text(encoding="utf-8")
+            calls.append(Call(name=f"system-match-{f.stem}", kind="match", level="system", stage="proposals",
+                              system=PKG / "prompts/system.md",
+                              render=lambda _w, req=req: (task + "\n" + forms_text(kinds),
+                                                          [("request.yaml", req), ("proposals.yaml", stand.read_text())])))
+        replies = level.iss.issue_all(calls)
+        for c, f in zip(calls, files):
+            answers[f.stem] = {r.get("id"): r for r in (replies.get(c.name) or {}).get("requests") or []}
+    elif (cfg.get("syr") or {}).get("review"):
+        for f in files:
+            p = level.store.project / cfg["syr"]["review"] / f"proposals-{f.stem}.yaml"
+            if p.is_file():
+                answers[f.stem] = {r.get("id"): r for r in (load_yaml(p) or {}).get("requests") or []}
+    allocated, held = 0, {}
     for f in files:
-        req = f.read_text(encoding="utf-8")
-        calls.append(Call(name=f"system-match-{f.stem}", kind="match", level="system", stage="proposals", system=sys,
-                          render=lambda _w, req=req: (task + "\n" + forms_text(kinds),
-                                                      [("request.yaml", req), ("proposals.yaml", stand.read_text())])))
-    replies = level.iss.issue_all(calls)
-    allocated = 0
-    for c, f in zip(calls, files):
         doc = load_yaml(f)
-        rep = {r.get("id"): r for r in (replies.get(c.name) or {}).get("requests") or []}
         for r in doc["requests"]:
-            got = rep.get(r["id"]) or {}
-            if got.get("proposals"):
-                r["proposals"] = list(got["proposals"])
-                for a in got.get("allocations") or []:
-                    mg.merge(c.name, {"allocations": [a]}, "proposals")
+            got = (answers.get(f.stem) or {}).get(r["id"]) or {}
+            if not got.get("proposals"):
+                continue
+            r["proposals"] = sorted(set(got["proposals"]))
+            for a in got.get("allocations") or []:
+                if a.get("id") in r["proposals"]:
+                    mg.merge(f"system-match-{f.stem}", {"allocations": [a]}, "proposals")
                     allocated += 1
+            held.setdefault(f.stem, set()).update(r["proposals"])
         level.store.write(f"architecture/{th}/requests/{f.stem}.yaml", dump_yaml(doc))
+    for u, props in held.items():                              # held by the open request of the unit
+        for it in mg.levels["system"]["items"]:
+            if it.get("request") and it.get("text", "").startswith(f"Open request of proposals for unit {u}:"):
+                it["concerns"] = sorted(set(it.get("concerns") or []) | props)
     mg.write()
-    return {"match calls": len(calls), "allocated": allocated}
+    return {"match calls": len(calls), "allocated": allocated,
+            "proposals held": {u: sorted(v) for u, v in held.items()}}

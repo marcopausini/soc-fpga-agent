@@ -17,6 +17,9 @@ allocated:
 - {id: CHDAAH, allocated-to: [PSPROC]}
 - {id: CHDAAE, allocated-to: [PSPROC]}
 - {id: CHDAAF, allocated-to: [DATAIF]}
+- {id: PRPAAA, allocated-to: [PSPROC]}
+- {id: PRPAAB, allocated-to: [PLFABR]}
+- {id: PRPAAC, allocated-to: [PSPROC]}
 items:
 - id: OPSAAA
   kind: context

@@ -165,6 +165,43 @@ areas:
         section: '3'
         exact: to the host
         role: requirement-table-row
+  proposals:
+  - id: PRPAAA
+    text: The card shall keep the samples of a tone while the sample link is lost.
+    type: functional
+    verification: test
+    unit: '3'
+    status: approved
+    source:
+    - passage: PSGAAK
+      version: widget-spec v2
+      section: '3'
+      exact: The sample link may be lost while a tone runs.
+      role: text
+  - id: PRPAAB
+    text: The card shall stop the test tone while the sample link is lost.
+    type: functional
+    verification: test
+    unit: '3'
+    status: draft
+    source:
+    - passage: PSGAAK
+      version: widget-spec v2
+      section: '3'
+      exact: The sample link may be lost while a tone runs.
+      role: text
+  - id: PRPAAC
+    text: The card shall raise an alarm to the host when the sample link is lost.
+    type: functional
+    verification: test
+    unit: '3'
+    status: draft
+    source:
+    - passage: PSGAAK
+      version: widget-spec v2
+      section: '3'
+      exact: The sample link may be lost while a tone runs.
+      role: text
 issues:
 - id: RULAAA
   iss: ISS-3

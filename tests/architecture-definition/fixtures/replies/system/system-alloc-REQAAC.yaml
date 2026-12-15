@@ -2,5 +2,6 @@
 allocations:
 - id: REQAAC
   allocated-to:
-  - PSPLIF
+  - PSPROC
+  - PLFABR
   interaction: true

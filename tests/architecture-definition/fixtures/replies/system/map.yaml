@@ -78,3 +78,12 @@ calls:
   system-scen-3M72JO:
     reply: system-scen-3M72JO.yaml
     usage: {input_tokens: 1000, output_tokens: 200}
+  system-match-2:
+    reply: system-match-2.yaml
+    usage: {input_tokens: 800, output_tokens: 50}
+  system-match-3:
+    reply: system-match-3.yaml
+    usage: {input_tokens: 800, output_tokens: 120}
+  system-match-4:
+    reply: system-match-4.yaml
+    usage: {input_tokens: 800, output_tokens: 50}

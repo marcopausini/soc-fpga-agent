@@ -1,0 +1,7 @@
+# Made-up recorded reply of a match call (ADA.R48) of the fixture (no project content).
+requests:
+- id: NO3VTR
+  proposals: [PRPAAB, PRPAAC]
+  allocations:
+  - {id: PRPAAB, allocated-to: [PLFABR]}
+  - {id: PRPAAC, allocated-to: [PSPROC]}

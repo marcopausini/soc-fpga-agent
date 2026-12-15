@@ -221,6 +221,14 @@ class Merger:
             al = sysdoc.setdefault("allocated", [])
             cur = next((x for x in al if x["id"] == a["id"]), None)
             tg = list(a.get("allocated-to") or [])
+            if a.get("interaction"):                                    # ADA.R105: to their PS-PL interface
+                from archdef.tree import Tree
+                try:
+                    tg = A.allocate_system(Tree(load_yaml(self.store.project / self.cfg["tree"]) or {}, [self.tree]),
+                                           tg, interaction=True)
+                except Refused as e:
+                    self.refused.append(f"{scope}: allocation of {a['id']}: {e}")
+                    continue
             if cur:
                 cur["allocated-to"] = tg
             else:
@@ -369,6 +377,7 @@ class Level:
                                                       "items": [it["id"]], "reason": f"Cited by the {it.get('kind')} {it['id']} of SYR.",
                                                       "call": "assemble"})
         mg.write()
+        self.gap_holds(mg)
         m = self.paths.model()
         A.write_held(m)
         A.place_issues(m)
@@ -394,6 +403,46 @@ class Level:
                 al.setdefault(a["id"], a)
             mg.levels["system"]["allocated"] = sorted(al.values(), key=lambda x: x["id"])
         return {"written": [str(p) for p in mg.write()]}
+
+    def gap_holds(self, mg):
+        """ADA.R116: a step whose callee is not declared held by a gap issue naming the missing method. ADA.R49: at
+        the PS level, a driver method declared under a module outside the thread written `draft`, held by a gap issue
+        until its thread runs."""
+        from archdef.assembly import IssueNumbers
+        from archdef.checks import rules as R
+        m = self.paths.model()
+        nums = IssueNumbers(self.store.project, self.cfg, branch_texts=[] if not self.project_run else None)
+        have = {it.get("text") for doc in mg.levels.values() for it in doc["items"] if it.get("kind") == "issue"}
+
+        def raise_gap(text, concerns, check=None):
+            if text in have:
+                return
+            have.add(text)
+            iss = nums.raise_issue(self.store, text, f"archdef run {self.level} (assemble)")
+            it = {"id": mg.ident("gap", text[:60]), "kind": "issue", "subtype": "gap", "iss": iss, "text": text,
+                  "concerns": concerns}
+            if check:
+                it["check"] = [check]
+            mg.levels[self.level]["items"].append(it)
+        inp = CR.Inputs(model=m)
+        for iid, msg in R.check_step_call(inp):
+            mm = re.search(r"(method|function) '([^']+)' is not declared under the (?:module|component) '([^']+)'", msg)
+            if mm and iid and (m.by.get(iid) or {}).get("level", "system") == self.level:
+                raise_gap(f"The callee {mm.group(3)}.{mm.group(2)} of a step of {iid} is not declared: the "
+                          f"{mm.group(1)} {mm.group(2)} is missing under {mm.group(3)}.", [iid], "step-call")
+        if self.level == "ps":
+            inside = {x.get("key") for x in self.cfg["thread"].get("modules") or []}
+            for e in m.tree.elements():
+                if not m.tree.is_pl_module(e) or e.get("key") in inside or e.get("instance-of"):
+                    continue
+                f = mg.tree.setdefault("fields", {}).get(e["id"]) or {}
+                for meth in f.get("methods") or []:
+                    if isinstance(meth, dict) and meth.get("status") != "approved":
+                        meth["status"] = "draft"
+                        raise_gap(f"The driver method {meth.get('name')} is declared under {e.get('key') or e['id']}, "
+                                  "a module outside the thread; it stays draft until that module's thread runs.",
+                                  [e["id"]])
+        mg.write()
 
     def check(self, mg):
         from archdef import correct

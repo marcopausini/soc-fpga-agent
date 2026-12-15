@@ -1,0 +1,29 @@
+# Made-up pilot proposals of unit 3 (the form the reader pilot reads). No project content.
+proposals:
+- id: PRPAAA
+  text: The card shall keep the samples of a tone while the sample link is lost.
+  type: functional
+  verification: test
+  status: approved
+  source:
+  - section: '3'
+    exact: The sample link may be lost while a tone runs.
+    role: text
+- id: PRPAAB
+  text: The card shall stop the test tone while the sample link is lost.
+  type: functional
+  verification: test
+  status: draft
+  source:
+  - section: '3'
+    exact: The sample link may be lost while a tone runs.
+    role: text
+- id: PRPAAC
+  text: The card shall raise an alarm to the host when the sample link is lost.
+  type: functional
+  verification: test
+  status: draft
+  source:
+  - section: '3'
+    exact: The sample link may be lost while a tone runs.
+    role: text
