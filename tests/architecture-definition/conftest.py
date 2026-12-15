@@ -11,6 +11,16 @@ from archdef.checks import run as CR
 from archdef.common import load_yaml
 from archdef.model import Model
 
+
+def pytest_configure(config):
+    """A base temporary folder of this run alone. pytest's default, `/tmp/pytest-of-<user>/pytest-<n>`, keeps the last
+    three runs of the user and removes older ones when a run starts: a test session started meanwhile from another
+    working tree (another build, another work item) removed the folders of a run still going, and a test failed at a
+    random point. Not where `--basetemp` is given."""
+    if not config.option.basetemp and not hasattr(config, "workerinput"):
+        import tempfile
+        config.option.basetemp = tempfile.mkdtemp(prefix="archdef-tests-")
+
 HERE = Path(__file__).resolve().parent
 FIX = HERE / "fixtures" / "project"
 TH = "widget"
