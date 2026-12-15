@@ -5,6 +5,7 @@
 
 Made-up fixtures only.
 """
+from test_ade5_6_7_12_levels import fresh  # noqa: F401  (fixture)
 from test_ade_ca9_request_check import bare_merger
 
 
@@ -27,3 +28,69 @@ def test_a_piece_taken_up_as_its_own_item_keeps_its_outcome():
     mg = bare_merger({"pl": [placed_it]}, {"P01": {"id": "P01", "items": ["PLCAAA"]}}, "pl")
     mg.merge("pl-derive-gain", {"outcomes": [{"piece": "P01", "outcome": "taken-up", "item": "PLCAAA"}]}, "derive")
     assert [o["piece"] for o in mg.outcomes["outcomes"]] == ["P01"] and mg.refused == []
+
+
+# ---- QB: the register list of a PL module set by script at the PL level's `prepare` (AD §3 PL, §7 Instances, ADA.R34)
+
+def _register_setup(fresh, tmp_path, spec_names=None):
+    import yaml
+    from archdef.common import load_yaml
+    from test_ade11_12_pl_ps import ready
+    ready(fresh, tmp_path)
+    out = tmp_path / "out"
+    regs = fresh / "existing/rtl/gain/regs"
+    regs.mkdir(parents=True)
+    (regs / "gain.yaml").write_text(yaml.safe_dump({"block": {"name": "GAIN", "registers": [{"name": "CTRL"}]}}))
+    (regs / "gain_cfg.yaml").write_text(yaml.safe_dump({"block": {"name": "GAIN_CFG", "registers": [{"name": "VALUE"}]}}))
+    (regs / "gain_map.yaml").write_text(yaml.safe_dump({"block": {"name": "GAIN_MAP", "subBlocks": [
+        {"name": "GAIN", "blockName": "GAIN"}, {"name": "GAIN_CFG", "blockName": "GAIN_CFG"}]}}))
+    for base in (out, fresh):                                  # the effective tree additions: drop gain's list
+        tp = base / "syr/graph/widget-tree.yaml"
+        if tp.is_file():
+            t = load_yaml(tp)
+            for f in list((t.get("fields") or {}).values()) + list(t.get("items") or []):
+                if isinstance(f, dict) and f.get("register_list") == "regs/gain_cfg.yaml":
+                    f.pop("register_list")
+            tp.write_text(yaml.safe_dump(t, sort_keys=False))
+            break
+    pp = next(b / "architecture/widget/placement/pieces.yaml" for b in (out, fresh)
+              if (b / "architecture/widget/placement/pieces.yaml").is_file())
+    pc = load_yaml(pp)
+    for n, f in enumerate(("gain.yaml", "gain_cfg.yaml", "gain_map.yaml")):
+        pc["pieces"].append({"id": f"PR{n}", "anchor": f"rtl/gain/regs/{f}#x:1", "kind": "register-list", "text": "r",
+                             "outcome": "referenced", "reason": "Referenced to the register list of its module.",
+                             "by": "script"})
+    pp.write_text(yaml.safe_dump(pc, sort_keys=False))
+    sp = fresh / "existing/spec/gain/spec.yaml"
+    s = load_yaml(sp)
+    s.pop("registers", None)
+    if spec_names:
+        s["registers"] = {"file": spec_names}
+    sp.write_text(yaml.safe_dump(s, sort_keys=False))
+    return out
+
+
+def _gain_list(tmp_path, out):
+    from archdef.common import load_yaml
+    req = (tmp_path / "calls/widget-run-pl-1/calls/pl-struct-gain.request.md").read_text()
+    fields = load_yaml(out / "syr/graph/widget-tree.yaml").get("fields") or {}
+    return req, [f["register_list"] for f in fields.values() if str(f.get("register_list")).startswith("existing/")]
+
+
+def test_the_register_list_a_module_specification_names_is_set_by_script(fresh, tmp_path):
+    from test_ade11_12_pl_ps import run
+    out = _register_setup(fresh, tmp_path, spec_names="../../rtl/gain/regs/gain_map.yaml")
+    assert run("pl", fresh, out) == 0
+    req, got = _gain_list(tmp_path, out)
+    assert got == ["existing/rtl/gain/regs/gain_map.yaml"]
+    assert "existing/rtl/gain/regs/gain_map.yaml" in req                       # the call reads it (registers.yaml)
+    assert "existing/rtl/gain/regs/gain.yaml#GAIN.CTRL" in req                 # the map's sub-blocks, by reference
+    assert "existing/rtl/gain/regs/gain_cfg.yaml#GAIN_CFG.VALUE" in req
+
+
+def test_where_no_module_specification_names_one_the_configuration_list_is_set(fresh, tmp_path):
+    from test_ade11_12_pl_ps import run
+    out = _register_setup(fresh, tmp_path)
+    assert run("pl", fresh, out) == 0
+    _, got = _gain_list(tmp_path, out)
+    assert got == ["existing/rtl/gain/regs/gain_cfg.yaml"]

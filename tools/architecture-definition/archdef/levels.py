@@ -972,7 +972,54 @@ class Level:
         snap = snapshot_of(self.cfg, self.store)                                         # ADA.R43
         self.run_folder.data["snapshot"] = snap
         self.run_folder.save()
-        return {"snapshot of G1": snap}
+        out = {"snapshot of G1": snap}
+        if self.level == "pl":
+            lists = self.register_lists(mg)
+            if lists:
+                out["register lists set by script"] = lists
+        return out
+
+    def register_lists(self, mg):
+        """AD §3 PL ("the registers by reference by script"), AD §7 Instances (the type element holds "the register
+        list by reference"), ADA.R34 (register pieces referenced to the register list of their module): each PL module
+        of the thread with no `register_list` gets one, by script, among the register lists the placement referenced
+        under a folder named after its key (CA-16, QB). The list chosen: the one the existing design's module
+        specification (`existing.layout`, its `registers.file`) names; where none does, the configuration list
+        (`<key>_cfg.yaml`); where neither is there, none, reported. Written as a tree change kept until `assemble`
+        (`tree-pending.yaml`, ADA.R120), so that the calls of the level read it (`registers.yaml`). -> {key: list}"""
+        import os
+        from archdef.tree import Tree
+        ex = self.cfg.get("existing") or {}
+        if not ex.get("copy"):
+            return {}
+        project = self.store.project
+        pieces = (self.paths.load(self.paths.lay.placement("pieces.yaml"), {}) or {}).get("pieces") or []
+        refs = sorted({str(Path(ex["copy"]) / p["anchor"].split("#")[0]) for p in pieces
+                       if p.get("outcome") == "referenced" and p.get("kind") == "register-list" and p.get("anchor")})
+        tree = Tree(load_yaml(project / self.cfg["tree"]) or {}, [mg.tree])
+        inside = {x.get("key") for x in (self.cfg.get("thread") or {}).get("modules") or []}
+        chosen = {}
+        for e in tree.elements():
+            key = e.get("key")
+            if not tree.is_pl_module(e) or e.get("instance-of") or (inside and key not in inside) or \
+                    e.get("register_list"):
+                continue
+            mine = [r for r in refs if key in Path(r).parts[:-1]]
+            pick, named = None, None
+            sp = placed_spec_path(project, ex, key)
+            if sp.is_file():
+                named = ((load_yaml(sp) or {}).get("registers") or {}).get("file")
+            if named:
+                rel = os.path.normpath(os.path.join(os.path.relpath(sp.parent, project), named))
+                pick = rel if (project / rel).is_file() else None
+            if pick is None:
+                pick = next((r for r in mine if Path(r).stem == f"{key}_cfg"), None)
+            chosen[key] = pick
+            if pick:
+                mg.delta["fields"].setdefault(e["id"], {})["register_list"] = pick
+        if any(chosen.values()):
+            mg.defer = True                              # a tree change of the level, kept until `assemble`
+        return chosen
 
     def requests_stage(self, mg, m):
         """ADA.R46, ADA.R112: one request file per unit, after the lookup; the waiting items held per unit."""
