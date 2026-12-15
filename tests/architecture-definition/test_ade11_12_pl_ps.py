@@ -62,6 +62,8 @@ def test_pl_and_ps_levels_by_one_command_each(fresh, tmp_path, capsys):
     pl = load_yaml(tmp_path / "out/syr/graph/widget-pl.yaml")
     assert not [i for i in pl["items"] if i.get("subtype") == "operational-scenario"]
     assert {i.get("basis") for i in pl["items"] if i.get("kind") == "requirement"} == {"derived"}
+    # the recorded replies leave nothing held: the `spec.yaml` of each module passes `spec-schema`, the views have content
+    assert load_yaml(tmp_path / "out/architecture/widget/check/failures.yaml")["rules"] == {}
 
 
 def test_a_changed_snapshot_refuses_the_level(fresh, tmp_path, capsys):

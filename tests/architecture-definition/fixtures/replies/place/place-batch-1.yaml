@@ -156,6 +156,7 @@ items:
   subtype: design
   text: Tone in the programmable logic.
   question: How is it decided (rec 0001)?
+  choice: The programmable logic.
   realizes:
   - key:p03r
 - key: p03r

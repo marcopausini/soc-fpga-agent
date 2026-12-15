@@ -329,12 +329,24 @@ class Merger:
         for d in reply.get("doubts") or []:
             self.raised["raised"].append({**self.resolve(scope, d), "raised_by": scope})
 
+    def placed_item(self, o):
+        """The item a placed piece gave: the piece's row in the placement ledger names it (the outcome form of
+        `prompts/forms.md` gives `piece` and, for `same`, the system item in `item`)."""
+        if o.get("piece_item") or o.get("item_placed"):
+            return o.get("piece_item") or o.get("item_placed")
+        if not hasattr(self, "_pieces"):
+            led = self.paths.load(f"architecture/{self.cfg.thread}/placement/pieces.yaml", {}) or {}
+            self._pieces = {p.get("id"): p for p in led.get("pieces") or []}
+        its = (self._pieces.get(o.get("piece")) or {}).get("items") or []
+        return its[0] if its else ""
+
     def opscen_outcome(self, scope, o):
         """ADA.R40: a placed operational scenario of another level: `same` (the system one gets its anchor and
         `replaces` it, the links moved), `another` (moved to level `system` as a `draft` with a doubt) or `rewrite` (left
         to the `plan` stage of the PS level or the `takeup` stage of the PL level)."""
-        lv, placed = self.find(o.get("piece_item") or o.get("item_placed") or "")
+        lv, placed = self.find(self.placed_item(o))
         if placed is None:
+            self.refused.append(f"{o.get('piece')}: no placed item of the piece to give the outcome {o.get('outcome')}")
             return
         if o.get("outcome") == "same":
             _, sysop = self.find(o.get("item"))

@@ -62,6 +62,7 @@ compare: {fixed: ['/params[WIDTH]/value'], raised: {'/clocks[clk]/freq': 'key:i1
 ```yaml
 outcomes: [{piece: P02, outcome: taken-up, item: PLRAAA}]
 ```
+For a placed operational scenario of another level (task `opscen`): `outcome` is `same` (`item`: the system operational scenario it equals), `another` or `rewrite`; the piece names the placed item.
 ## statement
 `statements: [{passage: <passage id>, outcome: decision, context, covered, rejected, item: <id or key>, reason}]`.
 ```yaml
