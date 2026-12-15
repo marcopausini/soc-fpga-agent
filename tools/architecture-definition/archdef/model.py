@@ -33,7 +33,7 @@ with its additions (`tree.py`).
 """
 import copy
 
-from archdef.common import LEVELS, load_yaml
+from archdef.common import LEVELS, item_hash, load_yaml
 from archdef.tree import Tree
 
 
@@ -181,6 +181,17 @@ class Model:
     # ---- reading helpers
     def of_kind(self, *kinds):
         return [i for i in self.items if i.get("kind") in kinds]
+
+    PREMISE_SKIP = ("held",)
+
+    def premise_hash(self, iid):
+        """ADA.R69: the hash a raised doubt records of an item it changes, and the gate compares (`item_hash` of the
+        item as the model holds it, a product-tree element with the fields added to it); without the keys of the
+        reading (`_`) and `held`, which each assembly derives again from the open issues (CA-13). None if absent."""
+        it = self.by.get(iid) or self.tree.by.get(iid)
+        if it is None:
+            return None
+        return item_hash({k: v for k, v in it.items() if not k.startswith("_") and k not in self.PREMISE_SKIP})
 
     def own(self):
         """The items this process writes: those of the level files (not the items of SYR)."""

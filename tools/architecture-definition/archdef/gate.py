@@ -24,8 +24,9 @@ Readings (named in REUSE.md §3):
 - "Doubts of one cause" (ADA.R71): doubts with the same `cause` and the same `rule` (a check rule that raised them);
   doubts without `rule` are not merged by cause.
 - A note (ADA.R71): a raised doubt with fewer than two options; kept under `notes` with its items, not a doubt.
-- The premise (ADA.R69): a raised doubt may carry `premise` (item id -> the item's hash when raised, `item_hash`);
-  a doubt is stale where an item it names is absent or an item it changes has another hash now.
+- The premise (ADA.R69): a raised doubt carries `premise` (item id -> the item's hash when raised,
+  `Model.premise_hash`, recorded by the merger, CA-13); a doubt is stale where an item it names is absent or an item
+  it changes, a product-tree element included, has another hash now.
 - Dependents (ADA.R73): the items that link to a changed item through any field, transitively.
 - The explorer's page: the layout's `page` (default `architecture/<thread>/gate/<gate>.html`; explorer
   specification: "written to the project repository"); its inputs file and report in the run folder.
@@ -41,7 +42,7 @@ from pathlib import Path
 from archdef import inputs as IN
 from archdef.calls import Call, reply_schema
 from archdef.checks import products as P, run as CR
-from archdef.common import PKG, Refused, collapse, dump_yaml, item_hash, load_yaml, uniq
+from archdef.common import PKG, Refused, collapse, dump_yaml, load_yaml, uniq
 from archdef.layout import Layout
 from archdef.model import Model
 
@@ -362,8 +363,8 @@ class Gate:
         gone = [i for i in d["changes"] + d["context"] if i not in known]
         if gone:
             return f"names {', '.join(gone)}, absent at the last assembly"
-        moved = [i for i, h in (d["premise"] or {}).items() if i in d["changes"] and i in m.by
-                 and item_hash({k: v for k, v in m.by[i].items() if not k.startswith("_")}) != h]
+        moved = [i for i, h in (d["premise"] or {}).items() if i in d["changes"]   # tree elements too (CA-13)
+                 and (now := m.premise_hash(i)) is not None and now != h]
         return f"{', '.join(moved)} changed since it was raised" if moved else None
 
     # ---- consolidation call (ADA.R70)

@@ -297,6 +297,7 @@ class Merger:
         self.defer = False              # PL/PS call stages: tree changes kept in the run folder until `assemble`
         self.delta = {"items": [], "fields": {}}
         self.also_write = set()         # CA-12: the other level's file, where the assembly moved items (ADA.R52)
+        self.premise = True             # ADA.R69: the premise of a raised doubt recorded on write (CA-13)
 
     def pl_module(self, iid):
         from archdef.tree import Tree
@@ -520,6 +521,23 @@ class Merger:
             if old is not None and old.get("status") not in DEAD:
                 self.replace_item(old, into)
 
+    def record_premise(self):
+        """ADA.R69: each raised doubt that has none gets its premise, the hash of each item it changes (its `changes`,
+        else its `items`), product-tree elements included, as the files just written hold it (CA-13). Not while the
+        tree changes of a PL or PS call stage wait for `assemble` (`defer`): the doubt gets it at the assembly, with
+        the changes of the call that raised it. Only the doubts this level raised (`raised_by` a call of the level):
+        the PL and PS levels share the doubts file of G2 and each records its own on its own state. -> whether a
+        premise was recorded."""
+        lacking = [d for d in self.raised["raised"] if "premise" not in d and (d.get("changes") or d.get("items"))
+                   and str(d.get("raised_by") or "").startswith(f"{self.level}-")]
+        if not lacking:
+            return False
+        m = self.paths.model()
+        for d in lacking:
+            d["premise"] = {i: h for i in dict.fromkeys(d.get("changes") or d.get("items") or [])
+                            if isinstance(i, str) and (h := m.premise_hash(i))}
+        return True
+
     def write(self):
         written = []
         for lv, doc in self.levels.items():
@@ -554,6 +572,8 @@ class Merger:
         if self.raised["raised"]:
             written.append(self.store.write(lay.gate_file(GATE_OF[self.level], "doubts"),
                                             dump_yaml(self.raised)))
+            if not self.defer and self.premise and self.record_premise():
+                self.store.write(lay.gate_file(GATE_OF[self.level], "doubts"), dump_yaml(self.raised))
         (self.run.dir / "keymap.json").write_text(json.dumps(self.keymap, indent=1, sort_keys=True) + "\n")
         if self.requests:
             rp = self.run.dir / "requests-raised.yaml"
@@ -963,6 +983,7 @@ class Level:
         pp.rename(pp.with_name("tree-pending.taken.yaml"))
 
     def assemble(self, mg):
+        mg.premise = False          # ADA.R69: premises recorded on the assembled state, at the last write (CA-13)
         self.take_pending(mg)
         # a passage that a stated requirement of SYR cites as its source is covered by it, by script (the ledger
         # gives every passage record one outcome, AD §3 step 2)
@@ -1022,6 +1043,7 @@ class Level:
             for a in alloc:
                 al.setdefault(a["id"], a)
             mg.levels["system"]["allocated"] = sorted(al.values(), key=lambda x: x["id"])
+        mg.premise = True
         return {"written": [str(p) for p in mg.write()]}
 
     def gap_holds(self, mg):
