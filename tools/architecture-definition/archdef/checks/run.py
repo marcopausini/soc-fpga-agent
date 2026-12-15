@@ -64,6 +64,9 @@ def holders(model):
     out = {}
     for i in model.open_issues():
         for rule in i.get("check") or []:
+            # a failure that names no item (a generated file) is held only by the hold issue of ADA.R59 of its rule
+            if str(i.get("text", "")).startswith("The check "):
+                out.setdefault((None, rule), []).append(str(i.get("iss") or i.get("id")))
             for t in i.get("concerns") or []:
                 out.setdefault((t, rule), []).append(str(i.get("iss") or i.get("id")))
     return out

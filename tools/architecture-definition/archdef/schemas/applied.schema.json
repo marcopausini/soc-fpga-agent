@@ -131,6 +131,28 @@
      "applied"
     ]
    }
+  },
+  "snapshot": {
+   "type": "object",
+   "description": "ADA.R43: the snapshot of the system level taken when the answers of G1 were applied: its folder and the SHA-256 of each file.",
+   "required": [
+    "folder",
+    "files"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "folder": {
+     "type": "string",
+     "minLength": 1
+    },
+    "files": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     }
+    }
+   }
   }
  },
  "$defs": {

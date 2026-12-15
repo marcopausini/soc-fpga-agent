@@ -254,9 +254,12 @@ def cmd_run(a):
         if why:
             raise Stop(f"archdef run {a.level} refused: {why} (ADA.R42)")
     lv = LV.Level(cfg, store, iss, a.level, project_run=project_run)
-    rep = lv.run(start=a.from_stage, only=a.only or None)
-    finish(run, iss, [f"- Level {a.level}: stages {', '.join(rep) or 'none (all recorded)'}"] +
-           [f"- {k}: {v}" for k, v in rep.items()])
+    try:
+        rep = lv.run(start=a.from_stage, only=a.only or None)
+        finish(run, iss, [f"- Level {a.level}: stages {', '.join(rep) or 'none (all recorded)'}"] +
+               [f"- {k}: {v}" for k, v in rep.items()])
+    finally:
+        lv.release()                       # after the level's last driver event (ADA.R120)
     return OK
 
 

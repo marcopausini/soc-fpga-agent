@@ -139,6 +139,8 @@ def check_stage(level, mg):
         if h is not None and h.get("status") not in ("superseded", "rejected"):
             h["concerns"] = sorted(set(h.get("concerns") or []) | set(now_failing))
             continue
+        if not now_failing:                     # failures of generated files: the issue concerns the thread's PL
+            now_failing = [level.cfg["thread"].get("pl")] if level.cfg["thread"].get("pl") else []
         q = HOLD.format(rule=rule)
         iss = nums.raise_issue(level.store, q, f"archdef run {level.level} (check {rule})")
         mg.levels[level.level]["items"].append({"id": mg.ident("hold", f"{rule}/{iss}"), "kind": "issue",

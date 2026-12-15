@@ -91,14 +91,60 @@ def normalise(item, merged_into=None):
     return out
 
 
-class Paths:
-    """The files of the model of the thread, read under `--out` where written there, else in the project."""
+SNAP_FILES = ("syr/graph/{th}-system.yaml", "architecture/{th}/inputs/requirements.yaml")
 
-    def __init__(self, cfg, store):
+
+def take_snapshot(cfg, store, folder):
+    """ADA.R43: the system level as the G1 answers left it, copied into `folder` (the run folder of `archdef answers
+    G1`, outside the project: §2.3 holds no snapshot file) -> {"folder", "files": {name: sha256}}, which the answers
+    command records in `ledgers/applied-g1.yaml` under `snapshot`."""
+    paths, files = Paths(cfg, store), {}
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    for rel in (f.format(th=cfg.thread) for f in SNAP_FILES):
+        p = paths.eff(rel)
+        if p is None:
+            continue
+        text = p.read_text(encoding="utf-8")
+        (folder / Path(rel).name).write_text(text, encoding="utf-8")
+        files[Path(rel).name] = sha256_text(text)
+    return {"folder": str(folder), "files": files}
+
+
+def snapshot_of(cfg, store):
+    """ADA.R43: the snapshot recorded with the G1 answers, each file checked against its hash; Refused otherwise."""
+    led = Paths(cfg, store).load(f"architecture/{cfg.thread}/ledgers/applied-g1.yaml") or {}
+    snap = led.get("snapshot")
+    if not snap:
+        raise Refused("no snapshot of the system level recorded with the G1 answers (ADA.R43)")
+    for name, sha in snap["files"].items():
+        p = Path(snap["folder"]) / name
+        if not p.is_file() or sha256_text(p.read_text(encoding="utf-8")) != sha:
+            raise Refused(f"the snapshot file {p} differs from its recorded SHA-256 (ADA.R43)")
+    return snap
+
+
+class Paths:
+    """The files of the model of the thread, read under `--out` where written there, else in the project. At the PL
+    and PS levels the system level and the input form are read from the snapshot of G1 (ADA.R43)."""
+
+    def __init__(self, cfg, store, level="system"):
         self.cfg, self.store = cfg, store
         self.th = cfg.thread
+        self.level = level
+
+    def snap(self, rel):
+        if self.level == "system" or rel not in (f.format(th=self.th) for f in SNAP_FILES):
+            return None
+        if not hasattr(self, "_snap"):
+            self._snap = snapshot_of(self.cfg, self.store)
+        q = Path(self._snap["folder"]) / Path(rel).name
+        return q if q.is_file() else None
 
     def eff(self, rel):
+        q = self.snap(rel)
+        if q is not None:
+            return q
         for base in ([self.store.out] if self.store.out else []) + [self.store.project]:
             if (base / rel).is_file():
                 return base / rel
@@ -123,7 +169,7 @@ class Merger:
 
     def __init__(self, cfg, store, run, level, project_run):
         self.cfg, self.store, self.run, self.level = cfg, store, run, level
-        self.paths = Paths(cfg, store)
+        self.paths = Paths(cfg, store, level)
         kp = run.dir / "keymap.json"
         self.keymap = json.loads(kp.read_text()) if kp.is_file() else {}
         ns = set(I.namespace(store.project, cfg, project_run=project_run)) | set(self.keymap.values())
@@ -145,6 +191,13 @@ class Merger:
                                       {"gate": GATE_OF[level].upper(), "doubts": [], "raised": []})
         self.requests = []
         self.refused = []
+
+    def pl_module(self, iid):
+        from archdef.tree import Tree
+        if not hasattr(self, "_tree"):
+            self._tree = Tree(load_yaml(self.store.project / self.cfg["tree"]) or {}, [self.tree])
+        e = self._tree.by.get(iid)
+        return e is not None and self._tree.is_pl_module(e)
 
     def ident(self, scope, key):
         k = f"{scope}/{key}"
@@ -196,7 +249,21 @@ class Merger:
                     if k in it and it[k] != old.get(k):
                         self.refused.append(f"{scope}: reply changes the {k} of {it['id']}; kept as it was")
                         it.pop(k)
+                if old.get("kind") == "decision" and old.get("choice") and it.get("choice") and \
+                        it["choice"] != old["choice"] and is_placed(old) and old.get("status") != "approved":
+                    self.raised["raised"].append({                     # ADA.R119: the placed choice kept
+                        "question": f"Keep the placed choice of {old.get('text') or old['id']} ({old['id']})?",
+                        "items": [old["id"]], "cause": "placed choice changed",
+                        "options": [{"name": "a", "text": f"Keep: {old['choice']}"},
+                                    {"name": "b", "text": f"Change to: {it['choice']}"}],
+                        "recommendation": "b", "reason": it.get("rationale") or "The completion call chose it.",
+                        "raised_by": scope})
+                    it.pop("choice")
+                    it.pop("options", None) if any(o.get("chosen") for o in it.get("options") or []) else None
                 old.update({k: v for k, v in it.items() if k != "id"})
+                continue
+            if self.level != "system" and it.get("kind") == "context" and it.get("subtype") == "operational-scenario":
+                self.refused.append(f"{scope}: an operational scenario at level {self.level} not written (ADA.R111)")
                 continue
             key = it.pop("key", None) or sha256_text(json.dumps(raw, sort_keys=True))[:8]
             it = {"id": self.ident(scope, key), **it}
@@ -214,7 +281,14 @@ class Merger:
                 self.tree["items"].append(it)
         for iid, f in (t.get("fields") or {}).items():
             iid = self.resolve(scope, iid)
-            self.tree.setdefault("fields", {}).setdefault(iid, {}).update(self.resolve(scope, f))
+            f = dict(self.resolve(scope, f))
+            if self.pl_module(iid):                                   # ADA.R44: field by field, by level
+                drop = [k for k in f if (k == "methods") != (self.level == "ps")] if self.level in ("pl", "ps") else []
+                for k in drop:
+                    self.refused.append(f"{scope}: field {k} of the PL module {iid} is not the {self.level} level's")
+                    f.pop(k)
+            if f:
+                self.tree.setdefault("fields", {}).setdefault(iid, {}).update(f)
         sysdoc = self.levels["system"]
         for a in reply.get("allocations") or []:
             a = self.resolve(scope, a)
@@ -235,6 +309,8 @@ class Merger:
                 al.append({"id": a["id"], "allocated-to": tg})
         for o in reply.get("outcomes") or []:
             o = {**self.resolve(scope, o), "level": self.level, "stage": stage}
+            if stage == "opscen":
+                self.opscen_outcome(scope, o)
             self.outcomes["outcomes"] = [x for x in self.outcomes["outcomes"] if x.get("piece") != o.get("piece")] + [o]
         for s in reply.get("statements") or []:
             s = self.resolve(scope, s)
@@ -249,10 +325,43 @@ class Merger:
         for d in reply.get("doubts") or []:
             self.raised["raised"].append({**self.resolve(scope, d), "raised_by": scope})
 
+    def opscen_outcome(self, scope, o):
+        """ADA.R40: a placed operational scenario of another level: `same` (the system one gets its anchor and
+        `replaces` it, the links moved), `another` (moved to level `system` as a `draft` with a doubt) or `rewrite` (left
+        to the `plan` stage of the PS level or the `takeup` stage of the PL level)."""
+        lv, placed = self.find(o.get("piece_item") or o.get("item_placed") or "")
+        if placed is None:
+            return
+        if o.get("outcome") == "same":
+            _, sysop = self.find(o.get("item"))
+            if sysop is None:
+                return
+            sysop["replaces"] = sorted(set(sysop.get("replaces") or []) | {placed["id"]})
+            sysop["source"] = list(sysop.get("source") or []) + [s for s in placed.get("source") or []
+                                                                  if isinstance(s, dict) and s.get("role") == "placed"]
+            for doc in self.levels.values():
+                for it in doc["items"]:
+                    for k in ("concerns", "derives-from", "realizes"):
+                        if placed["id"] in (it.get(k) or []):
+                            it[k] = uniq([sysop["id"] if x == placed["id"] else x for x in it[k]])
+            placed["status"] = "superseded"
+        elif o.get("outcome") == "another":
+            self.levels[lv]["items"].remove(placed)
+            placed["status"] = "draft"
+            self.levels["system"]["items"].append(placed)
+            self.raised["raised"].append({
+                "question": f"Is the placed operational scenario {placed.get('text')} ({placed['id']}) one of the "
+                            "system?", "items": [placed["id"]], "cause": "operational scenario the source does not state",
+                "options": [{"name": "a", "text": "Keep it at level system."}, {"name": "b", "text": "Remove it."}],
+                "recommendation": "a", "reason": o.get("reason") or "No system scenario is the same.",
+                "raised_by": scope})
+
     def write(self):
         th = self.cfg.thread
         written = []
         for lv, doc in self.levels.items():
+            if lv == "system" and self.level != "system":            # read from the snapshot (ADA.R43)
+                continue
             if doc["items"] or doc.get("allocated"):
                 doc["items"] = sorted(doc["items"], key=lambda x: x["id"])
                 if doc.get("allocated"):
@@ -282,6 +391,10 @@ class Merger:
         return written
 
 
+def is_placed(it):
+    return any(isinstance(x, dict) and x.get("role") == "placed" for x in it.get("source") or [])
+
+
 def digest(paths):
     """SHA-256 over the files given (their bytes), for `run.json` (ADA.R31)."""
     h = []
@@ -297,8 +410,9 @@ class Level:
             raise Refused(f"no level {level}: system, pl or ps (ADA.R2)")
         self.cfg, self.store, self.iss, self.level = cfg, store, issuer, level
         self.project_run, self.echo = project_run, echo
-        self.paths = Paths(cfg, store)
+        self.paths = Paths(cfg, store, level)
         self.run_folder = issuer.run
+        self.lock_fd = None
 
     # ---- units of work of each call stage
     def units(self, stage, m):
@@ -357,7 +471,10 @@ class Level:
             tree = Tree(approved, [mg.tree])
             mg.tree, new = A.write_instances(self.cfg, tree, mg.tree, mg.drawer)        # ADA.R126
             return {"instance elements written": new}
-        return {}
+        snap = snapshot_of(self.cfg, self.store)                                         # ADA.R43
+        self.run_folder.data["snapshot"] = snap
+        self.run_folder.save()
+        return {"snapshot of G1": snap}
 
     def requests_stage(self, mg, m):
         """ADA.R46, ADA.R112: one request file per unit, after the lookup; the waiting items held per unit."""
@@ -453,6 +570,32 @@ class Level:
         st = generate_all(self.store.project, self.cfg, self.store.out)
         return {"written": len(st.trace)}
 
+    # ---- ADA.R120: one level at a time from its `assemble` stage to the end of its last driver event
+    def acquire(self):
+        import fcntl
+        import time as _t
+        if self.lock_fd is not None:
+            return
+        p = Path(self.cfg.calls_dir()) / f"{self.cfg.thread}-levels.lock"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        self.lock_fd = open(p, "w")
+        fcntl.flock(self.lock_fd, fcntl.LOCK_EX)
+        self.lock_t0 = _t.time()
+
+    def release(self, span=True):
+        """`span`: the hold from `assemble` to the end of the level, recorded in `run.json`; a short hold around the
+        merge of a call stage is not recorded."""
+        import fcntl
+        import time as _t
+        if self.lock_fd is None:
+            return
+        if span:
+            self.run_folder.data.setdefault("lock", []).append({"acquired": self.lock_t0, "released": _t.time()})
+            self.run_folder.save()
+        fcntl.flock(self.lock_fd, fcntl.LOCK_UN)
+        self.lock_fd.close()
+        self.lock_fd = None
+
     # ---- the run
     def files_digest(self):
         """SHA-256 over the files of the thread and the inputs and prompts of the level (ADA.R31)."""
@@ -496,6 +639,8 @@ class Level:
                 continue
             if resume_at is not None and stages.index(stage) < resume_at:
                 continue
+            if stage == "assemble":
+                self.acquire()
             ins = self.files_digest()
             call_stage = stage not in SCRIPT and stage not in ("proposals", "compare")
             if self.iss.dry:
@@ -504,18 +649,25 @@ class Level:
                     cs = self.calls(stage, m)
                     self.iss.issue_all([c for c in cs if not only or c.name in only])
                 continue
-            mg = Merger(self.cfg, self.store, self.run_folder, self.level, self.project_run)
             m = self.paths.model()
             if not call_stage:
+                mg = Merger(self.cfg, self.store, self.run_folder, self.level, self.project_run)
                 res = self.script(stage, mg, m)
             else:
                 cs = self.calls(stage, m)
                 if only:
                     cs = [c for c in cs if c.name in only]
                 replies = self.iss.issue_all(cs)
-                for c in cs:
-                    mg.merge(c.name, replies.get(c.name), stage)
-                mg.write()
+                held = self.lock_fd is not None
+                self.acquire()                   # ADA.R120: the merge writes the tree both levels write
+                try:
+                    mg = Merger(self.cfg, self.store, self.run_folder, self.level, self.project_run)
+                    for c in cs:
+                        mg.merge(c.name, replies.get(c.name), stage)
+                    mg.write()
+                finally:
+                    if not held:
+                        self.release(span=False)
                 res = {"calls": len(cs), "refused": mg.refused}
             report[stage] = res
             self.run_folder.stage_done(stage, ins, self.files_digest())
@@ -539,5 +691,47 @@ class Level:
         if stage in ("generate", "spec"):
             return self.generate()
         if stage == "compare":
-            return {"compare": "no placed specification"}
+            return self.compare_stage(mg, m)
         return {}
+
+    def compare_stage(self, mg, m):
+        """ADA.R65: one call per module with a placed specification (`existing.copy`/spec/<key>/spec.yaml), its reply
+        merged; then `assemble`, `check`, `spec` once more and the losses counted, a loss fixed only where the
+        regenerated `spec.yaml` holds it (`compare.count`), written to `compare/losses.yaml`."""
+        from archdef import compare as CMP
+        from archdef.cli import spec_dir
+        ex = self.cfg.get("existing") or {}
+        mods = []
+        for e in m.tree.elements():
+            if m.tree.is_pl_module(e) and ex.get("copy"):
+                placed = self.store.project / ex["copy"] / "spec" / e["key"] / "spec.yaml"
+                gen = self.paths.eff(spec_dir(self.cfg, e["key"]) + "/spec.yaml")
+                if placed.is_file() and gen is not None:
+                    mods.append((e["key"], placed, gen))
+        if not mods:
+            return {"compare": "no placed specification"}
+        task, kinds = task_text("compare")
+        calls, before = [], {}
+        for key, placed, gen in mods:
+            before[key] = load_yaml(gen) or {}
+            lost = CMP.losses(load_yaml(placed) or {}, before[key])
+            ins = [("losses.yaml", dump_yaml({"module": key, "losses": lost})),
+                   ("placed-spec.yaml", placed.read_text(encoding="utf-8")),
+                   ("generated-spec.yaml", gen.read_text(encoding="utf-8"))]
+            calls.append(Call(name=f"{self.level}-compare-{key}", kind="compare", level=self.level, stage="compare",
+                              system=PKG / "prompts/system.md",
+                              render=lambda _w, ins=ins: (task + "\n" + forms_text(kinds), ins)))
+        replies = self.iss.issue_all(calls)
+        for c in calls:
+            mg.merge(c.name, replies.get(c.name), "compare")
+        mg.write()
+        self.assemble(Merger(self.cfg, self.store, self.run_folder, self.level, self.project_run))
+        self.check(Merger(self.cfg, self.store, self.run_folder, self.level, self.project_run))
+        self.generate()
+        out = {}
+        for (key, placed, gen), c in zip(mods, calls):
+            out[key] = CMP.count(load_yaml(placed) or {}, before[key], load_yaml(self.paths.eff(
+                spec_dir(self.cfg, key) + "/spec.yaml")) or {}, (replies.get(c.name) or {}).get("compare") or {})
+        self.store.write(f"architecture/{self.cfg.thread}/compare/losses.yaml", dump_yaml({"modules": out}))
+        return {"losses": {k: {"lost": len(v["losses"]), "fixed": len(v["fixed"]), "open": len(v["open"])}
+                           for k, v in out.items()}}

@@ -52,6 +52,11 @@ allocations: [{id: CHDAAA, allocated-to: [PLFABR]}]
 outcomes: [{piece: P02, outcome: placed, kind: requirement, container: TONEPL, level: pl, items: ['key:r1']}]
 items: [{key: r1, kind: requirement, type: functional, level: pl, text: The tone runs at the set step.}]
 ```
+## comparison
+`compare: {fixed: [<loss path>], raised: {<loss path>: <issue key or id>}}`, with the items that fix a loss in `items`.
+```yaml
+compare: {fixed: ['/params[WIDTH]/value'], raised: {'/clocks[clk]/freq': 'key:i1'}}
+```
 ## outcome
 `outcomes: [{piece: <piece id>, outcome: taken-up, merged or held, item: <id or key:...>, cause: <for held>}]`.
 ```yaml

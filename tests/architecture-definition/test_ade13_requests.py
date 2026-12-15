@@ -70,6 +70,9 @@ def test_draft_proposals_answering_a_request_read_without_a_stop(tmp_path, capsy
 def ps_level(tmp_path):
     p = tmp_path / "project"
     shutil.copytree(FIX, p)
+    from test_ade11_12_pl_ps import g1_applied
+    (tmp_path / "out").mkdir()
+    g1_applied(p, tmp_path / "out")
     cfg = CF.Config(p, CF.load(p), tmp_path / "out")
     store = Store(p, cfg, tmp_path / "out")
     run = K.RunFolder(tmp_path / "calls", "widget", "run-ps", 7)
@@ -82,7 +85,7 @@ def test_undeclared_callee_and_method_outside_the_thread_held_by_gap_issues(tmp_
     ps = load_yaml(store.project / "syr/graph/widget-ps.yaml")
     flow = next(i for i in ps["items"] if i.get("kind") == "scenario" and i.get("steps"))
     flow["steps"][0]["call"] = "tone.set_volume"                      # ADA.R116
-    (tmp_path / "out/syr/graph").mkdir(parents=True)
+    (tmp_path / "out/syr/graph").mkdir(parents=True, exist_ok=True)
     (tmp_path / "out/syr/graph/widget-ps.yaml").write_text(yaml.safe_dump(ps, sort_keys=False))
     tree = load_yaml(store.project / "syr/graph/widget-tree.yaml")
     tree["items"].append({"id": "OTHRMD", "kind": "element", "name": "Other block", "level": "pl", "key": "other",
