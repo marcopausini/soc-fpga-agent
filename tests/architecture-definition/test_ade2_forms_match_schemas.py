@@ -51,3 +51,56 @@ def test_a_reply_section_the_kind_does_not_hold_fails_the_call():
     assert list(v.iter_errors({"decisions": [{"key": "d1", "kind": "decision"}]}))
     assert not list(v.iter_errors({"items": [{"key": "d1", "kind": "decision"}]}))
     assert list(jsonschema.Draft202012Validator(reply_schema("opscen")).iter_errors({"context": []}))
+
+
+# CA-7: 5 of about 75 replies of the L2 runs did not parse as YAML ("mapping values are not allowed here", "while
+# parsing a flow mapping", "while scanning for the next token"): free text written bare in a flow mapping, as the
+# one-line flow examples of `prompts/forms.md` showed it. The examples are now in block style with every text quoted,
+# and the system prompt of every call says so.
+PROSE = re.compile(r"[\s:,\[\]{}#`'\"]")
+
+
+def blocks():
+    text = (PKG / "prompts/forms.md").read_text(encoding="utf-8")
+    for part in re.split(r"(?m)^## ", text):
+        if part.strip():
+            for block in re.findall(r"```yaml\n(.*?)```", part, re.S):
+                yield part.split("\n", 1)[0].strip(), block
+
+
+def test_no_form_example_holds_an_unquoted_text():
+    bad = []
+    line = re.compile(r"^\s*(?:-\s+)?('[^']*'|[^\s'\"{\[][^:]*?):\s+(\S.*)$")
+    for form, block in blocks():
+        for ln in block.splitlines():
+            m = line.match(ln)
+            if m and m.group(2)[0] not in "'\"[{" and PROSE.search(m.group(2)):
+                bad.append(f"{form}: {ln.strip()}")
+    assert not bad, bad
+
+
+def test_no_form_example_holds_prose_bare_or_in_a_flow_mapping():
+    bad = []
+    for form, block in blocks():
+        stack = []
+        for tok in yaml.scan(block):
+            if isinstance(tok, (yaml.FlowMappingStartToken, yaml.FlowSequenceStartToken)):
+                stack.append(isinstance(tok, yaml.FlowMappingStartToken))
+            elif isinstance(tok, (yaml.FlowMappingEndToken, yaml.FlowSequenceEndToken)):
+                stack.pop()
+            elif isinstance(tok, yaml.ScalarToken) and PROSE.search(tok.value):
+                if tok.plain:
+                    bad.append(f"{form}: bare {tok.value!r}")
+                elif any(stack):
+                    bad.append(f"{form}: in a flow mapping {tok.value!r}")
+    assert not bad, bad
+
+
+def test_the_system_prompt_asks_for_block_style_and_quoted_texts():
+    system = (PKG / "prompts/system.md").read_text(encoding="utf-8")
+    flat = " ".join(system.split())
+    assert "Write the reply in block style" in flat
+    assert "Quote every text value in single quotes, doubling an embedded single quote" in flat
+    assert "Never write prose in a flow mapping" in flat
+    example = re.search(r"\(`(text: '.*?')`\)", flat).group(1)
+    assert yaml.safe_load(example) == {"text": "The host's tone: one step."}

@@ -13,3 +13,6 @@ Rules of every call:
   with its options and your recommendation.
 - Do not restate the value of a parameter in a text: cite the parameter in `uses`.
 - Reply with exactly one fenced `yaml` block and nothing else.
+- Write the reply in block style, as the examples of the forms are written: one key per line. Quote every text value
+  in single quotes, doubling an embedded single quote (`text: 'The host''s tone: one step.'`); identifiers, numbers
+  and booleans may stay bare. Never write prose in a flow mapping (`{...}`).
