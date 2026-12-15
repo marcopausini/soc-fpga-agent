@@ -325,7 +325,16 @@ class Issuer:
         p = Path(path or self.log)
         if not p.is_file():
             return 0
-        return sum(int(json.loads(x).get("summed") or 0) for x in p.read_text(encoding="utf-8").splitlines() if x.strip())
+        with self.wlock:                    # not while another call's thread appends its line (a torn line)
+            lines = [x for x in p.read_text(encoding="utf-8").splitlines() if x.strip()]
+        tot = 0
+        for n, x in enumerate(lines):
+            try:
+                tot += int(json.loads(x).get("summed") or 0)
+            except ValueError:
+                if p == Path(self.log) or n < len(lines) - 1:      # only the last line of another run's log may be torn
+                    raise
+        return tot
 
     def all_logged(self):
         return sum(self.logged(p) for p in self.run.root.glob("*/calls/usage.jsonl"))
