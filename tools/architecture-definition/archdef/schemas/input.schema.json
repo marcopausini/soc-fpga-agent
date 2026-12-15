@@ -345,10 +345,21 @@
    },
    "required": [
     "id",
-    "text",
     "source"
    ],
-   "description": "A child of a stated requirement, a node of its tree (SYR 4.1, 4.6); a child is addressed by its identifier (ADA.R14)."
+   "description": "A child of a stated requirement, a node of its tree (SYR 4.1, 4.6); a child is addressed by its identifier (ADA.R14). A condition node holds `when` and no `text`; the nodes below it inherit it (SYR §4.2, `part`).",
+   "anyOf": [
+    {
+     "required": [
+      "text"
+     ]
+    },
+    {
+     "required": [
+      "when"
+     ]
+    }
+   ]
   },
   "row": {
    "type": "object",

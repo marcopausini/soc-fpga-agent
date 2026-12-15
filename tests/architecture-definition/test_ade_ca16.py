@@ -106,3 +106,16 @@ def test_the_struct_task_puts_the_clocks_of_a_module_used_more_than_once_on_its_
     text = " ".join(task_text("struct")[0].split())
     assert "a module used more than once" in text
     assert "`clocks` and `resets` on each instance element" in text
+
+
+# ---- the SYR output of the whole-document run (CA-16, read only): a condition node; the existing specification path
+
+def test_the_input_form_takes_a_condition_node_with_when_and_no_text():
+    import jsonschema
+    from archdef.forms import schema
+    v = jsonschema.Draft202012Validator({"$ref": "#/$defs/node", "$defs": schema("input")["$defs"]})
+    a = [{"passage": "PSGAAA", "version": "v", "section": "1", "exact": "When the port is set the card shall copy", "role": "requirement-table-row"}]
+    node = {"id": "NODAAA", "when": "When the port is set", "source": a,
+            "children": [{"id": "NODAAB", "text": "the card shall copy the bins", "source": a}]}
+    assert [e.message for e in v.iter_errors(node)] == []
+    assert list(v.iter_errors({"id": "NODAAC", "source": a}))          # neither `when` nor `text`: refused
