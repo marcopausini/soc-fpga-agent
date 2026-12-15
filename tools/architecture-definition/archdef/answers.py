@@ -510,6 +510,72 @@ def parse_proposals(text):
     return secs, answered, every, bad
 
 
+def proposal_choices(text):
+    """-> {(unit, k): option letter, or "text" for an answer in words} of the answers file of the proposals (D-10)."""
+    out = {}
+    for ln in text.splitlines():
+        s = ln.strip()
+        m = LINE_FORMS[0].match(s)
+        if m:
+            out[(m.group(1), int(m.group(2)))] = m.group(3)
+            continue
+        m = LINE_FORMS[1].match(s)
+        if m:
+            out[(m.group(1), int(m.group(2)))] = "text"
+    return out
+
+
+def stand_in_statuses(cfg, store, secs, text):
+    """ADA.R104 in evaluation mode with `stand_in` proposals (ADA.R48; CA-14): the answers read by script, no call of
+    the `syr` agent. Each section's hash line must be the SHA-256 of its request file (D-11). -> {(unit, request,
+    proposal): status}: a approved, b rejected, c or an answer in words draft with an issue (the request's issue stays
+    open); a question left unanswered takes Q0: y approves the set except the proposals answered c, n approves none."""
+    choice = proposal_choices(text)
+    stale = []
+    out = {}
+    for u in sorted(secs):
+        _, q, sha = G.stand_in_questions(cfg, store, u)
+        if not sha.startswith(secs[u]):
+            stale.append(u)
+            continue
+        q0 = choice.get((u, 0))
+        for x in q.get("questions") or []:
+            k = int(str(x["id"])[1:])
+            if k == 0:
+                continue
+            c = choice.get((u, k))
+            st = {"a": "approved", "b": "rejected"}.get(c, "draft" if c else ("approved" if q0 == "y" else "draft"))
+            if q0 == "n" and st == "approved":
+                st = "draft"                                               # Q0 n approves none
+            for rid in x.get("requests") or []:
+                out[(u, rid, x["items"][0])] = st
+    if stale:
+        raise Refused(f"the request files of units {', '.join(stale)} changed since the page: their sha256 lines do not "
+                      "match (D-11); nothing applied, run the gate again")
+    return out
+
+
+def syr_statuses(cfg, store, run, rel, project_run, echo):
+    """(2) syr applies the file (P4, D-7, D-9); (3) the statuses syr recorded, read through the input adapter (ADA.R12).
+    -> (already applied, {proposal: status}, live stated rows, syr's issues rows)."""
+    from archdef import inputs as IN
+    cmd = list((cfg.get("syr") or {}).get("command") or [])
+    if not cmd:
+        raise Refused("syr.command is not configured: the G1 proposals are applied by `syr answers proposals`")
+    r = subprocess.run(cmd + ["answers", "proposals", "--file", rel], cwd=str(cfg.project), capture_output=True,
+                       text=True)
+    (run.dir / "syr-answers.log").write_text(f"exit {r.returncode}\n{r.stdout}{r.stderr}", encoding="utf-8")
+    if r.returncode != 0:
+        raise Refused(f"syr refused the G1 proposals file, nothing applied (D-7): {(r.stderr or r.stdout).strip()}")
+    already = "already applied" in (r.stdout + r.stderr).lower()
+    echo(f"syr answers proposals: {'already applied' if already else 'applied'}")
+    form, *_ = IN.run(cfg, store, project_run=project_run)
+    status = {p["id"]: p.get("status") for a in form.get("areas") or [] for p in a.get("proposals") or []}
+    live = {row["id"] for a in form.get("areas") or [] for row in a.get("rows") or []
+            if row.get("status") not in ("rejected", "superseded")}
+    return already, status, live, IN.syr_issues(cfg)
+
+
 def apply_proposals(cfg, store, run, project_run, echo=print):
     from archdef import gitops, inputs as IN
     from archdef.cli import check_inputs
@@ -537,8 +603,9 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
     if nohash:
         raise Refused(f"sections without their sha256 line (D-11): {', '.join(nohash)}")
     unanswered = []                                       # D-7: every question answered, or the set token
+    stand = G.stand_in(cfg)                                # ADA.R104, ADA.R48: the answers read by script (CA-14)
     for u in sorted(secs):
-        q, _, _ = IN.syr_review(cfg, u)
+        q = G.stand_in_questions(cfg, store, u)[1] if stand else IN.syr_review(cfg, u)[0]
         for x in (q or {}).get("questions") or []:
             k = int(str(x.get("id"))[1:])
             if (u, k) in answered:
@@ -558,33 +625,23 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
     missing = [rid for rid, (u, r) in reqs.items() if rid not in issues and (r.get("waiting") or r.get("proposals"))]
     if missing:
         raise Refused(f"no open-request issue for the requests {', '.join(sorted(missing))} (ADA.R46)")
+    st_in = stand_in_statuses(cfg, store, secs, text) if stand else None
     with Lock(cfg):                                                                   # ADA.R120
-        # (2) syr applies the file (P4, D-7, D-9)
-        cmd = list((cfg.get("syr") or {}).get("command") or [])
-        if not cmd:
-            raise Refused("syr.command is not configured: the G1 proposals are applied by `syr answers proposals`")
-        r = subprocess.run(cmd + ["answers", "proposals", "--file", rel], cwd=str(cfg.project), capture_output=True,
-                           text=True)
-        (run.dir / "syr-answers.log").write_text(f"exit {r.returncode}\n{r.stdout}{r.stderr}", encoding="utf-8")
-        if r.returncode != 0:
-            raise Refused(f"syr refused the G1 proposals file, nothing applied (D-7): {(r.stderr or r.stdout).strip()}")
-        already = "already applied" in (r.stdout + r.stderr).lower()
-        echo(f"syr answers proposals: {'already applied' if already else 'applied'}")
-        # (3) ADA.R104 from the statuses syr recorded, read through the input adapter (ADA.R12)
-        form, *_ = IN.run(cfg, store, project_run=project_run)
-        status = {p["id"]: p.get("status") for a in form.get("areas") or [] for p in a.get("proposals") or []}
-        live = {row["id"] for a in form.get("areas") or [] for row in a.get("rows") or []
-                if row.get("status") not in ("rejected", "superseded")}
-        syr_issues = IN.syr_issues(cfg)
+        if stand:
+            already, status, live, syr_issues = False, {}, set(), []
+            echo("stand-in proposals: the answers read by script, no syr call (ADA.R104)")
+        else:
+            already, status, live, syr_issues = syr_statuses(cfg, store, run, rel, project_run, echo)
         from archdef.levels import Merger
         mg = Merger(cfg, store, run, "system", project_run)
         nums_rows, rows, released, kept = [], [], [], []
         for u in sorted(secs):
-            q, _, _ = IN.syr_review(cfg, u)
+            q = None if stand else IN.syr_review(cfg, u)[0]
             got = {x.get("id"): x for x in (q or {}).get("requests") or []}
             for rid, (uu, req) in sorted(reqs.items()):
                 if uu != u:
                     continue
+                stat = (lambda p, u=u, rid=rid: st_in.get((u, rid, p))) if stand else status.get
                 a = (got.get(rid) or {}).get("answer") or {}         # syr: {proposals} | {covered_by: {id, sid}} | {none}
                 props = list(a.get("proposals") or req.get("proposals") or [])
                 cov = a.get("covered_by")
@@ -594,14 +651,14 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
                 cov = cov.get("id") if isinstance(cov, dict) else cov
                 _, iss = mg.find(issues[rid]["id"]) if rid in issues else (None, None)
                 for p in props:
-                    if status.get(p) == "rejected":
+                    if stat(p) == "rejected":
                         al = mg.levels["system"].get("allocated") or []
                         mg.levels["system"]["allocated"] = [x for x in al if x["id"] != p]
-                if props and all(status.get(p) == "approved" for p in props):
+                if props and all(stat(p) == "approved" for p in props):
                     ans = f"Answered at G1: proposals {', '.join(props)} approved."
                 elif cov and not cov_prop and cov in live:
                     ans = f"Answered at G1: covered by the live stated row {cov}."
-                elif cov and status.get(cov) == "approved" and (cov_prop or cov not in live):
+                elif cov and stat(cov) == "approved" and (cov_prop or cov not in live):
                     ans = f"Answered at G1: covered by the approved proposal {cov}."    # ADA.R104
                 else:
                     ans = None
@@ -613,7 +670,7 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
                     continue
                 kept.append(rid)
                 cite = [s["number"] for s in syr_issues if syr_issue_of(s, u, rid)] if any(
-                    status.get(p) == "draft" for p in props) else []
+                    stat(p) == "draft" for p in props) else []
                 if iss is not None and cite:
                     iss["syr_issue"] = sorted(set(cite))
                     if "(syr issue" not in iss.get("text", ""):
@@ -631,4 +688,5 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
             d = load_yaml(g1, text=True) or {}
             d["snapshot"] = take_snapshot(cfg, store, run.dir / "snapshot-g1")
             store.write(lay.applied("g1"), dump_yaml(d))
-    return {"syr": "already applied" if already else "applied", "released": released, "left open": kept}
+    return {"syr": "not called, the stand-in answers read by script (ADA.R104), no syr call" if stand else
+            "already applied" if already else "applied", "released": released, "left open": kept}
