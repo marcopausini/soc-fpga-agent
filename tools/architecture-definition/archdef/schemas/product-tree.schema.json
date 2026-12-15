@@ -419,7 +419,8 @@
    "additionalProperties": false,
    "properties": {
     "domain": {
-     "$ref": "#/$defs/id"
+     "$ref": "#/$defs/id",
+     "description": "<id of a clock of the model>: a parameter or a product-tree element carrying `clock`"
     },
     "role": {
      "type": "string",
@@ -450,7 +451,8 @@
   },
   "resetref": {
    "type": "string",
-   "pattern": "^[A-Za-z0-9_]+\\.[A-Za-z][A-Za-z0-9_]*$"
+   "pattern": "^[A-Za-z0-9_]+\\.[A-Za-z][A-Za-z0-9_]*$",
+   "description": "<element id or key>.<reset name>: a reset declared in the `resets` of that element"
   },
   "reset": {
    "type": "object",
@@ -461,7 +463,8 @@
      "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
     },
     "domain": {
-     "$ref": "#/$defs/id"
+     "$ref": "#/$defs/id",
+     "description": "<id of a clock of the model>: a parameter or a product-tree element carrying `clock`"
     },
     "active": {
      "enum": [

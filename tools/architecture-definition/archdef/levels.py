@@ -79,11 +79,16 @@ KEYREF = re.compile(r"^key:(.+)$")
 
 
 def schema_shape(node, defs, depth=0):
-    """A short text of the shape a JSON schema node accepts: `{a*, b}` (`*` required), `[x]`, `a|b`, a type name."""
+    """A short text of the shape a JSON schema node accepts: `{a*, b}` (`*` required), `[x]`, `a|b`, a type name; a
+    string whose description opens with a form (`<...>`) shown with that form, up to its colon (ADA.R28; CA-15)."""
+    desc = node.get("description")
+    form = desc.split(":")[0].split(" (")[0] if isinstance(desc, str) and desc.startswith("<") else None
     if "$ref" in node:
         ref = node["$ref"].split("/")
-        node = defs[ref[2]] if len(ref) == 3 else defs[ref[2]]["properties"][ref[4]]
-        return schema_shape(node, defs, depth)
+        target = defs[ref[2]] if len(ref) == 3 else defs[ref[2]]["properties"][ref[4]]
+        if form and not str((target.get("description") or "")).startswith("<"):
+            return f"{schema_shape(target, defs, depth)} ({form})"
+        return schema_shape(target, defs, depth)
     if "enum" in node:
         return "|".join(str(x) for x in node["enum"])
     for k in ("anyOf", "oneOf"):
@@ -110,7 +115,7 @@ def schema_shape(node, defs, depth=0):
                                for k, v in props.items()) + "}"
     if isinstance(t, list):
         return "|".join(t)
-    return t or "value"
+    return (t or "value") + (f" ({form})" if form and t == "string" else "")
 
 
 def tree_fields_text():
