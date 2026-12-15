@@ -9,11 +9,13 @@ section of the proposals with its answers template (interface agreement with the
                        consent list; written: `gate/<gate>-doubts.yaml`, `answers/<gate>.md` (the empty answers file,
                        one row per doubt), at G1 `answers/g1-proposals.md`, `gate/<gate>-sample.yaml`; the explorer
                        run on them; the summary lines of ADA.R78.
-  proposals_template(cfg, store, units)  the G1 proposals template (D-12, D-13): one section per unit of a request
-                       file, left out only where syr's `proposals-<unit>.applied.yaml` holds `q0: y` and its
-                       `questions_sha256` equals the SHA-256 of the current questions file. In evaluation mode with
-                       `stand_in` proposals (ADA.R48), no questions file of syr: one section per unit, its hash line
-                       the request file's, one question per proposal the match calls gave, then Q0 (CA-11).
+  proposals_template(cfg, store, units, project_run)  the G1 proposals template (D-12, D-13): one section per
+                       unit of a request file, left out only where syr's `proposals-<unit>.applied.yaml` holds `q0: y`
+                       and its `questions_sha256` equals the SHA-256 of the current questions file. In evaluation mode
+                       with `stand_in` proposals (ADA.R48), no questions file of syr: one section per unit, its hash
+                       line the request file's, one question per proposal the match calls gave, then Q0 (CA-11). In a
+                       project run, a unit with no questions file of syr: a section stating that its requests stay
+                       open, no question and no hash line (ADA.R45, ADA.R92; CA-18).
 
 Inputs of the doubts: the doubts the calls raised (`gate/<gate>-doubts.yaml` `raised`, written by `levels.Merger`),
 the lead's doubts (`gate/<gate>-lead.yaml` `doubts`, cause `lead`, ADA.R79) and, at G1, one doubt per unit grouping
@@ -142,8 +144,11 @@ def stand_in_questions(cfg, store, u):
     return doc, {"questions": qs}, sha_file(rp)
 
 
-def proposals_template(cfg, store, units):
-    """The answers template of the G1 proposals (D-10 line forms only, D-11 hash lines). -> (text, sections)."""
+def proposals_template(cfg, store, units, project_run=False):
+    """The answers template of the G1 proposals (D-10 line forms only, D-11 hash lines). -> (text, sections).
+    In a project run the requests left open are not handed to the `syr` agent (ADA.R45, ADA.R92): a unit with no
+    questions file of the agent gets a section stating that its requests stay open, with no question and no hash line
+    (nothing to answer: the template stays unanswered, ADA.R77); elsewhere the questions file is required (CA-18)."""
     L = [f"# Answers of the proposals of G1, thread {cfg.thread}", "",
          "# Answer each question as `<section> Q<k><option>` or `<section> Q<k>: <text>`, or write `all: "
          "recommendation`; an explicit answer wins. Do not change the sha256 lines.", ""]
@@ -156,6 +161,12 @@ def proposals_template(cfg, store, units):
     secs = []
     for u, q, sha, keep in rows:
         if not keep:
+            continue
+        if q is None and project_run and not stand_in(cfg):
+            secs.append(u)
+            L += [f"## Unit {u}", "", f"# The requests of unit {u} stay open: in a project run they are not handed to the "
+                  "syr agent (ADA.R45, ADA.R92); its waiting items stay held, and the unit is a doubt of G1 "
+                  "(ADA.R122). No question.", ""]
             continue
         if q is None:
             raise Refused(f"G1 proposals: no questions file of the syr agent for unit {u} "
@@ -562,7 +573,7 @@ class Gate:
         if self.gate == "g1":
             units = request_units(self.cfg, self.store)
             if units:
-                self.prop = (units,) + proposals_template(self.cfg, self.store, units)
+                self.prop = (units,) + proposals_template(self.cfg, self.store, units, self.project_run)
         inp = self.inputs()
         m = inp.model
         doc, raw = self.collect(m)
