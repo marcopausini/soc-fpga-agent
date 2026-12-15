@@ -175,7 +175,8 @@ compare:
 ```
 ## outcome
 `outcomes: [{piece: <piece id>, outcome: taken-up, merged or held, item: <id or key:...>, cause: <for held>, reason}]`.
-`taken-up`: `item` the item the piece becomes (its own item, completed or changed, or a new one); `merged`: `item` the
+`taken-up`: `item` the piece's own item, kept with its identifier (completed or changed in `items`; a requirement with
+its `derives-from` to the item of the level above it serves); a piece that becomes another item, a new item of the level, is `merged`; `merged`: `item` the
 item of the level it merges into (the driver removes the piece's item, carries its anchor and moves its links);
 `held`: `cause`, one of: system-level (it belongs to the system level), outside-thread, micro-architecture (inside a
 module, left to its design), not-a-decision, no-options (a decision that cannot be completed for want of options),
