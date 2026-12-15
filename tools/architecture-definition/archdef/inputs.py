@@ -709,8 +709,12 @@ def build(rec, cfg):
                 out["proposals"] = props
             areas.append(out)
     issues = []
+    mine = {r["id"] for a in areas for r in a["rows"]} | {n["id"] for a in areas for r in a["rows"]
+                                                          for n in walk(r.get("tree"))}
     for i in rec["issues"]:
-        if str(i.get("unit")) not in units:
+        # ADA.R14: the issues of the thread's units, and those on its stated requirements and their statement parts,
+        # which the whole-document run of `SYR` gives by area, with no unit (CA-16)
+        if str(i.get("unit")) not in units and not set(i.get("concerns") or []) & mine:
             continue
         it = {k: copy.deepcopy(i[k]) for k in ("id", "iss", "unit", "subtype", "concerns", "question")
               if i.get(k) not in (None, [], "")}

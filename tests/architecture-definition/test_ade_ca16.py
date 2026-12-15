@@ -119,3 +119,19 @@ def test_the_input_form_takes_a_condition_node_with_when_and_no_text():
             "children": [{"id": "NODAAB", "text": "the card shall copy the bins", "source": a}]}
     assert [e.message for e in v.iter_errors(node)] == []
     assert list(v.iter_errors({"id": "NODAAC", "source": a}))          # neither `when` nor `text`: refused
+
+
+def test_the_issues_on_the_thread_rows_are_written_also_with_no_unit():
+    from archdef.inputs import build
+    pas = [{"id": "PSGAAA", "n": 1, "section": "18.2", "text": "The card shall copy the bins of the port."}]
+    anc = [{"section": "18.2", "exact": "The card shall copy the bins", "role": "requirement-table-row"}]
+    rec = {"source": {"version": "v1", "hash": "h"}, "passages": pas, "parameters": [],
+           "areas": [{"area": "ports", "name": "Ports", "rows": [
+               {"id": "REQAAA", "sid": "C-1", "text": "The card shall copy the bins of the port.", "source": anc,
+                "tree": [{"id": "NODAAA", "text": "The card shall copy the bins", "source": anc}]},
+               {"id": "REQAAB", "sid": "C-2", "text": "Another row.", "source": anc}]}],
+           "issues": [{"id": "ISSAAA", "iss": "ISS-1", "subtype": "gap", "concerns": ["NODAAA"], "source": anc},
+                      {"id": "ISSAAB", "iss": "ISS-2", "subtype": "gap", "concerns": ["REQAAB"], "source": anc}]}
+    cfg = {"thread": {"name": "t", "units": ["6.5"], "requirements": ["REQAAA"]}}
+    form = build(rec, cfg)
+    assert [i["id"] for i in form["issues"]] == ["ISSAAA"]
