@@ -1,3 +1,2 @@
 # Made-up recorded reply of the fixture (no project content).
-items:
-- {key: o1, kind: context, subtype: operational-scenario, level: pl, text: An operational scenario of the PL level., source: [{passage: PSGAAP, exact: The host starts a test tone}]}
+{}

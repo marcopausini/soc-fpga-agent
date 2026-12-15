@@ -17,11 +17,35 @@ The reply form of every call kind (`schemas/reply.schema.json`): `items` (new it
 whose fields it changes), `tree` (`items`, `fields`), `allocations`, `outcomes`, `statements`, `requests`, `doubts`.
 
 Readings (named in REUSE.md):
-- The unit of work of each call stage (ADA.R41 "one call per unit of work named"): `design` one call per unit of the
-  thread and one for the passages cited from other units; `hsi` one per PS-PL interface; `alloc` one per stated
-  requirement; `scen` one per operational scenario; `derive` one per module and one for the PL-wide group; `struct`
-  one per module; `drivers` one per module; `flows` one per planned flow; the other stages one call. A stage whose
-  units are none issues no call and is recorded finished.
+- The unit of work of each call stage (ADA.R41 "one call per unit of work named"; CA-5 of WI-033, AEP.R11): `design`
+  one call per unit of the thread and one (`other`) for the passages of the input form from other units; `elements`,
+  `opscen`, `components`, `loopdec`, `plan` one call; `hsi` one per PS-PL interface; `alloc` one per stated
+  requirement; `scen` one per operational scenario of level system; `derive` one per module and one for the PL-wide
+  group (the placed pieces of the PL level that no module's items name, those of modules outside the thread among
+  them); `struct` and `drivers` one per module (the modules of the thread that the configuration `thread.modules`
+  names, where it names them: a module outside the thread is not the thread's work, ADA.R49); `flows` one per flow of
+  level ps; `oldec`, `pldec`, `psdec` (the placed decisions of the level) and `takeup` (the placed pieces of the
+  level) one call split into batches by the reply bound of the kind (`bounds.reply.<stage>.decision`, `.piece`;
+  ADA.R23), one call where no bound is set. A batched stage with no work issues no call and is recorded finished.
+- The inputs of a call (ADA.R29): `unit.yaml` names what it works on by identifier (`work`, and the placed pieces with
+  their anchor and items); `items.yaml` the items it works on and those they cite by identifier; `passages.yaml` the
+  passages those items cite, and at the system level, for `opscen`, `oldec` and `takeup`, the passage records of the
+  thread, the source the placed items are read against (AD §5); a system call whose reply may write a request and
+  whose items cite no passage carries the thread's passages (a request cites passages, D-11); `product-tree.yaml` the
+  tree, every field written for the elements and interfaces of the unit (the interface and its ends; the module, its
+  instances and the interfaces ended at them; at the PS level the PS elements, the PL modules with methods and the
+  PS-PL interfaces). Per stage: `design` the items citing the unit's passages; `elements` the stated requirements and
+  the decisions and contexts of level system that are not placed; `hsi` the items naming the interface, those of level
+  system naming its ends, and the interface requirements of SYR; `opscen` the placed operational scenarios of the PL
+  and PS levels without an outcome and the contexts of level system; `derive`, `struct`, `drivers` the items of the
+  level and of level system that name the module, its instances or their interfaces (`element`, `allocated-to`,
+  `governs`, `concerns`, `realizes`, `satisfies`, a step's element or call), with, at `derive`, those of level system
+  naming the PL and the placed pieces of the PL level whose items they are (`plwide`: the placed pieces no module
+  took); `components` the PS items (requirements, scenarios, contexts); `loopdec` the PS requirements; `plan` the
+  placed flows and operational scenarios of the PS level without an outcome and the operational scenarios and
+  scenarios of level system; `takeup` the placed pieces of the level that no other stage gave an outcome (a `rewrite`
+  left to it), at the PS level not those `plan` takes. At the PL and PS levels the model of a call stage holds the
+  tree changes of the earlier call stages of the run (`tree-pending.yaml`), not yet assembled.
 - The doubts that calls write are collected in `gate/<gate>-doubts.yaml` under `raised`, for the gate command.
 
 New: the trial ran one script per level (`sya.py`, `plr.py`, `swr.py`), ADA-02.
@@ -161,10 +185,10 @@ class Paths:
     def graph(self, level):
         return f"syr/graph/{self.th}-{level}.yaml"
 
-    def model(self):
+    def model(self, extra=()):
         graphs = [p for p in (self.eff(self.graph(lv)) for lv in ("system", "pl", "ps")) if p]
         inputs = [p for p in [self.eff(f"architecture/{self.th}/inputs/requirements.yaml")] if p]
-        adds = [p for p in [self.eff(self.graph("tree"))] if p]
+        adds = [p for p in [self.eff(self.graph("tree"))] if p] + list(extra)
         return Model.load(graphs, inputs, self.store.project / self.cfg["tree"], adds)
 
     def load(self, rel, default=None):
@@ -430,6 +454,46 @@ def is_placed(it):
     return any(isinstance(x, dict) and x.get("role") == "placed" for x in it.get("source") or [])
 
 
+DEAD = ("superseded", "rejected")
+LINKS = ("element", "allocated-to", "governs", "concerns", "realizes", "satisfies")
+TREE_FIELDS = ("id", "kind", "name", "level", "key", "parent", "ends", "instance-of", "class")
+
+
+def live(it):
+    return it.get("status") not in DEAD
+
+
+def lvl(it):
+    return it.get("level") or "system"
+
+
+def cited_passages(it):
+    """The passages an item cites: its source anchors and the evidence `passage:<id>` of its options (ADA.R29)."""
+    out = [a["passage"] for a in it.get("source") or [] if isinstance(a, dict) and a.get("passage")]
+    return out + re.findall(r"passage:([A-Z2-9]{6})", json.dumps(it.get("options") or [], default=str))
+
+
+def hop(m, ids):
+    """The items given and the items they cite by identifier (one step)."""
+    out = [i for i in ids if i in m.by]
+    for i in list(out):
+        out += [x for x in re.findall(r"\b[A-Z2-9]{6}\b", json.dumps({k: v for k, v in m.by[i].items()
+                                                                    if not k.startswith("_")}, default=str))
+                if x in m.by]
+    return uniq(out)
+
+
+def piece_view(p, its):
+    """A placed piece as a call reads it: its identifier, anchor, kind, container, note and live items."""
+    return {**{k: p[k] for k in ("id", "anchor", "kind", "container", "level", "note") if p.get(k)}, "items": list(its)}
+
+
+def plan_piece(m, its):
+    """A placed piece of the PS level whose items are all flows or operational scenarios: the `plan` stage gives
+    it its outcome (ADA.R40, ADA.R41)."""
+    return all(m.by[i].get("kind") == "scenario" or m.by[i].get("subtype") == "operational-scenario" for i in its)
+
+
 def digest(paths):
     """SHA-256 over the files given (their bytes), for `run.json` (ADA.R31)."""
     h = []
@@ -449,54 +513,234 @@ class Level:
         self.run_folder = issuer.run
         self.lock_fd = None
 
-    # ---- units of work of each call stage
+    # ---- units of work of each call stage (ADA.R41, ADA.R23) and their inputs (ADA.R29)
     def units(self, stage, m):
-        t = m.tree
-        th = self.cfg["thread"]
-        if stage == "design":
-            return [(f"u{u}", {"unit": u, "passages": [p for p in m.passages if str(p.get("unit")) == str(u)]})
-                    for u in th.get("units") or []]
-        if stage == "hsi":
-            return [(i["id"], {"interface": i}) for i in t.interfaces() if t.is_ps_pl(i)]
-        if stage == "alloc":
-            return [(r["id"], {"requirement": r, "leaves": m.leaves(r["id"])})
-                    for r in m.items if r.get("_syr") and r.get("basis") == "stated"]
-        if stage == "scen":
-            return [(c["id"], {"scenario": c}) for c in m.of_kind("context")
-                    if c.get("subtype") == "operational-scenario" and (c.get("level") or "system") == "system"]
-        if stage in ("derive", "struct", "drivers"):
-            mods = [e for e in t.elements() if t.is_pl_module(e)]
-            u = [(e["key"], {"module": e}) for e in mods]
-            return u + ([("plwide", {"group": "PL-wide"})] if stage == "derive" else [])
-        if stage == "flows":
-            return [(s["id"], {"flow": s}) for s in m.of_kind("scenario") if (s.get("level") or "system") == "ps"]
-        return [("all", {})]
+        """The units of work of a call stage -> [(name, work, bound item, build)]: `work` the identifiers the unit works
+        on where the stage is split by the reply bound (ADA.R23; None otherwise), `bound item` the kind of item of
+        `bounds.reply` its work counts, `build(work)` -> (unit, item ids, passage ids, element ids) for the part of
+        the work given. Readings in the module notes and REUSE.md (CA-5)."""
+        t, th, lv = m.tree, self.cfg["thread"], self.level
+        out = []
 
-    def inputs_of(self, unit, m):
-        """The inputs of a call: its unit, the passages it cites with their text, the items by identifier."""
+        def one(name, unit, items=(), passages=(), elements=()):
+            out.append((name, None, None, lambda _w, u=unit, i=list(items), p=list(passages), e=list(elements):
+                        (u, i, p, e)))
+
+        def batch(name, work, bound, build):
+            if work:
+                out.append((name, list(work), bound, build))
+
+        source = [p["id"] for p in m.passages] if lv == "system" else []   # the thread's passages: the source
+        if stage == "design":
+            units = [str(u) for u in th.get("units") or []]
+            groups = [(f"u{u}", u, [p["id"] for p in m.passages if str(p.get("unit")) == u]) for u in units]
+            other = [p["id"] for p in m.passages if str(p.get("unit")) not in units]
+            for name, u, pas in groups + ([("other", "other", other)] if other else []):
+                one(name, {"unit": u, "passages": pas}, self.citing(m, set(pas)), pas)
+        elif stage == "elements":
+            stated = [i["id"] for i in m.items if i.get("_syr") and i.get("basis") == "stated" and live(i)]
+            design = [i["id"] for i in m.items if not i.get("_syr") and lvl(i) == "system" and live(i)
+                      and i.get("kind") in ("decision", "context") and not is_placed(i)]
+            one("all", {"stated": stated, "design": design}, stated + design)
+        elif stage == "hsi":
+            iface = [i["id"] for i in m.items if i.get("_syr") and i.get("kind") == "requirement" and live(i)
+                     and i.get("type") == "interface"]
+            for i in t.interfaces():
+                if t.is_ps_pl(i):
+                    its = self.naming(m, {i["id"]}) + self.naming(m, set(i["ends"]), ("system",)) + iface
+                    one(i["id"], {"interface": i["id"]}, uniq(its), (), [i["id"], *i["ends"]])
+        elif stage == "alloc":
+            for r in m.items:
+                if r.get("_syr") and r.get("basis") == "stated":
+                    leaves = [x["id"] for x in m.leaves(r["id"])]
+                    one(r["id"], {"requirement": r["id"], "leaves": leaves}, hop(m, [r["id"], *leaves]))
+        elif stage == "opscen":
+            res = self.resolved()
+            work = [(p, its) for other in ("pl", "ps") for p, its in self.placed_pieces(m, other)
+                    if p["id"] not in res and any(m.by[i].get("subtype") == "operational-scenario" for i in its)]
+            ctx = [i["id"] for i in m.items if i.get("kind") == "context" and lvl(i) == "system" and live(i)]
+            one("all", {"work": [p["id"] for p, _ in work], "pieces": [piece_view(p, its) for p, its in work]},
+                [i for _, its in work for i in its] + ctx, source)
+        elif stage == "scen":
+            for c in m.of_kind("context"):
+                if c.get("subtype") == "operational-scenario" and lvl(c) == "system" and live(c):
+                    one(c["id"], {"scenario": c["id"]}, hop(m, [c["id"]]))
+        elif stage in ("oldec", "pldec", "psdec"):
+            decs = [i["id"] for i in m.items if i.get("kind") == "decision" and lvl(i) == lv and is_placed(i)
+                    and live(i)]
+            by_item = self.pieces_by_item(m)
+
+            def build(w):
+                views = {}
+                for i in w:
+                    if i in by_item:
+                        views.setdefault(by_item[i][0]["id"], piece_view(*by_item[i]))
+                return {"work": list(w), "pieces": list(views.values())}, hop(m, w), source, []
+            batch("all", decs, "decision", build)
+        elif stage == "takeup":
+            res = self.resolved()
+            work = {p["id"]: (p, its) for p, its in self.placed_pieces(m, lv) if p["id"] not in res
+                    and not (lv == "ps" and plan_piece(m, its))}
+
+            def build(w):
+                return {"work": list(w), "pieces": [piece_view(*work[x]) for x in w]}, \
+                    hop(m, [i for x in w for i in work[x][1]]), source, []
+            batch("all", list(work), "piece", build)
+        elif stage in ("derive", "struct", "drivers"):
+            inside = {x.get("key") for x in th.get("modules") or []}     # the modules of the thread (ADA.R49)
+            mods = [e for e in t.elements() if t.is_pl_module(e) and (not inside or e.get("key") in inside)]
+            at = ("system", "ps") if stage == "drivers" else ("system", "pl")
+            roots = t.ps_pl_roots()[1] if stage == "derive" else set()
+            res = self.resolved()
+            pieces = self.placed_pieces(m, "pl") if stage == "derive" else []
+            taken = set()
+            for e in mods:
+                ids = {e["id"]} | {x["id"] for x in t.instances_of(e["id"])}
+                ifs = [i["id"] for i in t.interfaces() if set(i.get("ends") or []) & ids]
+                its = self.naming(m, ids | set(ifs), at, keys={e["key"]}) + \
+                    [i for i in self.naming(m, roots, ("system",)) if stage == "derive"]
+                unit = {"module": e["key"], "element": e["id"], "instances": sorted(ids - {e["id"]})}
+                if stage == "derive":
+                    mine = [(p, x) for p, x in pieces if p["id"] not in res and p["id"] not in taken
+                            and set(x) & set(its)]
+                    taken |= {p["id"] for p, _ in mine}
+                    unit.update({"work": [p["id"] for p, _ in mine], "pieces": [piece_view(*q) for q in mine]})
+                one(e["key"], unit, uniq(its), (), sorted(ids) + ifs)
+            if stage == "derive":
+                mine = [(p, x) for p, x in pieces if p["id"] not in res and p["id"] not in taken]
+                its = [i for _, x in mine for i in x] + self.naming(m, roots, ("system",))
+                one("plwide", {"group": "PL-wide", "work": [p["id"] for p, _ in mine],
+                               "pieces": [piece_view(*q) for q in mine]}, uniq(its), (), sorted(roots))
+        elif stage in ("components", "loopdec", "plan"):
+            ps_els = [e["id"] for e in t.elements() if lvl(e) == "ps"]
+            mods = [e["id"] for e in t.elements() if t.is_pl_module(e) and e.get("methods")]
+            ifs = [i["id"] for i in t.interfaces() if t.is_ps_pl(i)]
+            els = ps_els + mods + ifs
+            if stage == "components":
+                its = [i["id"] for i in m.items if lvl(i) == "ps" and live(i)
+                       and i.get("kind") in ("requirement", "scenario", "context")]
+                one("all", {"work": its}, its, (), els)
+            elif stage == "loopdec":
+                its = [i["id"] for i in m.items if lvl(i) == "ps" and live(i) and i.get("kind") == "requirement"]
+                one("all", {"work": its}, its, (), els)
+            else:
+                res = self.resolved()
+                work = [(p, its) for p, its in self.placed_pieces(m, "ps") if p["id"] not in res
+                        and plan_piece(m, its)]
+                ops = [i["id"] for i in m.items if lvl(i) == "system" and live(i) and (
+                    i.get("subtype") == "operational-scenario" or i.get("kind") == "scenario")]
+                one("all", {"work": [p["id"] for p, _ in work], "pieces": [piece_view(*q) for q in work]},
+                    [i for _, x in work for i in x] + ops, (), els)
+        elif stage == "flows":
+            mods = [e["id"] for e in t.elements() if t.is_pl_module(e) and e.get("methods")]
+            comps = [e["id"] for e in t.elements() if t.is_ps_component(e)]
+            for s in m.of_kind("scenario"):
+                if lvl(s) == "ps" and live(s):
+                    one(s["id"], {"flow": s["id"]}, hop(m, [s["id"]]), (), mods + comps)
+        else:
+            raise Refused(f"no unit of work for the call stage {stage} (ADA.R41)")
+        return out
+
+    def ledger(self):
+        return (self.paths.load(f"architecture/{self.cfg.thread}/placement/pieces.yaml", {}) or {}).get("pieces") or []
+
+    def placed_pieces(self, m, level):
+        """The placed pieces of a level (the placement ledger, ADA.R34) with their live items in the model:
+        [(piece, [item ids])], in ledger order. A piece the ledger gives no level (no element named, ADA.R117) is of
+        the level of its first live item."""
+        out = []
+        for p in self.ledger():
+            its = [i for i in p.get("items") or [] if i in m.by and live(m.by[i])]
+            if p.get("outcome") == "placed" and its and (p.get("level") or lvl(m.by[its[0]])) == level:
+                out.append((p, its))
+        return out
+
+    def pieces_by_item(self, m):
+        """item id -> (its first placed piece, the piece's live items)."""
+        out = {}
+        for lv in ("system", "pl", "ps"):
+            for p, its in self.placed_pieces(m, lv):
+                for i in its:
+                    out.setdefault(i, (p, its))
+        return out
+
+    def resolved(self):
+        """The pieces a stage other than `takeup` gave an outcome (`placed-outcomes.yaml`); a `rewrite` is left to
+        the stage of its level that rewrites it (ADA.R40)."""
+        rows = (self.paths.load(f"architecture/{self.cfg.thread}/ledgers/placed-outcomes.yaml", {}) or {}).get(
+            "outcomes") or []
+        return {r.get("piece") for r in rows if r.get("stage") != "takeup" and r.get("outcome") != "rewrite"}
+
+    def citing(self, m, passages):
+        """The live items of the system level that cite one of the passages given."""
+        return [i["id"] for i in m.items if lvl(i) == "system" and live(i) and set(cited_passages(i)) & passages]
+
+    def naming(self, m, ids, levels=None, keys=()):
+        """The live items, of the levels given, that name an element or interface of `ids` by a link field
+        (`element`, `allocated-to`, `governs`, `concerns`, `realizes`, `satisfies`) or, for a scenario, by a step's
+        element or, with `keys`, a step's call `<key>.<name>`."""
+        out = []
+        for i in m.items:
+            if not live(i) or (levels and lvl(i) not in levels):
+                continue
+            named = set()
+            for k in LINKS:
+                v = i.get(k)
+                named |= set(v) if isinstance(v, list) else ({v} if isinstance(v, str) else set())
+            for s in i.get("steps") or []:
+                if isinstance(s, dict):
+                    named |= {s.get("element"), s.get("via")}
+                    if keys and str(s.get("call") or "").split(".")[0] in keys:
+                        named.add("<key>")
+            if named & set(ids) or (keys and "<key>" in named):
+                out.append(i["id"])
+        return out
+
+    @staticmethod
+    def selected(unit, m, items=(), passages=()):
+        """-> (the items of a call, its passage records): the items given and those the unit cites by identifier; the
+        passages given, those the unit cites and those the items cite (ADA.R29)."""
         cited = set(re.findall(r"\b[A-Z2-9]{6}\b", json.dumps(unit, default=str)))
-        pas = [{"id": p["id"], "text": p.get("text"), "section": p.get("section")} for p in m.passages
-               if p["id"] in cited or str(p.get("unit")) in {str(unit.get("unit"))}]
-        items = [{k: v for k, v in m.by[i].items() if not k.startswith("_")} for i in sorted(cited) if i in m.by]
-        tree = [{k: e.get(k) for k in ("id", "kind", "name", "level", "key", "parent", "ends", "instance-of", "class")
-                 if e.get(k) is not None} for e in m.tree.items]
+        ids = uniq([i for i in items if i in m.by] + sorted(i for i in cited if i in m.by))
+        its = [{k: v for k, v in m.by[i].items() if not k.startswith("_")} for i in ids]
+        want = set(passages) | cited | {p for it in its for p in cited_passages(it)}
+        return its, [{"id": p["id"], "text": p.get("text"), "section": p.get("section")} for p in m.passages
+                     if p["id"] in want]
+
+    def inputs_of(self, unit, m, items=(), passages=(), elements=()):
+        """The inputs of a call (ADA.R29): its unit; the product tree, with every field of the elements and interfaces
+        of `elements`; the passages with their text: those given, those the unit cites and those the items cite; the
+        items by identifier: those given and those the unit cites."""
+        its, pas = self.selected(unit, m, items, passages)
+        full = set(elements)
+        tree = [{k: v for k, v in e.items() if not k.startswith("_")} if e.get("id") in full else
+                {k: e.get(k) for k in TREE_FIELDS if e.get(k) is not None} for e in m.tree.items]
         return [("unit.yaml", dump_yaml(json.loads(json.dumps(unit, default=str)))),
                 ("product-tree.yaml", dump_yaml({"items": tree})),
-                ("passages.yaml", dump_yaml({"passages": pas})), ("items.yaml", dump_yaml({"items": items}))]
+                ("passages.yaml", dump_yaml({"passages": pas})), ("items.yaml", dump_yaml({"items": its}))]
 
     def calls(self, stage, m):
         kind = stage
         task, kinds = task_text(kind)
         system = PKG / "prompts/system.md"
         out = []
-        for name, unit in self.units(stage, m):
-            ins = self.inputs_of(unit, m)
-
-            def render(_w, task=task, kinds=kinds, ins=ins):
-                return task + "\n" + forms_text(kinds), ins
-            out.append(Call(reply_schema=reply_schema(kind), name=f"{self.level}-{stage}-{name}", kind=kind, level=self.level, stage=stage,
-                            system=system, render=render))
+        for name, work, bound, build in self.units(stage, m):
+            def render(w, build=build, work=work):
+                unit, its, pas, els = build(list(w) if w and w != [None] else work)
+                if self.level == "system" and "request" in kinds and not self.selected(unit, m, its, pas)[1]:
+                    pas = [p["id"] for p in m.passages]     # a request cites its passages (D-11): the thread's
+                return task + "\n" + forms_text(kinds), self.inputs_of(unit, m, its, pas, els)
+            out.append(Call(reply_schema=reply_schema(kind), name=f"{self.level}-{stage}-{name}", kind=kind,
+                            level=self.level, stage=stage, system=system, render=render,
+                            work=list(work) if work else [None], bound_item=bound))
         return out
+
+    def call_model(self):
+        """The model a call stage reads: at the PL and PS levels with the tree changes of the earlier call stages of
+        this run, kept in the run folder until `assemble` (`tree-pending.yaml`, ADA.R120), so that `components`,
+        `loopdec`, `plan` and `flows` see the driver methods of `drivers`."""
+        pp = self.run_folder.dir / "tree-pending.yaml"
+        return self.paths.model([pp] if self.level in ("pl", "ps") and pp.is_file() else [])
 
     # ---- script stages
     def prepare(self, mg):
@@ -696,11 +940,11 @@ class Level:
             call_stage = stage not in SCRIPT and stage not in ("proposals", "compare")
             if self.iss.dry:
                 if call_stage:
-                    m = self.paths.model()
+                    m = self.call_model()
                     cs = self.calls(stage, m)
                     self.iss.issue_all([c for c in cs if not only or c.name in only])
                 continue
-            m = self.paths.model()
+            m = self.call_model() if call_stage else self.paths.model()
             if not call_stage:
                 mg = Merger(self.cfg, self.store, self.run_folder, self.level, self.project_run)
                 res = self.script(stage, mg, m)
