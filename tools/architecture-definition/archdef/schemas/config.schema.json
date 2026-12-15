@@ -121,6 +121,11 @@
       "type": "string",
       "minLength": 1
      }
+    },
+    "pl": {
+     "type": "string",
+     "pattern": "^[A-Z2-9]{6}$",
+     "description": "The PL element of the product tree, the parent of a type element the script writes (ADA.R126)."
     }
    }
   },

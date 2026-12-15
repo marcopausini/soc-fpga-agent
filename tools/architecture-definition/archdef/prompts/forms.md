@@ -1,0 +1,68 @@
+## requirement
+Fields: key, kind (requirement), type (functional, performance, interface, operational, quality, environmental,
+design-constraint, compliance), text, verification {method: test, analysis, inspection, demonstration},
+derives-from [ids], allocated-to [element or interface ids], uses [parameter ids], source [anchors]; for a control row
+of a PL module also title, ears {pattern: event, state, unwanted, optional; condition}, cycle_bound (parameter id).
+```yaml
+- {key: r1, kind: requirement, type: functional, text: The module shall apply a new step at the next sample., verification: {method: test}, derives-from: [CHDAAA], allocated-to: [TONEPL], title: Step at next sample, ears: {pattern: event, condition: When the step is written}}
+```
+## parameter
+Fields: key, kind (parameter), text (its name), value {all: <value>} or per variant, unit, range {min, max},
+derives-from or source, clock {name} for a clock domain, budget {quantity, unit, limit, allocations [{element, share}]}.
+```yaml
+- {key: p1, kind: parameter, text: Sample word width, value: {all: '16'}, unit: bit, derives-from: [DECAAA]}
+```
+## decision
+Fields: key, kind (decision), subtype (architecture, design, allocation), text, summary (In the context of ..., facing ..., we chose ... over ...), question, criteria [names], options
+[{name, evaluation {criterion: text}, evidence: 'passage:<id>' or 'item:<id>', chosen: true on one}], choice,
+rationale, consequences [texts], confirmation, governs [ids], realizes [ids], derives-from [ids].
+```yaml
+- {key: d1, kind: decision, subtype: design, text: Where the step takes effect., question: When does a new step take effect?, criteria: [delay], options: [{name: a. Next sample, evaluation: {delay: one sample}, evidence: 'passage:PSGAAB', chosen: true}, {name: b. Next frame, evaluation: {delay: one frame}, evidence: 'passage:PSGAAB'}], choice: The next sample., rationale: Shortest delay., consequences: [Not aligned to a frame.], confirmation: A test of the control rows., governs: [TONEPL]}
+```
+## context
+Fields: key, kind (context), subtype (operational-scenario, other), text, source [anchors], instances [{name, elements}].
+```yaml
+- {key: c1, kind: context, subtype: operational-scenario, text: The host starts a tone and reads the levels., source: [{passage: PSGAAP, exact: The host starts a test tone}]}
+```
+## issue
+Fields: key, kind (issue), subtype (assumption, contradiction, gap), text (the question), concerns [ids].
+```yaml
+- {key: i1, kind: issue, subtype: gap, text: Which clock drives the link?, concerns: [DATAIF]}
+```
+## scenario
+Fields: key, kind (scenario), text, derives-from [the operational scenario], realizes [requirement ids], trigger,
+instances, steps [{id, element, item, via, guard} at level system; {id, call: '<module or component key>.<name>',
+args, wait {predicate, deadline, on_expiry}} at level ps].
+```yaml
+- {key: s1, kind: scenario, text: Start a tone., derives-from: [OPSAAA], steps: [{id: s1, element: PSSOFT, item: REQAAC, via: PSPLIF}]}
+```
+## tree
+Product-tree additions: `tree: {items: [elements and interfaces in the form of the product tree, each with a `ref` unique in the reply (other entries refer to it as `key:<ref>`); `key` is the key of a PL module or PS component], fields: {<id>: {<field>: <value>}}}`.
+```yaml
+tree: {items: [{ref: e1, kind: element, name: PS software, level: ps, origin: developed, owner: SWA, parent: PSPROC}], fields: {PSPLIF: {hsi: {class: full, blocks: [TONE_CFG], apply: immediate, timing: one bus access per write}}}}
+```
+## allocation
+`allocations: [{id: <requirement or child of SYR>, allocated-to: [ids], interaction: true where the obligation is the interaction of the PL and the PS}]`.
+```yaml
+allocations: [{id: CHDAAA, allocated-to: [PLFABR]}]
+```
+## outcome
+`outcomes: [{piece: <piece id>, outcome: taken-up, merged or held, item: <id or key:...>, cause: <for held>}]`.
+```yaml
+outcomes: [{piece: P02, outcome: taken-up, item: PLRAAA}]
+```
+## statement
+`statements: [{passage: <passage id>, outcome: decision, context, covered, rejected, item: <id or key>, reason}]`.
+```yaml
+statements: [{passage: PSGAAB, outcome: decision, item: 'key:d1'}]
+```
+## request
+`requests: [{passages: [passage ids], need: <what is missing>, waiting: [ids or keys]}]`.
+```yaml
+requests: [{passages: [PSGAAP], need: A requirement on how often the host reads the levels., waiting: ['key:s1']}]
+```
+## doubt
+`doubts: [{question, items [ids changed], context [ids], options [{name, text}], recommendation, cause}]`.
+```yaml
+doubts: [{question: Is the drain state needed?, items: [TONEPL], options: [{name: a, text: Keep it.}, {name: b, text: Remove it.}], recommendation: a, cause: choice}]
+```

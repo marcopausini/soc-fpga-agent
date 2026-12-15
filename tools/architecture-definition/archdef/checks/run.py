@@ -81,7 +81,7 @@ def run(inp, only=None):
     for name, fn in P.PRODUCT_RULES.items():
         raw[name] = fn(inp)
     hold = holders(inp.model)
-    fail, held = {}, {}
+    fail, held, items = {}, {}, {}
     for rule in RULES:
         if only and rule not in only:
             continue
@@ -89,17 +89,18 @@ def run(inp, only=None):
         if fs is None:
             fail[rule] = None
             continue
-        fail[rule], held[rule] = [], []
+        fail[rule], held[rule], items[rule] = [], [], []
         for item, msg in fs:
             by = hold.get((item, rule))
             if by:
                 held[rule].append((msg, by))
             else:
                 fail[rule].append(msg)
+                items[rule].append(item)
     info = {"same-question": P.info_same_question(inp), "changed-after-use": P.info_changed_after_use(inp),
             "specification-marks": P.info_specification_marks(inp), "stand-in approval": P.info_stand_in(inp)}
     info.update({f"case: {k}": v for k, v in P.info_cases(inp).items()})
-    return {"fail": fail, "held": held, "info": info}
+    return {"fail": fail, "held": held, "info": info, "items": items}
 
 
 def failing_rules(result):

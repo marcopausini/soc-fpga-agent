@@ -1,0 +1,20 @@
+# Made-up recorded reply of the fixture (no project content).
+statements:
+- ruling: RULAAB
+  outcome: covered
+  item: RULAAB
+  reason: Answered at the items gate of SYR; kept as a ruling.
+- passage: PSGAAP
+  outcome: context
+  item: key:o1
+- passage: PSGAAQ
+  outcome: rejected
+  reason: A clock fact of the tree.
+items:
+- key: o1
+  kind: context
+  subtype: operational-scenario
+  text: The host starts a test tone, then reads back the level of each channel.
+  source:
+  - passage: PSGAAP
+    exact: The host starts a test tone

@@ -1,0 +1,35 @@
+# Made-up recorded reply of the fixture (no project content).
+statements:
+- passage: PSGAAD
+  outcome: decision
+  item: key:d2
+items:
+- key: d2
+  summary: For the channel gains, we chose one design used twice over two designs.
+  kind: decision
+  subtype: design
+  text: One gain design used for both channels.
+  question: One gain design or two?
+  criteria:
+  - reuse
+  options:
+  - name: a. One design, two instances
+    evaluation:
+      reuse: full
+    evidence: passage:PSGAAD
+    chosen: true
+  - name: b. Two designs
+    evaluation:
+      reuse: none
+    evidence: passage:PSGAAD
+  choice: One design, two instances.
+  rationale: The source names one design.
+  consequences:
+  - Two instance elements.
+  confirmation: Inspection.
+  governs:
+  - PLFABR
+  status: draft
+  source:
+  - passage: PSGAAD
+    exact: Two gain stages of one design

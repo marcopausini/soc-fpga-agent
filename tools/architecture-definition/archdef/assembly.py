@@ -243,10 +243,12 @@ def write_instances(cfg, tree, additions, drawer):
             continue
         typ = t.by_key.get(mod["key"])
         if typ is None:
-            if len(pl) != 1:
-                raise Refused(f"module {mod['key']}: no single PL in the tree to place its type element under")
+            parent = (cfg.get("thread") or {}).get("pl") or (next(iter(pl)) if len(pl) == 1 else None)
+            if parent is None:
+                raise Refused(f"module {mod['key']}: no single PL in the tree to place its type element under "
+                              "(configuration thread.pl)")
             typ = {"id": drawer.draw(), "kind": "element", "name": mod.get("name") or mod["key"], "level": "pl",
-                   "key": mod["key"], "origin": "developed", "owner": "PLA", "parent": next(iter(pl))}
+                   "key": mod["key"], "origin": "developed", "owner": "PLA", "parent": parent}
             items.append(typ)
             new.append(typ["id"])
             t = Tree(tree.approved, [add])

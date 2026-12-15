@@ -3,6 +3,7 @@
 method: {revision: '2', status: draft}
 thread:
   name: widget
+  pl: PLFABR
   units: ['1', '2', '3', '4']
   requirements: [REQAAA, REQAAB, REQAAC, REQAAD, REQAAE, REQAAF]
   modules:

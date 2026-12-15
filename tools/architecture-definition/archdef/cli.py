@@ -28,7 +28,7 @@ from archdef.generate import listings, spec as S, views as V
 from archdef.model import Model
 from archdef.store import Store
 
-PART2 = ("place", "run", "gate", "answers")
+PART2 = ("place", "gate", "answers")
 
 
 def config(project):
@@ -112,9 +112,35 @@ def cmd_check(a):
     return CHECKS if CR.failing_rules(res) else OK
 
 
+def check_inputs(project, cfg, out=None):
+    """The inputs of the checks of a project, each file read under `--out` where written there (ADA.R55)."""
+    root, th = Path(project), thread(cfg)
+
+    def eff(rel):
+        for b in ([Path(out)] if out else []) + [root]:
+            if (b / rel).exists():
+                return b / rel
+        return None
+    graphs = [p for p in (eff(f"syr/graph/{th}-{lv}.yaml") for lv in ("system", "pl", "ps")) if p]
+    inputs = [p for p in [eff(f"architecture/{th}/inputs/requirements.yaml")] if p]
+    adds = [p for p in [eff(f"syr/graph/{th}-tree.yaml")] if p]
+    m = Model.load(graphs, inputs, root / cfg["tree"], adds)
+    specs = [p for p in (eff(spec_dir(cfg, k) + "/spec.yaml") for k in S.modules(m)) if p]
+    base = f"architecture/{th}/"
+    gate = eff(base + "gate")
+    led = eff(base + "ledgers")
+    st, pc = eff(base + "ledgers/design-statements.yaml"), eff(base + "placement/pieces.yaml")
+    return CR.Inputs(model=m, regs_root=root, specs=read_specs(specs),
+                     plm_schema=json.loads((root / cfg["plm_schema"]).read_text(encoding="utf-8")),
+                     views_dir=eff(base + "views"),
+                     doubts=[(str(d), load_yaml(d) or {}) for d in sorted(gate.glob("*-doubts.yaml"))] if gate else [],
+                     statements=load_yaml(st) if st else None, pieces=load_yaml(pc) if pc else None,
+                     applied=[load_yaml(x) or {} for x in sorted(led.glob("applied-*.yaml"))] if led else None)
+
+
 def generate_all(project, cfg, out=None):
     """Writes every generated work product of the thread; -> the Store (its `trace` the file-write trace)."""
-    m = project_model(project, cfg)
+    m = check_inputs(project, cfg, out).model
     store = Store(project, cfg, out)
     th = thread(cfg)
     V.write(m, store, f"architecture/{th}/views")
@@ -174,6 +200,66 @@ def cmd_inputs(a):
     return OK
 
 
+def g1_applied(cfg, store):
+    """ADA.R42: the G1 answers applied, with the approval row (a stand-in's, marked, in evaluation mode)."""
+    th = cfg.thread
+    led = store.read(f"architecture/{th}/ledgers/applied-g1.yaml")
+    if not led:
+        return "the answers of G1 are not applied"
+    d = load_yaml(led, text=True) or {}
+    appr = d.get("approval") or {}
+    if not appr:
+        return "the G1 answers file holds no approval of the gate"
+    if cfg.evaluation and appr.get("by") != "stand-in":
+        return "in evaluation mode the approval row of G1 is a stand-in's, marked as such"
+    if not cfg.evaluation and appr.get("by") != "project authority":
+        return "the G1 answers file holds no approval of the project authority"
+    return None
+
+
+def start(a, command):
+    """The common start of a command that issues calls: configuration, run mode, run folder, issuer."""
+    from archdef import calls as K, config as CF
+    cfg = CF.require(a.project, a.out)
+    project_run = a.out is None and not getattr(a, "evaluation", False)
+    if project_run and cfg["method"]["status"] != "approved":
+        raise Stop(f"the method revision {cfg['method']['revision']} is {cfg['method']['status']}: no project run "
+                   "(ADA.R94)")
+    if project_run:
+        from archdef import gitops
+        gitops.require_branch(cfg, command)
+    store = Store(a.project, cfg, a.out)
+    run = K.RunFolder(cfg.calls_dir(), cfg.thread, command, cfg.get("seed"), fresh=getattr(a, "fresh", False))
+    b = K.Backends.from_option(getattr(a, "backend", None) or "cli")
+    iss = K.Issuer(run, cfg, b, command, "archdef " + " ".join(sys.argv[1:]) + f" (run {run.run_id})",
+                   dry=getattr(a, "dry_run", False), echo=print)
+    return cfg, store, run, iss, project_run
+
+
+def finish(run, iss, lines, store=None):
+    o = [f"# Summary: {run.run_id}", ""] + lines + iss.summary_lines()
+    if iss.dry:
+        o.append(f"- Dry run: expected summed tokens {iss.dry_summary()} (an estimate; dry-run/sizes.json)")
+    (run.dir / "summary.md").write_text("\n".join(o) + "\n", encoding="utf-8")
+    if not iss.dry:
+        run.finish()
+    print(f"summary: {run.dir / 'summary.md'}")
+
+
+def cmd_run(a):
+    from archdef import levels as LV
+    cfg, store, run, iss, project_run = start(a, f"run-{a.level}")
+    if a.level in ("pl", "ps"):
+        why = g1_applied(cfg, store)
+        if why:
+            raise Stop(f"archdef run {a.level} refused: {why} (ADA.R42)")
+    lv = LV.Level(cfg, store, iss, a.level, project_run=project_run)
+    rep = lv.run(start=a.from_stage, only=a.only or None)
+    finish(run, iss, [f"- Level {a.level}: stages {', '.join(rep) or 'none (all recorded)'}"] +
+           [f"- {k}: {v}" for k, v in rep.items()])
+    return OK
+
+
 def parser():
     ap = argparse.ArgumentParser(prog="archdef", description="Architecture definition of the SoC-FPGA agent")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -195,6 +281,16 @@ def parser():
     c.add_argument("--pointer-document", nargs="+", default=[])
     c.add_argument("--only", nargs="+", default=[])
     c.add_argument("--out")
+    g = sub.add_parser("run")
+    g.add_argument("level", choices=("system", "pl", "ps"))
+    g.add_argument("--project", default=".")
+    g.add_argument("--out")
+    g.add_argument("--dry-run", action="store_true")
+    g.add_argument("--from", dest="from_stage")
+    g.add_argument("--only", nargs="+", default=[])
+    g.add_argument("--backend")
+    g.add_argument("--fresh", action="store_true", help="a new run folder, not the resume of the last")
+    g.add_argument("--evaluation", action="store_true")
     g = sub.add_parser("inputs")
     g.add_argument("--project", default=".")
     g.add_argument("--out")
@@ -218,7 +314,7 @@ def main(argv=None):
     try:
         if a.cmd in PART2:
             raise Stop(f"archdef {a.cmd}: not built yet (part 2 of increment I3a)")
-        return {"config": cmd_config, "inputs": cmd_inputs, "check": cmd_check, "generate": cmd_generate, "compare": cmd_compare}[a.cmd](a)
+        return {"run": cmd_run, "config": cmd_config, "inputs": cmd_inputs, "check": cmd_check, "generate": cmd_generate, "compare": cmd_compare}[a.cmd](a)
     except Stop as e:
         print(f"archdef {a.cmd}: {e}", file=sys.stderr)
         return e.code
