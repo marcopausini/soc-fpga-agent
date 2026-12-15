@@ -440,6 +440,14 @@ class Gate:
                         if kind == "issues":
                             it["answer"] = {"text": f"Merged into the issue {keep} at {self.gate.upper()} (same question).",
                                             "file": self.lay.gate_file(self.gate, "doubts")}
+                            # AD §9 step 2 "merged into one", as doubts are merged "with the items of all" (step 1):
+                            # the kept issue takes the items and the checks of the merged one, so that the failures
+                            # it held stay held (ADA.R60; CA-13)
+                            _, kept = mg.find(keep)
+                            if kept is not None:
+                                for f in ("concerns", "check"):
+                                    if it.get(f):
+                                        kept[f] = uniq(list(kept.get(f) or []) + list(it[f]))
                         else:                   # AD §5 "Replaced items": the kept one `replaces` it (CA-9, 4)
                             _, kept = mg.find(keep)
                             if kept is not None:
