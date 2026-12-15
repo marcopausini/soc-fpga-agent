@@ -1,7 +1,7 @@
 """The comparison with the existing design (ADA.R68) and the counting of the losses of a placed module specification
 (ADA.R65).
 
-`archdef compare` (ADA.R68) writes `architecture/<thread>/compare/comparison.md`: each piece of the thread's
+`archdef compare` (ADA.R68) writes `comparison.md` in the layout's `compare` folder: each piece of the thread's
 selection (`placement/pieces.yaml`) that is not placed, with its outcome and reason; each existing decision not
 reused, with its reason: a decision piece excluded, or placed as an item that is not a decision of the model (an
 issue, a requirement), or placed as a decision the model has since rejected or superseded. Every row carries an empty
@@ -19,6 +19,7 @@ its tables of differences and its judgement columns), rewritten: the trial compa
 the work tree of the trial; this command reads the selection and the model only and generates no judgement.
 """
 from archdef.common import collapse
+from archdef.layout import Layout
 
 JUDGEMENT = ""
 
@@ -75,7 +76,7 @@ def comparison(pieces, m):
 
 def write(store, pieces, m):
     th = (pieces or {}).get("thread")
-    rel = f"architecture/{th}/compare/comparison.md"
+    rel = Layout(store.cfg, thread=th).compare("comparison.md")
     store.write(rel, comparison(pieces, m))
     return rel
 

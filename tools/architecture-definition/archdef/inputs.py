@@ -1,5 +1,5 @@
 """The input adapter (specification §2.5, ADA.R12 to ADA.R15): the output of `SYR` read into the input form of the
-system level, `architecture/<thread>/inputs/requirements.yaml` (schema `input`), with `inputs/manifest.yaml`, the
+system level, `requirements.yaml` in the layout's `inputs` folder (schema `input`), with `manifest.yaml`, the
 SHA-256 of each `SYR` file read (ADA.R11). No other part of the capability reads a file of `SYR`.
 
 One reader per form gives the neutral records (the input form itself, before the thread is selected); one writer
@@ -40,6 +40,7 @@ from pathlib import Path
 
 from archdef.common import Refused, dump_yaml, load_yaml
 from archdef.forms import schema_errors
+from archdef.layout import Layout
 
 ROW_KEYS = ("id", "sid", "text", "value", "apply", "type", "verification", "uses", "element", "status", "note")
 NODE_KEYS = ("id", "when", "text", "reworded", "reason", "status", "element", "note")
@@ -156,7 +157,7 @@ class Ids:
 
     def __init__(self, cfg, store, taken=()):
         from archdef import ids as I
-        rel = f"architecture/{cfg['thread']['name']}/inputs/manifest.yaml"
+        rel = Layout(cfg).manifest()
         prior = load_yaml(store.read(rel) or "", text=True) or {} if store is not None else {}
         self.kept_map = dict(prior.get("map") or {})
         ns = set(I.namespace(store.project, cfg, project_run=False)) if store is not None else set()
@@ -769,7 +770,7 @@ def not_approved(form, requests=()):
 def answering_proposals(root, cfg):
     """The proposals that answer a request of this capability: those that the request files list as answered."""
     out = set()
-    d = Path(root) / f"architecture/{cfg['thread']['name']}/requests"
+    d = Path(root) / Layout(cfg).requests()
     for f in sorted(d.glob("*.yaml")) if d.is_dir() else []:
         for r in (load_yaml(f) or {}).get("requests") or []:
             out |= set(r.get("proposals") or [])
@@ -796,8 +797,8 @@ def run(cfg, store, project_run):
         if bad:
             raise Refused("input adapter: items of the thread not approved at their items gate of SYR (ADA.R15):\n  "
                           + "\n  ".join(bad))
-    th = cfg["thread"]["name"]
-    a = store.write(f"architecture/{th}/inputs/requirements.yaml",
+    lay = Layout(cfg)
+    a = store.write(lay.input_form(),
                     f"# Input form of the system level, written by `archdef inputs` (reader {rd}). Never edit.\n"
                     + dump_yaml(form))
     man = {"reader": rd, "read": dict(sorted(reader.read_files.items()))}
@@ -806,7 +807,7 @@ def run(cfg, store, project_run):
         man["map"] = dict(sorted(reader.ids.map.items()))
         man["summary"] = {"identifiers": len(reader.ids.map),
                           **{k: v for k, v in summary.items() if not k.startswith("identifiers")}}
-    b = store.write(f"architecture/{th}/inputs/manifest.yaml", dump_yaml(man))
+    b = store.write(lay.manifest(), dump_yaml(man))
     return form, [a, b], summary
 
 

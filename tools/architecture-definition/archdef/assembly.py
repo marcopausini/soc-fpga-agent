@@ -28,6 +28,7 @@ import subprocess
 from pathlib import Path
 
 from archdef.common import Refused, level_rank
+from archdef.layout import Layout
 from archdef.tree import level as tree_level
 
 ISS_RE = re.compile(r"\bISS-(\d+)\b")
@@ -178,8 +179,7 @@ class IssueNumbers:
     def __init__(self, root, cfg, branch_texts=None, out=None):
         self.root, self.cfg = Path(root), cfg
         self.out = Path(out) if out else None
-        th = (cfg.get("thread") or {}).get("name")
-        self.list_path = f"architecture/{th}/issues.md"
+        self.list_path = Layout(cfg).issues()
         ns = cfg.get("namespace") or {}
         self.files = list(dict.fromkeys([*(cfg.get("issues") or []), self.list_path, *(ns.get("syr") or [])]))
         self.used = {}

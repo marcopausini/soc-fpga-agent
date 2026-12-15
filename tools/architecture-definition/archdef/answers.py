@@ -43,6 +43,7 @@ from archdef import gate as G
 from archdef.assembly import IssueNumbers
 from archdef.calls import Call, reply_schema
 from archdef.common import PKG, Refused, collapse, dump_yaml, load_yaml
+from archdef.layout import Layout
 
 ROW = re.compile(r"^\|\s*([^|]+?)\s*\|\s*(.*?)\s*\|\s*$")
 ID = re.compile(r"\b[A-Z2-9]{6}\b")
@@ -92,7 +93,7 @@ class Lock:
 
 def answer_issue_row(store, cfg, iss, text, status="answered"):
     """The issues list row of `iss` given its status and answer."""
-    rel = f"architecture/{cfg.thread}/issues.md"
+    rel = Layout(cfg).issues()
     cur = store.read(rel)
     if not cur:
         return None
@@ -113,7 +114,7 @@ class Answers:
         self.levels = G.GATES[self.gate]
         self.project_run = project_run
         self.th = cfg.thread
-        self.base = f"architecture/{self.th}/"
+        self.lay = Layout(cfg)
         self.echo = echo
         self.lines, self.warnings, self.refusals = [], [], []
 
@@ -203,12 +204,12 @@ class Answers:
         return "wording", None
 
     def run(self):
-        dd = self.load(self.base + f"gate/{self.gate}-doubts.yaml")
+        dd = self.load(self.lay.gate_file(self.gate, "doubts"))
         if not dd or not dd.get("doubts"):
             raise Refused(f"no doubts file of {self.gate.upper()}: run `archdef gate {self.gate.upper()}` first")
-        text = self.store.read(self.base + f"answers/{self.gate}.md")
+        text = self.store.read(self.lay.answers(self.gate))
         if text is None:
-            raise Refused(f"no answers file {self.base}answers/{self.gate}.md")
+            raise Refused(f"no answers file {self.lay.answers(self.gate)}")
         rows = parse(text)
         doubts = {d["number"]: d for d in dd["doubts"]}
         unknown = [k for k in rows if k.isdigit() and int(k) not in doubts]
@@ -283,7 +284,7 @@ class Answers:
             elif k == "keep":
                 iss = [i for i in d.get("changes", []) + d.get("context", []) if (m.by.get(i) or {}).get("kind") == "issue"]
                 for i in iss:
-                    self.apply_change(mgs, i, {"answer": {"text": a, "file": self.base + f"answers/{self.gate}.md",
+                    self.apply_change(mgs, i, {"answer": {"text": a, "file": self.lay.answers(self.gate),
                                                           "row": n}})
                     if m.by[i].get("iss"):
                         answer_issue_row(self.store, self.cfg, m.by[i]["iss"], a)
@@ -297,7 +298,7 @@ class Answers:
                 row.update(applied="status", changed=ch)
             elif k == "ruling":
                 for lv in v:
-                    rel = self.base + f"rulings/{lv}.yaml"
+                    rel = self.lay.ruling(lv)
                     doc = self.load(rel, {}) or {}
                     doc.setdefault("level", lv)
                     rs = [r for r in doc.get("rulings") or [] if not (r.get("gate") == self.gate.upper()
@@ -330,13 +331,13 @@ class Answers:
             for k in ("changed", "added"):
                 if k in r and not r[k]:
                     r.pop(k)
-        led = {"gate": self.gate, "answers": self.base + f"answers/{self.gate}.md", "rows": ledger}
+        led = {"gate": self.gate, "answers": self.lay.answers(self.gate), "rows": ledger}
         if approval:
             led.update(approval)
         if self.gate == "g1":
             from archdef.levels import take_snapshot
             led["snapshot"] = take_snapshot(self.cfg, self.store, self.iss.run.dir / "snapshot-g1")
-        self.store.write(self.base + f"ledgers/applied-{self.gate}.yaml", dump_yaml(led))
+        self.store.write(self.lay.applied(self.gate), dump_yaml(led))
         self.checks_again()
         return {"answers": len(ledger), "amendment batches": self.batches if wording else 0,
                 "refused": len(self.refusals), "approved": len(led.get("approved") or []),
@@ -447,10 +448,10 @@ class Answers:
         inp = check_inputs(self.store.project, self.cfg, self.store.out)
         res = CR.run(inp)
         out = correct.failures(None, res, inp.model)
-        self.store.write(self.base + "check/failures.yaml", dump_yaml(out))
+        self.store.write(self.lay.failures(), dump_yaml(out))
         fails = CR.failing_rules(res)
         self.lines.append(f"- Checks after the answers: {'failing ' + ', '.join(fails) if fails else 'every rule passes or is held'}"
-                          f" (check/failures.yaml)")
+                          f" ({self.lay.failures()})")
         for k, v in res["info"].items():
             if v:
                 self.lines.append(f"  - information {k}: {len(v)}")
@@ -501,8 +502,8 @@ def parse_proposals(text):
 def apply_proposals(cfg, store, run, project_run, echo=print):
     from archdef import gitops, inputs as IN
     from archdef.cli import check_inputs
-    th = cfg.thread
-    rel = f"architecture/{th}/answers/g1-proposals.md"
+    lay = Layout(cfg)
+    rel = lay.proposals()
     # (1) every check of archdef's own part before syr (D-12 point 1)
     if project_run:
         gitops.require_branch(cfg, "answers")                                       # ADA.R96
@@ -539,7 +540,7 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
     m = check_inputs(store.project, cfg, store.out).model
     reqs = {}
     for u in secs:
-        doc = load_yaml(store.read(f"architecture/{th}/requests/{u}.yaml"), text=True) or {}
+        doc = load_yaml(store.read(lay.requests(u)), text=True) or {}
         for r in doc.get("requests") or []:
             reqs[r["id"]] = (u, r)
     issues = {it.get("request"): it for it in m.items if it.get("kind") == "issue" and it.get("request")}
@@ -612,11 +613,11 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
                 rows.append({"answer": f"Request {rid} left open: {why}.", "applied": "answer"})
         mg.write()
         led = {"gate": "g1-proposals", "answers": rel, "rows": rows}
-        store.write(f"architecture/{th}/ledgers/applied-g1-proposals.yaml", dump_yaml(led))
-        g1 = store.read(f"architecture/{th}/ledgers/applied-g1.yaml")
+        store.write(lay.applied("g1-proposals"), dump_yaml(led))
+        g1 = store.read(lay.applied("g1"))
         if g1:                                     # ADA.R43: the snapshot as the G1 answers, proposals with them, left it
             from archdef.levels import take_snapshot
             d = load_yaml(g1, text=True) or {}
             d["snapshot"] = take_snapshot(cfg, store, run.dir / "snapshot-g1")
-            store.write(f"architecture/{th}/ledgers/applied-g1.yaml", dump_yaml(d))
+            store.write(lay.applied("g1"), dump_yaml(d))
     return {"syr": "already applied" if already else "applied", "released": released, "left open": kept}

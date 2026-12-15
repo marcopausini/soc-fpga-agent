@@ -1,7 +1,7 @@
 """The model of a thread, joined in memory (AD §2 "one logical model"; specification §2.3).
 
-The model is the input form of the system level (`architecture/<thread>/inputs/*.yaml`, what the input adapter writes
-from the output of SYR), the graph files of the levels (`syr/graph/<thread>-system.yaml`, `-pl.yaml`, `-ps.yaml`; one
+The model is the input form of the system level (the `*.yaml` of the layout's `inputs` folder, what the input adapter
+writes from the output of SYR), the graph files of the levels (the layout's `graph_system`, `graph_pl`, `graph_ps`; one
 level per file, stated once in the header, decision ADA-05), the approved product-tree file and the thread's
 product-tree additions (`<thread>-tree.yaml`). Nothing is converted on disk.
 
@@ -32,7 +32,6 @@ input adapter writes their agreed fields on the row); `allocated` and `used` sec
 with its additions (`tree.py`).
 """
 import copy
-from pathlib import Path
 
 from archdef.common import LEVELS, load_yaml
 from archdef.tree import Tree
@@ -240,7 +239,3 @@ def split_by_level(items, thread, status="draft", header=None):
         d["items"].append(it)
     return {lv: out[lv] for lv in LEVELS if lv in out}
 
-
-def graph_path(thread, level):
-    """The project path of a level file (specification §2.3)."""
-    return Path("syr/graph") / f"{thread}-{level}.yaml"

@@ -24,8 +24,8 @@ Readings (named in REUSE.md §3):
 - The premise (ADA.R69): a raised doubt may carry `premise` (item id -> the item's hash when raised, `item_hash`);
   a doubt is stale where an item it names is absent or an item it changes has another hash now.
 - Dependents (ADA.R73): the items that link to a changed item through any field, transitively.
-- The explorer's page: `architecture/<thread>/gate/<gate>.html` (explorer specification: "written to the project
-  repository"); its inputs file and report in the run folder.
+- The explorer's page: the layout's `page` (default `architecture/<thread>/gate/<gate>.html`; explorer
+  specification: "written to the project repository"); its inputs file and report in the run folder.
 """
 import copy
 import hashlib
@@ -39,6 +39,7 @@ from archdef import inputs as IN
 from archdef.calls import Call, reply_schema
 from archdef.checks import products as P, run as CR
 from archdef.common import PKG, Refused, collapse, dump_yaml, item_hash, load_yaml
+from archdef.layout import Layout
 from archdef.model import Model
 
 GATES = {"g1": ("system",), "g2": ("pl", "ps")}
@@ -68,10 +69,9 @@ def sha_file(p):
 
 
 def request_units(cfg, store):
-    th = cfg.thread
     names = set()
     for b in ([store.out] if store.out else []) + [store.project]:
-        d = b / f"architecture/{th}/requests"
+        d = b / Layout(cfg).requests()
         if d.is_dir():
             names |= {p.stem for p in d.glob("*.yaml")}
     return sorted(names)
@@ -218,7 +218,7 @@ class Gate:
         self.project_run = project_run
         self.echo = echo
         self.th = cfg.thread
-        self.base = f"architecture/{self.th}/"
+        self.lay = Layout(cfg)
         self.g = cfg.get("gate") or {}
         self.lines = []
         self.warnings = []
@@ -233,9 +233,9 @@ class Gate:
 
     # ---- collect (ADA.R79, ADA.R122)
     def collect(self, m):
-        doc = self.load(self.base + f"gate/{self.gate}-doubts.yaml", {}) or {}
+        doc = self.load(self.lay.gate_file(self.gate, "doubts"), {}) or {}
         raised = [dict(d) for d in doc.get("raised") or []]
-        lead = self.load(self.base + f"gate/{self.gate}-lead.yaml", {}) or {}
+        lead = self.load(self.lay.gate_file(self.gate, "lead"), {}) or {}
         for d in lead.get("doubts") or []:
             raised.append({**d, "cause": "lead", "raised_by": "lead"})
         if self.gate == "g1":
@@ -255,7 +255,7 @@ class Gate:
                     "edits": [{"option": "a", "changes": []},
                               {"option": "b", "changes": [{"id": it["id"], "set": {"answer": {
                                   "text": "Closed at G1 by the project authority.",
-                                  "file": self.base + "answers/g1.md"}}} for it in its]}],
+                                  "file": self.lay.answers("g1")}}} for it in its]}],
                     "recommendation": "a", "reason": "No proposal approved at G1 answers these requests yet.",
                     "raised_by": "gate"})
         return doc, raised
@@ -378,7 +378,7 @@ class Gate:
                             continue
                         if kind == "issues":
                             it["answer"] = {"text": f"Merged into the issue {keep} at {self.gate.upper()} (same question).",
-                                            "file": self.base + f"gate/{self.gate}-doubts.yaml"}
+                                            "file": self.lay.gate_file(self.gate, "doubts")}
                         else:
                             it["status"] = "superseded"
                             it["superseded-by"] = keep
@@ -510,7 +510,7 @@ class Gate:
         for x in out:
             if x["number"] in lack:
                 x["lacking"] = lack[x["number"]]
-        written = [self.store.write(self.base + f"gate/{self.gate}-doubts.yaml", dump_yaml(new))]
+        written = [self.store.write(self.lay.gate_file(self.gate, "doubts"), dump_yaml(new))]
         written += self.write_answers(out)
         written.append(self.write_sample(m))
         self.summary(out, withdrawn, notes, merged, lack)
@@ -523,7 +523,7 @@ class Gate:
     def assembly_sha(self):
         h = hashlib.sha256()
         for lv in ("system", "pl", "ps", "tree"):
-            t = self.store.read(f"syr/graph/{self.th}-{lv}.yaml") or ""
+            t = self.store.read(self.lay.graph(lv)) or ""
             h.update(t.encode())
         return h.hexdigest()[:12]
 
@@ -531,14 +531,14 @@ class Gate:
         """ADA.R114: the items an earlier gate's answers changed or added."""
         out = set()
         for g in GATES:
-            led = self.load(self.base + f"ledgers/applied-{g}.yaml", {}) or {}
+            led = self.load(self.lay.applied(g), {}) or {}
             for r in led.get("rows") or []:
                 out |= set(r.get("changed") or []) | set(r.get("added") or [])
         return sorted(out)
 
     def write_answers(self, out):
         th = self.th
-        rel = self.base + f"answers/{self.gate}.md"
+        rel = self.lay.answers(self.gate)
         written = []
         cur = self.store.read(rel)
         if cur is None or not re.search(r"^\|\s*[^|\s][^|]*\|\s*[^|\s-][^|]*\|\s*$", "\n".join(
@@ -556,7 +556,7 @@ class Gate:
             units = request_units(self.cfg, self.store)
             if units:
                 text, secs = proposals_template(self.cfg, self.store, units)
-                written.append(self.store.write(self.base + "answers/g1-proposals.md", text))
+                written.append(self.store.write(self.lay.proposals(), text))
                 self.lines.append(f"- G1 proposals: sections {', '.join(secs) or 'none'} of units "
                                   f"{', '.join(units)} (D-12, D-13)")
         return written
@@ -569,7 +569,7 @@ class Gate:
         doc = {"gate": self.gate, "seed": int(self.g.get("seed") or self.cfg.get("seed") or 0),
                "sections": [{"section": s, "passages": [p["id"] for p in m.passages
                                                         if str(p.get("unit") or p.get("section")) == s]} for s in secs]}
-        return self.store.write(self.base + f"gate/{self.gate}-sample.yaml", dump_yaml(doc))
+        return self.store.write(self.lay.gate_file(self.gate, "sample"), dump_yaml(doc))
 
     def summary(self, out, withdrawn, notes, merged, lack):
         """ADA.R78: words to read, full form, consent list, major doubts against the explorer's load bound."""
@@ -610,36 +610,36 @@ class Gate:
 
         def ok(rel):
             return (self.store.out and (self.store.out / rel).exists()) or (self.store.project / rel).exists()
-        b = self.base
+        ly = self.lay
         lv = list(self.levels)
         ins = {"thread": self.th, "gate": self.gate.upper(), "levels": lv, "tree": eff(self.cfg["tree"]),
-               "tree_additions": [eff(f"syr/graph/{self.th}-tree.yaml")] if ok(f"syr/graph/{self.th}-tree.yaml") else [],
-               "graphs": [eff(f"syr/graph/{self.th}-{x}.yaml") for x in ("system", "pl", "ps")
-                          if ok(f"syr/graph/{self.th}-{x}.yaml")] + [eff(b + "inputs/requirements.yaml")],
-               "passages": [eff(b + "inputs/requirements.yaml")],
-               "doubts": eff(b + f"gate/{self.gate}-doubts.yaml"), "answers": eff(b + f"answers/{self.gate}.md"),
-               "sample": eff(b + f"gate/{self.gate}-sample.yaml"),
+               "tree_additions": [eff(ly.graph("tree"))] if ok(ly.graph("tree")) else [],
+               "graphs": [eff(ly.graph(x)) for x in ("system", "pl", "ps")
+                          if ok(ly.graph(x))] + [eff(ly.input_form())],
+               "passages": [eff(ly.input_form())],
+               "doubts": eff(ly.gate_file(self.gate, "doubts")), "answers": eff(ly.answers(self.gate)),
+               "sample": eff(ly.gate_file(self.gate, "sample")),
                "bound": {"full_form": int(self.g.get("full_form") or 20), "words": int(self.g.get("words") or 6000),
                          "major_words": int(self.g.get("major_words") or 250), "groups": int(self.g.get("groups") or 7),
                          "class_threshold": int(self.g.get("class_threshold") or 50)},
                "id_form": "[A-Z2-9]{6}"}
-        for key, rel in (("design_statements", b + "ledgers/design-statements.yaml"), ("checks", b + "check/failures.yaml")):
+        for key, rel in (("design_statements", ly.ledger("design-statements.yaml")), ("checks", ly.failures())):
             if ok(rel):
                 ins[key] = eff(rel)
-        ins["earlier_answers"] = [eff(b + f"answers/{g}.md") for g in GATES if g < self.gate and ok(b + f"answers/{g}.md")]
-        ins["ledgers"] = [eff(b + f"ledgers/applied-{g}.yaml") for g in GATES if ok(b + f"ledgers/applied-{g}.yaml")]
-        ins["rulings"] = [eff(b + f"rulings/{x}.yaml") for x in ("system", "pl", "ps") if ok(b + f"rulings/{x}.yaml")]
+        ins["earlier_answers"] = [eff(ly.answers(g)) for g in GATES if g < self.gate and ok(ly.answers(g))]
+        ins["ledgers"] = [eff(ly.applied(g)) for g in GATES if ok(ly.applied(g))]
+        ins["rulings"] = [eff(ly.ruling(x)) for x in ("system", "pl", "ps") if ok(ly.ruling(x))]
         if self.gate == "g1":
-            ins["proposals"] = [eff(b + f"requests/{u}.yaml") for u in request_units(self.cfg, self.store)]
-            if ok(b + "answers/g1-proposals.md"):
-                ins["proposals_answers"] = eff(b + "answers/g1-proposals.md")
+            ins["proposals"] = [eff(ly.requests(u)) for u in request_units(self.cfg, self.store)]
+            if ok(ly.proposals()):
+                ins["proposals_answers"] = eff(ly.proposals())
         from archdef.generate import spec as S
         from archdef.cli import spec_dir
         ins["specs"] = [{"spec": eff(spec_dir(self.cfg, k) + "/spec.yaml"), "trace": eff(spec_dir(self.cfg, k) + "/spec.trace.yaml")}
                         for k in S.modules(m) if ok(spec_dir(self.cfg, k) + "/spec.yaml")]
         run = self.iss.run.dir
         (run / "explorer-inputs.yaml").write_text(dump_yaml(ins), encoding="utf-8")
-        rel = b + f"gate/{self.gate}.html"
+        rel = ly.page(self.gate)
         self.store.check(rel)
         page = root / rel
         page.parent.mkdir(parents=True, exist_ok=True)

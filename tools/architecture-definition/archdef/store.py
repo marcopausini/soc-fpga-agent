@@ -1,23 +1,14 @@
 """The write guard (ADA.R4, ADA.R5) and the file-write trace.
 
 Every file the capability writes goes through `Store.write(rel, text)`: `rel` is a path relative to the project; the
-file is written under the project, or under `--out` with the same relative path. A path outside the tree of
-specification §2.3 is refused with exit 1, and so is, before that, a path that the `syr` agent writes, the approved
+file is written under the project, or under `--out` with the same relative path. A path outside the configured
+layout is refused with exit 1, and so is, before that, a path that the `syr` agent writes, the approved
 product-tree file, a file of the pinned copy of the existing design or a file of `sources/` (ADA.R5). Each write is
 recorded (`Store.trace`: path and SHA-256), the file-write trace of ADE14.
 
-Allowed paths (§2.3), for the thread `<t>` of the configuration:
-  architecture/<t>/inputs/**                          the input form, with the SHA-256 of each SYR file read
-  architecture/<t>/placement/{pieces.yaml, sample.yaml, sample-reading.md}
-  architecture/<t>/issues.md
-  architecture/<t>/ledgers/{design-statements.yaml, placed-outcomes.yaml, applied-<gate>.yaml}
-  architecture/<t>/requests/<unit>.yaml, rulings/<level>.yaml, check/failures.yaml
-  architecture/<t>/views/<view>.md, ral/<module>.md, swc/<component>.md
-  architecture/<t>/gate/<gate>-{doubts,lead,sample}.yaml, gate/<gate>.html (the explorer's page), answers/<gate>.md,
-  answers/g1-proposals.md
-  architecture/<t>/compare/**
-  syr/graph/<t>-{system,pl,ps,tree}.yaml
-  <spec>/{spec.yaml, spec.trace.yaml} for each module of the configuration (`spec` with `{module}`)
+Allowed paths: the files of the configured layout of the thread (`layout.Layout.patterns`; the keys and their
+defaults, the tree of specification §2.3, in `archdef/layout.py`), and `<spec>/{spec.yaml, spec.trace.yaml}` for each
+module of the configuration (`spec` with `{module}`).
 The run folders under the call-records folder and the explorer's page are written by part 2 (REUSE.md).
 
 New: the trial wrote where its arguments said.
@@ -27,28 +18,11 @@ import re
 from pathlib import Path, PurePosixPath
 
 from archdef.common import Refused, sha256_text, write_atomic
-
-SEG = r"[A-Za-z0-9_.-]+"
+from archdef.layout import Layout
 
 
 def allowed_patterns(cfg):
-    th = re.escape((cfg.get("thread") or {}).get("name") or "")
-    a = f"architecture/{th}/"
-    pats = [
-        a + r"inputs/(" + SEG + "/)*" + SEG,
-        a + r"placement/(pieces\.yaml|sample\.yaml|sample-reading\.md)",
-        a + r"issues\.md",
-        a + r"ledgers/(design-statements\.yaml|placed-outcomes\.yaml|applied-" + SEG + r"\.yaml)",
-        a + r"requests/" + SEG + r"\.yaml",
-        a + r"rulings/(system|pl|ps)\.yaml",
-        a + r"check/failures\.yaml",
-        a + r"(views|ral|swc)/" + SEG + r"\.md",
-        a + r"gate/" + SEG + r"-(doubts|lead|sample)\.yaml",
-        a + r"gate/g[12]\.html",
-        a + r"answers/" + SEG + r"\.md",
-        a + r"compare/(" + SEG + "/)*" + SEG,
-        rf"syr/graph/{th}-(system|pl|ps|tree)\.yaml",
-    ]
+    pats = Layout(cfg).patterns()
     spec = cfg.get("spec")
     if spec:
         for mod in (cfg.get("thread") or {}).get("modules") or []:
@@ -59,8 +33,7 @@ def allowed_patterns(cfg):
 
 def forbidden(cfg, rel):
     """The reason ADA.R5 refuses a path, or None."""
-    th = (cfg.get("thread") or {}).get("name") or ""
-    own = {f"syr/graph/{th}-{x}.yaml" for x in ("system", "pl", "ps", "tree")}
+    own = set(Layout(cfg).graphs())
     if rel == cfg.get("tree"):
         return "the approved product-tree file"
     if rel.startswith("syr/") and rel not in own:
@@ -101,7 +74,7 @@ class Store:
         if why:
             raise Refused(f"refused write: {rel} is {why} (ADA.R5)")
         if not any(p.match(rel) for p in self.patterns):
-            raise Refused(f"refused write: {rel} is outside the files of specification §2.3 (ADA.R4)")
+            raise Refused(f"refused write: {rel} is outside the files of the configured layout (ADA.R4)")
         return rel
 
     def write(self, rel, text):

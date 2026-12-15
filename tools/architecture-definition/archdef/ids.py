@@ -4,8 +4,8 @@ Six characters from `A`-`Z` and `2`-`9`, drawn by a pseudo-random generator seed
 - the files that the configuration's `namespace.files` names (paths relative to the project);
 - the `syr` agent's namespace files, `reserved.yaml` and `keymap.yaml`, as `namespace.syr` names them (default
   `syr/stated/reserved.yaml`);
-- the agent's own files: the graph files and tree additions of the thread, every file under `architecture/<thread>/`,
-  the approved product-tree file;
+- the agent's own files: the graph files and tree additions of the thread, every file under the folders of the
+  configured layout that hold its records (`layout.Layout.own_paths`), the approved product-tree file;
 - in a project run, the same files on the configured base branch (`git.base`) and on each open run branch the
   configuration names (`namespace.open_runs`, WI-031's run branch), read by `git show <branch>:<path>`, never
   checked out.
@@ -46,8 +46,8 @@ def own_paths(cfg):
     if cfg.get("tree"):
         out.append(cfg["tree"])
     if th:
-        out += [f"syr/graph/{th}-{x}.yaml" for x in ("system", "pl", "ps", "tree")]
-        out.append(f"architecture/{th}")
+        from archdef.layout import Layout
+        out += Layout(cfg).own_paths()
     return list(dict.fromkeys(out))
 
 

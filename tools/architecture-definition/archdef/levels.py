@@ -61,6 +61,7 @@ from archdef.calls import Call, reply_schema
 from archdef.checks import run as CR
 from archdef.common import PKG, Refused, dump_yaml, load_yaml, sha256_text, uniq
 from archdef.forms import vocab
+from archdef.layout import Layout
 from archdef.model import Model, split_by_level
 
 STAGES = {
@@ -115,7 +116,10 @@ def normalise(item, merged_into=None):
     return out
 
 
-SNAP_FILES = ("syr/graph/{th}-system.yaml", "architecture/{th}/inputs/requirements.yaml")
+def snap_files(cfg):
+    """The files of the snapshot of G1 (ADA.R43): the system level file and the input form."""
+    lay = Layout(cfg)
+    return (lay.graph("system"), lay.input_form())
 
 
 def take_snapshot(cfg, store, folder):
@@ -125,7 +129,7 @@ def take_snapshot(cfg, store, folder):
     paths, files = Paths(cfg, store), {}
     folder = Path(folder)
     folder.mkdir(parents=True, exist_ok=True)
-    for rel in (f.format(th=cfg.thread) for f in SNAP_FILES):
+    for rel in snap_files(cfg):
         p = paths.eff(rel)
         if p is None:
             continue
@@ -137,7 +141,7 @@ def take_snapshot(cfg, store, folder):
 
 def snapshot_of(cfg, store):
     """ADA.R43: the snapshot recorded with the G1 answers, each file checked against its hash; Refused otherwise."""
-    led = Paths(cfg, store).load(f"architecture/{cfg.thread}/ledgers/applied-g1.yaml") or {}
+    led = Paths(cfg, store).load(Layout(cfg).applied("g1")) or {}
     snap = led.get("snapshot")
     if not snap:
         raise Refused("no snapshot of the system level recorded with the G1 answers (ADA.R43)")
@@ -163,10 +167,11 @@ class Paths:
     def __init__(self, cfg, store, level="system"):
         self.cfg, self.store = cfg, store
         self.th = cfg.thread
+        self.lay = Layout(cfg)
         self.level = level
 
     def snap(self, rel):
-        if self.level == "system" or rel not in (f.format(th=self.th) for f in SNAP_FILES):
+        if self.level == "system" or rel not in snap_files(self.cfg):
             return None
         if not hasattr(self, "_snap"):
             self._snap = snapshot_of(self.cfg, self.store)
@@ -183,11 +188,11 @@ class Paths:
         return None
 
     def graph(self, level):
-        return f"syr/graph/{self.th}-{level}.yaml"
+        return self.lay.graph(level)
 
     def model(self, extra=()):
         graphs = [p for p in (self.eff(self.graph(lv)) for lv in ("system", "pl", "ps")) if p]
-        inputs = [p for p in [self.eff(f"architecture/{self.th}/inputs/requirements.yaml")] if p]
+        inputs = [p for p in [self.eff(self.lay.input_form())] if p]
         adds = [p for p in [self.eff(self.graph("tree"))] if p] + list(extra)
         return Model.load(graphs, inputs, self.store.project / self.cfg["tree"], adds)
 
@@ -213,13 +218,13 @@ class Merger:
         self.levels = {lv: self.paths.load(self.paths.graph(lv), {"thread": cfg.thread, "level": lv, "status": "draft",
                                                                     "items": []}) for lv in ("system", "pl", "ps")}
         self.tree = self.paths.load(self.paths.graph("tree"), {"thread": cfg.thread, "items": []})
-        led = f"architecture/{cfg.thread}/ledgers/"
-        self.outcomes = self.paths.load(led + "placed-outcomes.yaml", {"thread": cfg.thread, "outcomes": []})
-        self.statements = self.paths.load(led + "design-statements.yaml", {"thread": cfg.thread, "rows": []})
-        form = self.paths.load(f"architecture/{cfg.thread}/inputs/requirements.yaml", {})
+        lay = self.paths.lay
+        self.outcomes = self.paths.load(lay.ledger("placed-outcomes.yaml"), {"thread": cfg.thread, "outcomes": []})
+        self.statements = self.paths.load(lay.ledger("design-statements.yaml"), {"thread": cfg.thread, "rows": []})
+        form = self.paths.load(lay.input_form(), {})
         self.passage_by = {p["id"]: p for p in form.get("passages") or []}
         self.version = (form.get("source") or {}).get("version")
-        self.raised = self.paths.load(f"architecture/{cfg.thread}/gate/{GATE_OF[level]}-doubts.yaml",
+        self.raised = self.paths.load(lay.gate_file(GATE_OF[level], "doubts"),
                                       {"gate": GATE_OF[level], "doubts": [], "raised": []})
         self.requests = []
         self.refused = []
@@ -367,7 +372,7 @@ class Merger:
         if o.get("piece_item") or o.get("item_placed"):
             return o.get("piece_item") or o.get("item_placed")
         if not hasattr(self, "_pieces"):
-            led = self.paths.load(f"architecture/{self.cfg.thread}/placement/pieces.yaml", {}) or {}
+            led = self.paths.load(self.paths.lay.placement("pieces.yaml"), {}) or {}
             self._pieces = {p.get("id"): p for p in led.get("pieces") or []}
         its = (self._pieces.get(o.get("piece")) or {}).get("items") or []
         return its[0] if its else ""
@@ -405,7 +410,6 @@ class Merger:
                 "raised_by": scope})
 
     def write(self):
-        th = self.cfg.thread
         written = []
         for lv, doc in self.levels.items():
             if lv == "system" and self.level != "system":            # read from the snapshot (ADA.R43)
@@ -429,15 +433,15 @@ class Merger:
         elif self.tree["items"] or self.tree.get("fields"):
             self.tree["items"] = sorted(self.tree["items"], key=lambda x: x["id"])
             written.append(self.store.write(self.paths.graph("tree"), dump_yaml(self.tree)))
-        led = f"architecture/{th}/ledgers/"
+        lay = self.paths.lay
         self.outcomes["outcomes"].sort(key=lambda x: str(x.get("piece")))
         self.statements["rows"].sort(key=lambda x: (str(x.get("passage") or "~"), str(x.get("ruling"))))
         if self.outcomes["outcomes"]:
-            written.append(self.store.write(led + "placed-outcomes.yaml", dump_yaml(self.outcomes)))
+            written.append(self.store.write(lay.ledger("placed-outcomes.yaml"), dump_yaml(self.outcomes)))
         if self.statements["rows"]:
-            written.append(self.store.write(led + "design-statements.yaml", dump_yaml(self.statements)))
+            written.append(self.store.write(lay.ledger("design-statements.yaml"), dump_yaml(self.statements)))
         if self.raised["raised"]:
-            written.append(self.store.write(f"architecture/{th}/gate/{GATE_OF[self.level]}-doubts.yaml",
+            written.append(self.store.write(lay.gate_file(GATE_OF[self.level], "doubts"),
                                             dump_yaml(self.raised)))
         (self.run.dir / "keymap.json").write_text(json.dumps(self.keymap, indent=1, sort_keys=True) + "\n")
         if self.requests:
@@ -642,7 +646,7 @@ class Level:
         return out
 
     def ledger(self):
-        return (self.paths.load(f"architecture/{self.cfg.thread}/placement/pieces.yaml", {}) or {}).get("pieces") or []
+        return (self.paths.load(self.paths.lay.placement("pieces.yaml"), {}) or {}).get("pieces") or []
 
     def placed_pieces(self, m, level):
         """The placed pieces of a level (the placement ledger, ADA.R34) with their live items in the model:
@@ -667,7 +671,7 @@ class Level:
     def resolved(self):
         """The pieces a stage other than `takeup` gave an outcome (`placed-outcomes.yaml`); a `rewrite` is left to
         the stage of its level that rewrites it (ADA.R40)."""
-        rows = (self.paths.load(f"architecture/{self.cfg.thread}/ledgers/placed-outcomes.yaml", {}) or {}).get(
+        rows = (self.paths.load(self.paths.lay.ledger("placed-outcomes.yaml"), {}) or {}).get(
             "outcomes") or []
         return {r.get("piece") for r in rows if r.get("stage") != "takeup" and r.get("outcome") != "rewrite"}
 
@@ -894,18 +898,17 @@ class Level:
     # ---- the run
     def files_digest(self):
         """SHA-256 over the files of the thread and the inputs and prompts of the level (ADA.R31)."""
-        th = self.cfg.thread
         rels = [self.paths.graph(lv) for lv in ("system", "pl", "ps", "tree")]
         files = [self.paths.eff(r) for r in rels]
-        for d in ("inputs", "ledgers", "gate", "requests", "rulings", "answers", "check"):
+        for d in self.paths.lay.reread_folders():
             for b in ([self.store.out] if self.store.out else []) + [self.store.project]:
-                files += sorted((b / f"architecture/{th}/{d}").glob("*")) if (b / f"architecture/{th}/{d}").is_dir() else []
+                files += sorted((b / d).glob("*")) if (b / d).is_dir() else []
         files += sorted((PKG / "prompts").glob("*.md"))
         return digest(files)
 
     def stage_inputs(self, stage):
         files = [self.paths.eff(self.paths.graph(lv)) for lv in ("system", "pl", "ps", "tree")]
-        files.append(self.paths.eff(f"architecture/{self.cfg.thread}/inputs/requirements.yaml"))
+        files.append(self.paths.eff(self.paths.lay.input_form()))
         return digest(files) + ":" + sha256_text((PKG / f"prompts/{stage}.md").read_text()
                                                  if (PKG / f"prompts/{stage}.md").is_file() else stage)
 
@@ -1029,6 +1032,6 @@ class Level:
         for (key, placed, gen), c in zip(mods, calls):
             out[key] = CMP.count(load_yaml(placed) or {}, before[key], load_yaml(self.paths.eff(
                 spec_dir(self.cfg, key) + "/spec.yaml")) or {}, (replies.get(c.name) or {}).get("compare") or {})
-        self.store.write(f"architecture/{self.cfg.thread}/compare/losses.yaml", dump_yaml({"modules": out}))
+        self.store.write(self.paths.lay.compare("losses.yaml"), dump_yaml({"modules": out}))
         return {"losses": {k: {"lost": len(v["losses"]), "fixed": len(v["fixed"]), "open": len(v["open"])}
                            for k, v in out.items()}}

@@ -1,6 +1,6 @@
 # The answers file of a gate
 
-`architecture/<thread>/answers/<gate>.md`: the driver writes the template, the session fills it. A table `| Row | Answer |`. Rows with an empty answer are ignored.
+`architecture/<thread>/answers/<gate>.md` (the default of the configuration's `layout` key `answers`): the driver writes the template, the session fills it. A table `| Row | Answer |`. Rows with an empty answer are ignored.
 
 | Row | Answer |
 |---|---|
