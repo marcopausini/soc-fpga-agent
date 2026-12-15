@@ -46,6 +46,12 @@ tree: {items: [{ref: e1, kind: element, name: PS software, level: ps, origin: de
 ```yaml
 allocations: [{id: CHDAAA, allocated-to: [PLFABR]}]
 ```
+## placement
+`outcomes: [{piece: <piece id>, outcome: placed, excluded or held, kind: <kind of the model>, container: <element id>, level: system, pl or ps, items: [ids or key:...], reason: <for excluded>, cause: <for held>}]`, with the items in `items`, each with its `level`.
+```yaml
+outcomes: [{piece: P02, outcome: placed, kind: requirement, container: TONEPL, level: pl, items: ['key:r1']}]
+items: [{key: r1, kind: requirement, type: functional, level: pl, text: The tone runs at the set step.}]
+```
 ## outcome
 `outcomes: [{piece: <piece id>, outcome: taken-up, merged or held, item: <id or key:...>, cause: <for held>}]`.
 ```yaml

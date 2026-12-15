@@ -28,7 +28,7 @@ from archdef.generate import listings, spec as S, views as V
 from archdef.model import Model
 from archdef.store import Store
 
-PART2 = ("place", "gate", "answers")
+PART2 = ("gate", "answers")
 
 
 def config(project):
@@ -260,6 +260,15 @@ def cmd_run(a):
     return OK
 
 
+def cmd_place(a):
+    from archdef import place as PL
+    cfg, store, run, iss, project_run = start(a, "place")
+    rep = PL.Placement(cfg, store, iss, project_run=project_run).run()
+    finish(run, iss, [f"- Placement: {rep}", "- The sample for the lead's reading: "
+                      f"architecture/{cfg.thread}/placement/sample.yaml (ADA.R39, ADA.R89)"])
+    return OK
+
+
 def parser():
     ap = argparse.ArgumentParser(prog="archdef", description="Architecture definition of the SoC-FPGA agent")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -291,6 +300,14 @@ def parser():
     g.add_argument("--backend")
     g.add_argument("--fresh", action="store_true", help="a new run folder, not the resume of the last")
     g.add_argument("--evaluation", action="store_true")
+    g = sub.add_parser("place")
+    g.add_argument("--project", default=".")
+    g.add_argument("--out")
+    g.add_argument("--dry-run", action="store_true")
+    g.add_argument("--from", dest="from_stage")
+    g.add_argument("--backend")
+    g.add_argument("--fresh", action="store_true")
+    g.add_argument("--evaluation", action="store_true")
     g = sub.add_parser("inputs")
     g.add_argument("--project", default=".")
     g.add_argument("--out")
@@ -314,7 +331,7 @@ def main(argv=None):
     try:
         if a.cmd in PART2:
             raise Stop(f"archdef {a.cmd}: not built yet (part 2 of increment I3a)")
-        return {"run": cmd_run, "config": cmd_config, "inputs": cmd_inputs, "check": cmd_check, "generate": cmd_generate, "compare": cmd_compare}[a.cmd](a)
+        return {"run": cmd_run, "place": cmd_place, "config": cmd_config, "inputs": cmd_inputs, "check": cmd_check, "generate": cmd_generate, "compare": cmd_compare}[a.cmd](a)
     except Stop as e:
         print(f"archdef {a.cmd}: {e}", file=sys.stderr)
         return e.code

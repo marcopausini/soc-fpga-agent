@@ -32,7 +32,7 @@ pieces:
 - {id: P27, anchor: 'arch/main.md#budget', kind: requirement, text: The logic budget of the card., outcome: placed, items: [PRMLTB], level: system, container: PLFABR, by: call}
 - {id: P28, anchor: 'arch/main.md#latency', kind: requirement, text: The path delay of a sample., outcome: placed, items: [PLRAAL], level: pl, container: PLFABR, by: call}
 - {id: P29, anchor: 'arch/main.md#link', kind: requirement, text: The samples cross to the link clock., outcome: placed, items: [PLRAAC], level: pl, container: TONEPL, by: call}
-- {id: P30, anchor: 'arch/main.md#retired', kind: requirement, text: The tone uses the first bus version., outcome: excluded, reason: Rests on a retired ground., retired: bus version 1, by: script}
+- {id: P30, anchor: 'arch/main.md#retired', kind: requirement, text: The tone uses bus version 1., outcome: excluded, reason: Rests on a retired ground., retired: bus version 1, by: script}
 - {id: P31, anchor: 'arch/old/withdrawn.md#all', kind: requirement, text: An earlier tone design., outcome: excluded, reason: Withdrawn file., by: script}
 - {id: P32, anchor: 'arch/process.md#reviews', kind: process, text: How the design is reviewed., outcome: excluded, reason: Process material., by: script}
 - {id: P33, anchor: 'arch/process.md#tools', kind: process, text: The tools of the team., outcome: excluded, reason: Process material., by: script}

@@ -203,7 +203,7 @@ def check_selection_coverage(inp):
         elif oc == "placed":
             miss = [k for k in ("kind", "container", "level", "anchor", "items") if blank(p.get(k))]
             if miss:
-                out.append((None, f"{w}: placed without {', '.join(miss)} (ADA.R34)"))
+                out.append(((p.get("items") or [None])[0], f"{w}: placed without {', '.join(miss)} (ADA.R34)"))
         elif oc in ("excluded", "referenced"):
             if blank(p.get("reason")):
                 out.append((None, f"{w}: {oc} without its reason (ADA.R34)"))
