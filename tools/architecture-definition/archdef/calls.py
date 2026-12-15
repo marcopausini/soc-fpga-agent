@@ -267,8 +267,12 @@ def reply_schema(kind):
     s = _c.deepcopy(json.loads((PKG / "schemas/reply.schema.json").read_text(encoding="utf-8")))
     keep = KIND_SECTIONS.get(kind, GENERIC)
     s["properties"] = {k: v for k, v in s["properties"].items() if k in keep}
+    if kind == "compare":                              # the losses fixed or raised (ADA.R65), with its items
+        s["properties"]["compare"] = {"type": "object", "properties": {"fixed": {"type": "array"},
+                                                                       "raised": {"type": "object"}}}
     if kind == "match":                                # the answer of each request by its `id` (ADA.R48)
         s["properties"]["requests"] = {"type": "array", "items": {"type": "object", "required": ["id"]}}
+    s["additionalProperties"] = False                  # a section the kind does not hold fails the call (ADA.R25)
     s["title"] = f"reply-{kind}"
     return s
 
