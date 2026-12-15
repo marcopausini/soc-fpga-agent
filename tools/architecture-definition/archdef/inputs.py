@@ -507,7 +507,7 @@ class PilotReader(Reader):
                 who = f"finding {key}"
                 fid = f["id"] if ID6.match(str(f["id"])) else self.ids.get(key)
                 self.drop("finding", [k for k in f if k not in ("id", "rows", "kind", "quotes", "question", "options",
-                                                                "recommendation", "iss", "subtype")], f)
+                                                                "recommendation", "iss", "subtype", "reworded")], f)
                 sub = f.get("subtype") or SUBTYPE_BY_MARK.get(f.get("kind"))
                 if sub is None:
                     sub = "gap"
@@ -545,6 +545,9 @@ class PilotReader(Reader):
                                     "taken": "recommendation, by the rule of the answers file", "file": rule}
                     if f.get("iss"):
                         it["answer"]["row"] = f["iss"]
+                    if f.get("reworded") and rec == f.get("recommendation"):
+                        it["note"] = "wording of the row by the recommendation taken: " + str(f["reworded"]).strip()
+                        self.norm("reworded of a finding whose recommendation is taken: kept as its note")
                 issues.append(it)
             for p in (prop.get(u) or {}).get("proposals") or []:
                 key = f"{u}/{p['id']}"
@@ -715,6 +718,8 @@ def build(rec, cfg):
         cited |= {s.get("passage") for s in it["source"]}
         if i.get("answer"):
             it["answer"] = copy.deepcopy(i["answer"])
+        if i.get("note"):
+            it["note"] = i["note"]
         issues.append(it)
     params = []
     for p in rec["parameters"]:

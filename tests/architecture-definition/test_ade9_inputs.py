@@ -80,6 +80,9 @@ def test_pilot_reads_the_real_pilot_form(project, tmp_path, capsys):
     assert f2["concerns"] == [m["TW-06/1"], "REQAAG"] and f2["subtype"] == "gap"
     assert [s["passage"] for s in iss["Are the gains kept, or reset to their defaults, after a restart?"]["source"]] \
         == ["PSGAAM", "PSGAAH"]
+    # a finding's rewording, when its recommendation is taken, kept as its note
+    assert any(i.get("note", "").endswith("while the sample link is lost.") and i["answer"]["option"] == "a"
+               for i in b["issues"])
     # the counts of the summary
     s = man["summary"]
     assert s["identifiers"] == len(m) and s["anchors written"] > 0
