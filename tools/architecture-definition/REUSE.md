@@ -64,7 +64,7 @@ Part 2 closes the rows of this list as it builds them; `HANDOFF.md` holds the or
 | Commits per driver event, project run | ADA.R94 to ADA.R96, ADA.R120 | Done: `cli.commit_event` in `run`, `place`, `gate`, `answers`, and `compare` of a project; `gitops.other_level_running`; `test_ade20_project_run.py` |
 | Run folders | ADA.R4 | Done: `calls.RunFolder` |
 | Fixture parts that part 2 reads | Evaluation §3.1 | Done but thin: the PL and PS replies leave `spec-schema` and `empty-view` held; the gate's 20 doubts, the stale premise, the note, the cluster and the answers of each kind are written by the tests of ADE18 and ADE19 on the system level's model, not kept as fixture files. The PL replies now leave no check held (module fields `oracle`, `testplan`, `clocks`, `modes` in the struct replies); the PS replies hold none to leave. Fixture cases of ADA.R119, ADA.R40, ADA.R118, ADE40 PS part: done (row Levels) |
-| Skill | ADA.R1, ADA.R3 | Part 3 |
+| Skill | ADA.R1, ADA.R3 | Done: `.claude/skills/architecture-definition/SKILL.md`, `AGENTS.md` State; ADE22 by reading |
 
 ## 4. Part 2: trial files reused and new modules
 
