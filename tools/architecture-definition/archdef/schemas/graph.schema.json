@@ -618,8 +618,9 @@
      "minLength": 1
     },
     "request": {
-     "type": "boolean",
-     "description": "Issue of subtype gap: an open request of proposals (ADA.R46)."
+     "type": "string",
+     "pattern": "^[A-Z2-9]{6}$",
+     "description": "Issue of subtype gap: the open request of proposals it stands for, by its `id` in the request file of its `unit` (ADA.R46, one issue per request)."
     },
     "note": {
      "type": "string",

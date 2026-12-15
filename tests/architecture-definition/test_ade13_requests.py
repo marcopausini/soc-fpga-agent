@@ -41,12 +41,14 @@ def test_requests_lookup_match_and_held_proposals(fresh, tmp_path):
     assert not any("samples reach" in n or "waits for a tone" in n for v in needs.values() for n in v)
     sysm = load_yaml(tmp_path / "out/syr/graph/widget-system.yaml")
     opens = [i for i in sysm["items"] if i.get("request")]
-    assert len(opens) == 3 and len({i["text"].split(":")[0] for i in opens}) == 3      # one per unit
+    ids = {r["id"]: u for u, d in rf.items() for r in d["requests"]}
+    assert sorted(i["request"] for i in opens) == sorted(ids)               # one per request (ADA.R46, 08e6f21)
+    assert all(i["unit"] == ids[i["request"]] and i["request"] in i["text"] for i in opens)
     # ADA.R48: one match call per unit with a request; ADA.R47: the answering proposals held drafts
     names = sorted(x["name"] for x in usage(tmp_path / "calls") if x["stage"] == "proposals")
     assert names == ["system-match-2", "system-match-3", "system-match-4"]
     assert rf["3"]["requests"][0]["proposals"] == ["PRPAAB", "PRPAAC"]
-    u3 = next(i for i in opens if "unit 3" in i["text"])
+    u3 = next(i for i in opens if i["request"] == rf["3"]["requests"][0]["id"])
     assert {"PRPAAB", "PRPAAC", "REQAAF"} <= set(u3["concerns"])
     al = {a["id"]: a["allocated-to"] for a in sysm["allocated"]}
     assert al["PRPAAB"] == ["PLFABR"] and al["PRPAAC"] == ["PSPROC"]

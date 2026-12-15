@@ -13,7 +13,8 @@ commit when everything is done.
 | `8fcc09b` | ADE13 system part: proposals PRPAAA (approved), PRPAAB, PRPAAC (draft) in both SYR forms and the regenerated input form; requests in `system-design-u4` (row of an approved proposal, passage of another unit, a dead row); stand-in proposals `syr/stand-in/proposals.yaml`, match replies `system-match-<unit>`; `requests.proposals` (match calls, proposals held by the unit's open-request issue, `proposals` in the request file); ADA.R105 `interaction: true` passed to `allocate_system`; ADA.R116 and ADA.R49 (`Level.gap_holds`) |
 | `65ea89e`, `4ec0352` | `archdef place` (`place.py`), placement replies `fixtures/replies/place/`, ADE10 |
 | `4f3c4c0` | PL and PS levels on replay (`fixtures/replies/pl/`, `ps/`): G1 snapshot (ADA.R43, `levels.take_snapshot`, `snapshot_of`), ADA.R44 field ownership, ADA.R120 lock, ADA.R111 refusal, ADA.R119 and ADA.R40 merge logic, `compare` stage call (ADA.R65); ADE11/ADE12 PL-PS parts |
-| (this commit) | `REUSE.md` §3, readings 8 to 13, §5 `place`; this file |
+| `ccc4efe` | `REUSE.md` §3, readings 8 to 13, §5 `place`; this file |
+| (this commit) | ADA.R46 as revised at `soc-fpga-engineering` 08e6f21 (D-13, option a): one open-request issue per request, with `request` (the request `id`) and `unit`; ADA.R47 proposals held by the issue of their request; schema `request` a string id |
 
 Test state: `uv run pytest` 192 passed. Markers check: empty. `tools/syr/` unchanged against `main`.
 
@@ -42,6 +43,9 @@ Test state: `uv run pytest` 192 passed. Markers check: empty. `tools/syr/` uncha
      `review/proposals-<section>.applied.yaml` (fields `g1_sha256`, `q0`), written only by
      `syr answers proposals --file`. The template **leaves out** a unit whose `.applied.yaml` holds `q0: y`, and
      **includes** a unit with no `.applied.yaml` or with `q0: n` (again with its hash line);
+   - **D-13:** `.applied.yaml` also holds `questions_sha256`; leave a unit out only when `q0: y` **and**
+     `questions_sha256` equals the SHA-256 of the current `review/proposals-<section>.yaml`; in every other case
+     include it with its hash line. syr refuses a G1 file with no hash lines; `Q0n` applies nothing of the section;
    - template lines only: `#` headings, blank lines, `<section> Q<k><option>`, `<section> Q<k>: <text>`,
      `all: recommendation`; one `<section> Q0` per section; per section `<section> sha256: <first 12 hex of the SHA-256
      of review/proposals-<section>.yaml as written>`, in the same gate event;
@@ -61,6 +65,10 @@ Test state: `uv run pytest` 192 passed. Markers check: empty. `tools/syr/` uncha
    open-request issue cites syr's issue number from its `issues.md`, D-11; remove the allocation of a rejected
    proposal); a failure there resumes through syr's "already applied" path. Tests with a fake `syr` command
    (refusal, applied, already applied, an `issue` answer).
+   **ADA.R104 as revised at 08e6f21 (lead, option a):** per request, not per unit: answer the issue of each request
+   whose proposals are all `approved`, or whose answer is `covered_by` a live stated row (row cited), releasing its
+   items; leave open every other request (a `draft` proposal, an answer `none`); remove the allocation of each
+   rejected proposal. ADA.R122 unchanged: at G1 one doubt per unit grouping its open requests.
 4. **Project run and commits** (ADE20): `gitops.commit` per driver event with the trailer of ADA.R95, wired into
    `run`, `place`, `gate`, `answers`, `compare`; in `cli.cmd_run` the commit goes **before** `lv.release()` (ADA.R120);
    ADA.R94, ADA.R96 tests on a temporary Git repository; under `--out` no commit; the lock test in a project run.

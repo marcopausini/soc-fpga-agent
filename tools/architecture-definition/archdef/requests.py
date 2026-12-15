@@ -6,7 +6,8 @@
                            holds it); the lookup of ADA.R112; one request file per unit with the requests left open
                            (`architecture/<thread>/requests/<unit>.yaml`: `unit`, `requests` with `id`, `passages`,
                            `need`, `waiting`), validated before it is written (need non-empty, passages non-empty, ids
-                           unique); one open-request issue of subtype gap per unit on the items waiting.
+                           unique); one open-request issue of subtype gap per request on the items waiting, naming the unit and the request `id`
+                           (ADA.R46 as revised at 08e6f21, D-13).
   proposals(level, mg, m)  the `proposals` stage: in evaluation mode with `stand_in` configured, one match call per unit
                            with a request (ADA.R48); the proposals that answer a request allocated as `draft` items
                            held by its open request (ADA.R47).
@@ -79,13 +80,14 @@ def write(level, mg, m):
         if errs:
             raise Refused(f"request file of unit {u} refused (D-11): " + "; ".join(errs))
         written.append(store.write(f"architecture/{th}/requests/{u}.yaml", dump_yaml(doc)))
-        waiting = sorted({w for r in by_unit[u] for w in r["waiting"]})
-        if waiting:
-            q = f"Open request of proposals for unit {u}: " + "; ".join(r["need"] for r in by_unit[u])
+        for r in by_unit[u]:                    # ADA.R46 (08e6f21): one open-request issue per request
+            if not r["waiting"] and not r.get("proposals"):
+                continue
+            q = f"Open request {r['id']} of proposals for unit {u}: {r['need']}"
             iss = nums.raise_issue(store, q, "archdef run system (requests)")
-            mg.levels["system"]["items"].append({"id": mg.ident("requests", f"issue/{u}"), "kind": "issue",
-                                                 "subtype": "gap", "iss": iss, "text": q, "concerns": waiting,
-                                                 "request": True})
+            mg.levels["system"]["items"].append({"id": mg.ident("requests", f"issue/{r['id']}"), "kind": "issue",
+                                                 "subtype": "gap", "iss": iss, "text": q,
+                                                 "concerns": r["waiting"] or [], "request": r["id"], "unit": u})
     mg.write()
     (level.run_folder.dir / "requests-closed.yaml").write_text(dump_yaml({"closed": closed}), encoding="utf-8")
     return {"open": {u: len(v) for u, v in by_unit.items()}, "closed": closed, "written": [str(p) for p in written]}
@@ -148,10 +150,11 @@ def proposals(level, mg, m):
                     allocated += 1
             held.setdefault(f.stem, set()).update(r["proposals"])
         level.store.write(f"architecture/{th}/requests/{f.stem}.yaml", dump_yaml(doc))
-    for u, props in held.items():                              # held by the open request of the unit
-        for it in mg.levels["system"]["items"]:
-            if it.get("request") and it.get("text", "").startswith(f"Open request of proposals for unit {u}:"):
-                it["concerns"] = sorted(set(it.get("concerns") or []) | props)
+    for f in files:                                            # ADA.R47: held by the issue of their request
+        for r in (load_yaml(level.paths.eff(f"architecture/{th}/requests/{f.stem}.yaml")) or {}).get("requests") or []:
+            for it in mg.levels["system"]["items"]:
+                if it.get("request") == r["id"] and r.get("proposals"):
+                    it["concerns"] = sorted(set(it.get("concerns") or []) | set(r["proposals"]))
     mg.write()
     return {"match calls": len(calls), "allocated": allocated,
             "proposals held": {u: sorted(v) for u, v in held.items()}}

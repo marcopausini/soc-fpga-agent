@@ -27,7 +27,7 @@ EXTRA_GRAPH = {"thread": "widget", "level": "pl", "status": "draft", "items": [
     {"id": "DECPAY", "kind": "decision", "subtype": "design", "text": "An older decision.", "superseded_by": ["DECPAX"],
      "status": "superseded"},
     {"id": "ISSPAX", "kind": "issue", "subtype": "gap", "iss": "ISS-30", "text": "Which value?", "concerns": ["PLRAAX"],
-     "request": True, "answer": {"option": "a", "text": "The first.", "file": "answers/g1.md", "row": 4}},
+     "request": "RQSAAA", "unit": "3", "answer": {"option": "a", "text": "The first.", "file": "answers/g1.md", "row": 4}},
 ]}
 EXTRA_TREE = {"thread": "widget", "items": [
     {"id": "CLKSRC", "kind": "element", "name": "Clock source", "level": "pl", "origin": "given", "parent": "PLFABR",
