@@ -577,5 +577,7 @@ class Issuer:
         return total
 
     def summary_lines(self):
+        if not self.dry:              # ADA.R27 also for a run resumed with no new call (CA-11): the bounds tested here
+            self.warn_bounds()
         o = [f"- Run folder: {self.run.dir}", f"- Summed tokens logged for this run: {self.logged()}"]
         return o + [f"- {w}" for w in self.warnings]
