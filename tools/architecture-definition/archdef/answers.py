@@ -26,7 +26,9 @@ G1-proposals` (ADA.R104; interface agreement with the `syr` agent P4, D-7, D-9 t
       exit 1 on its refusal, nothing applied (D-7); "already applied" with exit 0 goes on (D-9); then, from the
       statuses syr recorded (read through the input adapter, ADA.R12), ADA.R104 per request.
 
-Readings (named in REUSE.md §3): the approval row of a stand-in names the stand-in ("stand-in" in its text); in
+Readings (named in REUSE.md §3): a `consent` row holds a plain affirmative token alone, and in a project run an
+`approval` row that does not name a stand-in does too, else exit 1 naming the row (corrective actions of WI-033, AEP.R11);
+the approval row of a stand-in names the stand-in ("stand-in" in its text); in
 evaluation mode only such a row approves, and in a project run only a row that does not name a stand-in. An item
 held by a draft decision is one that links to a decision left `draft`. An amendment reply is checked by the checks of
 ADA.R121 after the application, not by corrective calls of its own.
@@ -58,8 +60,12 @@ def parse(text):
     return rows
 
 
+AFFIRMATIVE = ("y", "yes", "approve", "approved", "consent")
+
+
 def affirmative(s):
-    return bool(s) and bool(re.match(r"^(y|yes|consent|consented|agreed|approved?)\b", s.strip().lower()))
+    """A plain affirmative token alone (ADA.R85): "yes except 4, 7" and "not yet" are not one."""
+    return bool(s) and s.strip().lower().rstrip(".!") in AFFIRMATIVE
 
 
 class Lock:
@@ -206,6 +212,15 @@ class Answers:
         rows = parse(text)
         doubts = {d["number"]: d for d in dd["doubts"]}
         unknown = [k for k in rows if k.isdigit() and int(k) not in doubts]
+        if rows.get("consent") and not affirmative(rows["consent"]):
+            raise Refused(f"the answers file is refused, nothing applied: the row `consent` holds \"{rows['consent']}\", "
+                          f"not a plain affirmative ({', '.join(AFFIRMATIVE)}); a doubt taken out of the consent list "
+                          f"gets its own row")
+        ap = rows.get("approval")
+        if ap and not self.cfg.evaluation and "stand-in" not in ap.lower() and not affirmative(ap):
+            raise Refused(f"the answers file is refused, nothing applied: the row `approval` holds \"{ap}\", not an "
+                          f"explicit affirmative ({', '.join(AFFIRMATIVE)}); leave the row empty until the gate is "
+                          f"approved (ADA.R85)")
         consent = affirmative(rows.get("consent"))
         answers, missing = {}, []
         for n, d in sorted(doubts.items()):
@@ -571,6 +586,8 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
                     ans = f"Answered at G1: proposals {', '.join(props)} approved."
                 elif cov and cov in live:
                     ans = f"Answered at G1: covered by the live stated row {cov}."
+                elif cov and status.get(cov) == "approved":                  # a proposal's id, approved (ADA.R104)
+                    ans = f"Answered at G1: covered by the approved proposal {cov}."
                 else:
                     ans = None
                 if ans and iss is not None:

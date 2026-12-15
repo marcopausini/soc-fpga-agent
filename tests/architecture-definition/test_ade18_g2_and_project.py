@@ -88,7 +88,12 @@ def test_a_project_run_commits_the_explorer_page_and_the_approval_of_the_authori
                       for i in load_yaml(p / f"syr/graph/widget-{lv}.yaml")["items"] if i.get("status") == "approved"}
     assert status() == set()
     # the project authority's row approves the items of the levels, in one commit
-    write_g2_answers(p, rows, "Approved as a set.")
+    # an approval row that is not an explicit affirmative is refused, exit 1, nothing written (corrective action, AEP.R11)
+    for bad in ("not yet", "Approved as a set."):
+        write_g2_answers(p, rows, bad)
+        assert main(["answers", "G2", "--project", str(p)]) == 1
+        assert status() == set() and "approval" not in load_yaml(p / TH / "ledgers/applied-g2.yaml")
+    write_g2_answers(p, rows, "approved")
     assert main(["answers", "G2", "--project", str(p)]) == 0
     led = load_yaml(p / TH / "ledgers/applied-g2.yaml")
     assert led["approval"]["by"] == "project-authority" and led["approved"]
