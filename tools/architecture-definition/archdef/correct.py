@@ -122,7 +122,7 @@ def check_stage(level, mg):
     replies = level.iss.issue_all(calls) if calls else {}
     for c in calls:
         mg.merge(c.name, replies.get(c.name), "check")
-    nums = IssueNumbers(level.store.project, level.cfg, branch_texts=[] if not level.project_run else None)
+    nums = IssueNumbers(level.store.project, level.cfg, branch_texts=[] if not level.project_run else None, out=level.store.out)
     for msg in mg.refused:                                               # ADA.R58: the change kept out, an issue
         iss = nums.raise_issue(level.store, msg, f"archdef run {level.level} (check)")
         mg.levels[level.level]["items"].append({"id": mg.ident("refused", msg[:40]), "kind": "issue",

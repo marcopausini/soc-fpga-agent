@@ -41,22 +41,41 @@ def thread(cfg):
     return (cfg.get("thread") or {}).get("name")
 
 
-def project_files(project, cfg):
-    """The files of the model of the thread in a project (specification §2.3)."""
+def eff_path(project, out, rel):
+    """A file the driver writes, read under `--out` where written there, else in the project (ADA.R4, §2.3)."""
+    for b in ([Path(out)] if out else []) + [Path(project)]:
+        if (b / rel).exists():
+            return b / rel
+    return None
+
+
+def eff_glob(project, out, reldir, pattern):
+    """The files of a folder the driver writes: those under `--out` and those of the project the run folder lacks."""
+    found = {}
+    for b in [Path(project)] + ([Path(out)] if out else []):
+        d = b / reldir
+        if d.is_dir():
+            found.update({p.name: p for p in d.glob(pattern)})
+    return [found[n] for n in sorted(found)]
+
+
+def project_files(project, cfg, out=None):
+    """The files of the model of the thread in a project (specification §2.3); with `out`, each one the driver wrote
+    there is the one under `--out`."""
     root, th = Path(project), thread(cfg)
-    graphs = [root / f"syr/graph/{th}-{lv}.yaml" for lv in ("system", "pl", "ps")]
-    adds = root / f"syr/graph/{th}-tree.yaml"
-    inputs = sorted(p for p in (root / f"architecture/{th}/inputs").glob("*.yaml") if p.name != "manifest.yaml")
-    return ([g for g in graphs if g.is_file()], inputs, root / cfg["tree"] if cfg.get("tree") else None,
-            [adds] if adds.is_file() else [])
+    graphs = [eff_path(root, out, f"syr/graph/{th}-{lv}.yaml") for lv in ("system", "pl", "ps")]
+    adds = eff_path(root, out, f"syr/graph/{th}-tree.yaml")
+    inputs = [p for p in eff_glob(root, out, f"architecture/{th}/inputs", "*.yaml") if p.name != "manifest.yaml"]
+    return ([g for g in graphs if g], inputs, root / cfg["tree"] if cfg.get("tree") else None,
+            [adds] if adds else [])
 
 
 def spec_dir(cfg, key):
     return (cfg.get("spec") or "spec/{module}").replace("{module}", key)
 
 
-def project_model(project, cfg):
-    graphs, inputs, tree, adds = project_files(project, cfg)
+def project_model(project, cfg, out=None):
+    graphs, inputs, tree, adds = project_files(project, cfg, out)
     return Model.load(graphs, inputs, tree, adds)
 
 
@@ -75,7 +94,7 @@ def cmd_check(a):
     th = thread(cfg) if cfg else None
     graphs, inputs, tree, adds = a.graphs, a.inputs, a.tree, a.additions
     if root is not None:
-        pg, pi, pt, pa = project_files(root, cfg)
+        pg, pi, pt, pa = project_files(root, cfg, a.out)
         graphs, inputs, tree, adds = graphs or pg, inputs or pi, tree or pt, adds or pa
     if not graphs and not inputs:
         raise Stop("no graph file and no input file to check")
@@ -83,22 +102,22 @@ def cmd_check(a):
     regs = Path(a.regs) if a.regs else root
     specs = a.spec
     if not specs and root is not None:
-        specs = [root / spec_dir(cfg, k) / "spec.yaml" for k in S.modules(m)]
-        specs = [s for s in specs if s.is_file()]
+        specs = [eff_path(root, a.out, spec_dir(cfg, k) + "/spec.yaml") for k in S.modules(m)]
+        specs = [s for s in specs if s is not None]
     plm = a.plm_schema or (root / cfg["plm_schema"] if root is not None and cfg.get("plm_schema") else None)
     base = root / f"architecture/{th}" if root is not None else None
 
     def opt(given, rel):
         if given:
             return Path(given)
-        p = base / rel if base is not None else None
-        return p if p is not None and p.exists() else None
+        return eff_path(root, a.out, f"architecture/{th}/{rel}") if base is not None else None
 
     views = opt(a.views, "views")
     statements = opt(a.statements, "ledgers/design-statements.yaml")
     pieces = opt(a.pieces, "placement/pieces.yaml")
-    doubts = a.doubts or (sorted((base / "gate").glob("*-doubts.yaml")) if base is not None else [])
-    applied = a.applied or (sorted((base / "ledgers").glob("applied-*.yaml")) if base is not None else [])
+    doubts = a.doubts or (eff_glob(root, a.out, f"architecture/{th}/gate", "*-doubts.yaml") if base is not None else [])
+    applied = a.applied or (eff_glob(root, a.out, f"architecture/{th}/ledgers", "applied-*.yaml")
+                            if base is not None else [])
     inp = CR.Inputs(model=m, regs_root=regs, specs=read_specs(specs),
                     plm_schema=json.loads(Path(plm).read_text(encoding="utf-8")) if plm else None,
                     views_dir=views, doubts=[(str(d), load_yaml(d) or {}) for d in doubts],
@@ -126,15 +145,13 @@ def check_inputs(project, cfg, out=None):
     m = Model.load(graphs, inputs, root / cfg["tree"], adds)
     specs = [p for p in (eff(spec_dir(cfg, k) + "/spec.yaml") for k in S.modules(m)) if p]
     base = f"architecture/{th}/"
-    gate = eff(base + "gate")
-    led = eff(base + "ledgers")
     st, pc = eff(base + "ledgers/design-statements.yaml"), eff(base + "placement/pieces.yaml")
     return CR.Inputs(model=m, regs_root=root, specs=read_specs(specs),
                      plm_schema=json.loads((root / cfg["plm_schema"]).read_text(encoding="utf-8")),
                      views_dir=eff(base + "views"),
-                     doubts=[(str(d), load_yaml(d) or {}) for d in sorted(gate.glob("*-doubts.yaml"))] if gate else [],
+                     doubts=[(str(d), load_yaml(d) or {}) for d in eff_glob(root, out, base + "gate", "*-doubts.yaml")],
                      statements=load_yaml(st) if st else None, pieces=load_yaml(pc) if pc else None,
-                     applied=[load_yaml(x) or {} for x in sorted(led.glob("applied-*.yaml"))] if led else None)
+                     applied=[load_yaml(x) or {} for x in eff_glob(root, out, base + "ledgers", "applied-*.yaml")] or None)
 
 
 def generate_all(project, cfg, out=None, store=None):
@@ -168,11 +185,11 @@ def cmd_generate(a):
 def cmd_compare(a):
     cfg = config(a.project)
     th = thread(cfg)
-    p = Path(a.project) / f"architecture/{th}/placement/pieces.yaml"
-    if not p.is_file():
-        raise Stop(f"no selection of the existing design at {p}")
+    p = eff_path(a.project, a.out, f"architecture/{th}/placement/pieces.yaml")      # written by `place`, under --out
+    if p is None or not p.is_file():
+        raise Stop(f"no selection of the existing design at {Path(a.out or a.project) / f'architecture/{th}/placement/pieces.yaml'}")
     store = Store(a.project, cfg, a.out)
-    rel = C.write(store, load_yaml(p), project_model(a.project, cfg))
+    rel = C.write(store, load_yaml(p), project_model(a.project, cfg, a.out))
     print(f"wrote {rel}")
     if a.out is None and (Path(a.project) / ".git").exists():          # a project run: one commit (ADA.R95)
         from archdef import config as CF, gitops

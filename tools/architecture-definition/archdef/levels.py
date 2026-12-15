@@ -570,7 +570,7 @@ class Level:
         from archdef.assembly import IssueNumbers
         from archdef.checks import rules as R
         m = self.paths.model()
-        nums = IssueNumbers(self.store.project, self.cfg, branch_texts=[] if not self.project_run else None)
+        nums = IssueNumbers(self.store.project, self.cfg, branch_texts=[] if not self.project_run else None, out=self.store.out)
         have = {it.get("text") for doc in mg.levels.values() for it in doc["items"] if it.get("kind") == "issue"}
 
         def raise_gap(text, concerns, check=None):

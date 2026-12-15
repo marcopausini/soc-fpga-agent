@@ -228,7 +228,7 @@ class Answers:
     def apply(self, dd, doubts, answers, rows):
         m = G.Gate(self.cfg, self.store, self.iss, self.gate, self.project_run).inputs().model
         mgs = self.mergers()
-        nums = IssueNumbers(self.store.project, self.cfg, branch_texts=[] if not self.project_run else None)
+        nums = IssueNumbers(self.store.project, self.cfg, branch_texts=[] if not self.project_run else None, out=self.store.out)
         ledger, wording, by_option = [], [], {}
         kinds = {n: self.classify(doubts[n], a, m) for n, (a, _) in answers.items()}
         for n, (k, v) in kinds.items():                               # the edits other answers invalidate

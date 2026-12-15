@@ -71,7 +71,7 @@ def write(level, mg, m):
         rid = mg.ident("requests", f"{u}/{n}")
         by_unit.setdefault(u, []).append({"id": rid, "passages": list(r["passages"]), "need": r.get("need"),
                                           "waiting": sorted(set(r.get("waiting") or []))})
-    nums = IssueNumbers(store.project, cfg, branch_texts=[] if not level.project_run else None)
+    nums = IssueNumbers(store.project, cfg, branch_texts=[] if not level.project_run else None, out=store.out)
     th = cfg.thread
     written = []
     for u in sorted(by_unit):
