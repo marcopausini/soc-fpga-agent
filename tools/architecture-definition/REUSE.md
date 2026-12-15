@@ -1,4 +1,4 @@
-# Reuse record: `archdef`, part 1 of increment I3a
+# Reuse record: `archdef`, parts 1 and 2 of increment I3a
 
 **Scope:** The trial tools of WI-033 (`soc-fpga-workdesk/WI-033-cw-injection-thread/trial/`) reused in part 1 of the architecture-definition package: what each became, what changed, the tests it passes (ADA.R101). The authority is the specification (`soc-fpga-engineering/agent/architecture-definition/specification.md`, ADA.R1 to ADA.R126). Where the trial differed from it, the package follows the specification and the difference is listed below.
 
@@ -21,7 +21,7 @@
 | `schema/graph.schema.json`, `schema/product-tree.schema.json` | `archdef/schemas/graph.schema.json`, `product-tree.schema.json`, `tree-additions.schema.json`, and `input`, `doubts`, `design-statements`, `placed-outcomes`, `applied`, `pieces` | The fields of AD §7 (ADA.R50): `basis` `derived` or `placed`, `allocated-to`, `governs`, the HSI class with its fields, `functions`, and `instance-of` with the fields of an instance. Level files only. A `$id` per form, with references across forms through a registry. Added tree fields are checked against the item schema. | `test_ade14_assembly.py` (each field accepted, an unknown one refused); `test_ade1_seeded_faults.py` (`schema`) |
 | `schema/plm-spec.schema.json` | `tests/architecture-definition/fixtures/project/plm/spec.schema.json` | A made-up schema in its form. Like the real one, it has no instances section and no candidate mark. | `test_ade16_generators.py` |
 
-Not reused in part 1: `tree_check.py`, whose rules for PL and PS reach the package through `arch_rules.py`; its checks of the approved file (system of interest, parents, documents, sources) belong to `SYR`, and the file is read only here (ADA.R5). `passages.py`, `syr_input.py`, `runconfig.py`, `run_call.py`, `sya.py`, `plr.py`, `swr.py`, `a1/`, `a3c/`, `a4/compare_models.py`, `a4/judgement_tables.py`, `mockups/` and the trial's `fixtures/` and `tests/` are not reused either: they belong to part 2 (§3), or the package has its own made-up fixture (evaluation §3.1).
+Not reused in part 1 (see §4 for part 2): `tree_check.py`, whose rules for PL and PS reach the package through `arch_rules.py`; its checks of the approved file (system of interest, parents, documents, sources) belong to `SYR`, and the file is read only here (ADA.R5). `passages.py`, `syr_input.py`, `runconfig.py`, `run_call.py`, `sya.py`, `plr.py`, `swr.py`, `a1/`, `a3c/`, `a4/compare_models.py`, `a4/judgement_tables.py`, `mockups/` and the trial's `fixtures/` and `tests/` are not reused either: they belong to part 2 (§3), or the package has its own made-up fixture (evaluation §3.1).
 
 Written new, with no trial code behind them: `archdef/common.py`, `archdef/forms.py` and `archdef/cli.py`, which follow the conventions of `tools/syr/` (read, not imported, see §2 item 12); `archdef/store.py`; `archdef/assembly.py`; `archdef/generate/listings.py`. The package has no code dependency on `tools/syr/`. Part 2 adds one, for the call adapter of the `syr` agent once it is on `main` (decision ADA-06).
 
@@ -42,20 +42,58 @@ Where the trial and the specification differ, the specification wins.
 11. **Graph format.** The trial also read the WI-029 one-file format. The package reads level files only; an item in the other form fails `schema` (ADA-05, evaluation §3.2).
 12. **Exit statuses.** The trial exited 1 on any failure. The package exits 0 when done, 1 on an error and 2 on a check failure (ADA.R16).
 
-## 3. Left for part 2
+## 3. Left for part 2: state
 
-| What | Requirement | Reason |
+Part 2 closes the rows of this list as it builds them; `HANDOFF.md` holds the order of what remains.
+
+| What | Requirement | State |
 |---|---|---|
-| Configuration schema, `archdef config --check`, the checks of paths and SHA-256 at start, the check that the call-records folder is outside the work tree | ADA.R8, ADA.R9 to ADA.R11 | The configuration belongs to the driver. Part 1 reads `thread`, `tree`, `regs`, `plm_schema`, `spec`, `existing`, `namespace` (`files`, `syr`, `open_runs`), `issues`, `git` and `seed` with no schema |
-| Input adapter (`archdef inputs`), readers `syr-agent` and `pilot` (trial `syr_input.py`, `passages.py`), the gating of the input items | ADA.R12 to ADA.R15 | Part 2 of the brief. The fixture holds the input form as the adapter would write it, in one form only; evaluation §3.1 asks for both forms the adapter reads |
-| Calls: issuer, adapter, prompts, reply schemas, call log with the SHA-256 of each prompt | ADA.R17 onwards (§3.2), ADA.R100 | The calls are part 2. Part 1 has no prompt; ADA.R100 applies to the prompts that part 2 adds |
-| Placement (`archdef place`, trial `a1/`), and the levels and their stages (`archdef run`, trial `sya.py`, `plr.py`, `swr.py`) | §3.3, §3.4 | Part 2 |
-| Wiring of the assembly functions into the stages: `write_held`, `place_issues`, `allocate_from_leaves`, `allocate_system`, `set_basis`, `IssueNumbers.raise_issue`, and `write_instances` at the `prepare` stage | ADA.R51 to ADA.R54, ADA.R105, ADA.R110, ADA.R126 | Each function is built and tested on the fixture (`test_ade14_assembly.py`). The stages that call them (the merging of replies, `prepare`, the levels) are part 2. Which call states that a requirement's obligation is an interaction is also part 2: `allocate_system` takes it as an argument |
-| Keymap of a run folder (the same identifier for the same key across reruns) | ADA.R7 (with ADA.R6) | It lives in the run folder of the calls. The seeded `Drawer` is built |
-| Corrective calls and the gap issue per rule; the pruning of that issue | ADA.R57 to ADA.R59 | Calls. The checker already holds a failure by the issue that names the check (`run.holders`), which is the hold that ADA.R59 needs |
-| `check/failures.yaml`; the report by holding cause, with placed pieces apart | ADA.R61 | The report gives the failures and holds by rule and by holding issue (`run.report`). The holding cause and the split of placed pieces need the issues that the stages write |
-| The compare stage call per module and the regeneration that follows it | ADA.R65 | Calls. The loss count (`compare.count`) is built and tested with a recorded reply |
-| Gate: consolidation, doubts file, answers template, explorer page; answers and their ledger | §3.8, §3.9 (ADA.R4 for the explorer page) | Part 2. The "Doubt form" and "Approval record" checks read the doubts file and the applied ledger of the fixture |
-| Run folders under the call-records folder | ADA.R4 | Calls. The write guard covers the project tree of §2.3 |
-| Fixture parts of evaluation §3.1 that only part 2 reads: the `pilot` form, recorded replies of every stage, the request that a live stated row answers and the one that an approved proposal answers, and in the doubts file a stale premise, a ruling and a note that asks no question (the doubts file of part 1 has 20 doubts, a prepared edit per option, a cluster and the bound of 12 full-form doubts) | Evaluation §3.1 | Their readers are part 2. The fixture holds the parts that part 1 reads |
-| Skill (`.claude/skills/architecture-definition/SKILL.md`) | ADA.R1, ADA.R3 | Part 2: the session's part runs the commands of both parts |
+| Configuration schema, `archdef config --check`, paths, SHA-256 of the inputs read, call records outside the work tree | ADA.R8 to ADA.R11 | Done: `config.py`, `schemas/config.schema.json`; `test_ade8_config.py`, `test_ade2_4_calls.py` (parallel 12 refused) |
+| Input adapter, readers `syr-agent` and `pilot`, gating | ADA.R12 to ADA.R15 | Done: `inputs.py`; the fixture SYR output in both forms (`fixtures/project/syr/out/`, `syr/pilot/`); `test_ade9_inputs.py` |
+| Calls: issuer, adapter, prompts, log | ADA.R17 to ADA.R33, ADA.R100 | Done: `calls.py` (the `syr` agent's `Backends`, `read_stream`, `parse_reply` used; `cli` and `fake` extended for ADA.R17, ADA.R19, ADA.R22), `prompts/`; `test_ade2_4_calls.py`, `test_ade5_6_7_12_levels.py`, `test_ade21_constraints.py`. Reply schemas per call kind: one generic reply form, checked by the merge, not yet a JSON schema per kind |
+| Placement (`archdef place`) | §3.3 | Not built |
+| Levels | §3.4 | System level built and run end to end on recorded replies (`levels.py`); the PL and PS stage tables, units and prompts exist but have no recorded replies and are not tested; the lock of ADA.R120 not built |
+| Wiring of the assembly functions | ADA.R51 to ADA.R54, ADA.R105, ADA.R110, ADA.R126 | Done in the `assemble` and `prepare` stages, except `allocate_system` (ADA.R105: the `alloc` reply's `interaction: true` is not yet passed to it) |
+| Keymap of a run folder | ADA.R7, ADA.R6 | Done: `keymap.json` of the run folder (`levels.Merger`) |
+| Corrective calls, hold issue per rule, pruning | ADA.R57 to ADA.R59 | Built in `correct.py`, run in the system level where no rule fails; not yet tested on fake corrective replies (ADE15) |
+| `check/failures.yaml` | ADA.R61 | Written by the `check` stage; the split by holding cause is by issue only |
+| Compare stage call | ADA.R65 | Not built (the stage is a no-op) |
+| Gate, answers | §3.8, §3.9 | Not built |
+| Run folders | ADA.R4 | Done: `calls.RunFolder` |
+| Fixture parts that part 2 reads | Evaluation §3.1 | SYR output in both forms and the recorded replies of the system level done; proposals, the replies of placement and of the PL and PS levels, the doubts of a stale premise, a ruling and a note not yet |
+| Skill | ADA.R1, ADA.R3 | Part 3 |
+
+## 4. Part 2: trial files reused and new modules
+
+| Trial file | Package module | What changed | Tests |
+|---|---|---|---|
+| `runconfig.py` | `archdef/config.py` | A schema for the fields of §2.4; the checks of ADA.R8 and ADA.R11 | `test_ade8_config.py` |
+| `syr_input.py` (`SyrOutputAdapter`, `PilotAdapter`) | `archdef/inputs.py` | One reader per form kept; the `syr-agent` reader added; the pilot's review page not parsed (each finding takes the recommendation of its reconcile reply, the rule of the answers file checked present); the writer writes the input form of the package; quote anchors with the passage identifier by script, the passage found by section, prefix and exact text | `test_ade9_inputs.py` |
+| `run_call.py` | `archdef/calls.py` | Replaced as specification §4 states: the `syr` agent's adapter used for its backends and parsing; logging by the issuer, one writer; partial usage; split, retry, parallel, bounds as warnings, resume, dry run | `test_ade2_4_calls.py` |
+| `sya.py`, `plr.py`, `swr.py`, their prompt templates | `archdef/levels.py`, `archdef/prompts/` | One driver, the stage table of ADA.R41; one generic reply form merged by key with a seeded drawer and a keymap; the forms and one example per kind in each request; the trial's templates not copied (written new from the stage descriptions of ADA.R41, no project text) | `test_ade5_6_7_12_levels.py` |
+| `a1/hold_failures.py` | `archdef/correct.py` | One hold issue per rule that states the check (`check: [rule]`), pruned after each assembly | (ADE15: to write) |
+| — | `archdef/requests.py`, `archdef/gitops.py` | New | `test_ade5_6_7_12_levels.py` (request closed by a live row, one left open) |
+
+Readings taken in part 2 (passages found unclear):
+
+1. ADA.R11 "the SHA-256 of each source and input file it reads": the `SYR` files the input adapter read, recorded in `inputs/manifest.yaml`, and `existing.sha256` where given.
+2. ADA.R112 "covers its obligation": a script cannot judge coverage; a request closes where its call names a candidate (`row`) that is a live stated row or an approved proposal. A cited passage alone closes nothing.
+3. PS component (Y2): the classes `service` and `given` are PS components; `flow-layer`, `register-access-layer` and `driver` are not.
+4. A port with no interface requirement takes its verification method from the port's field `verification` (no default, Y8).
+5. The type element of a module with instances is placed under the configured `thread.pl` where the tree does not yet show a single PL (a fresh thread: the PL has no `pl` child before the system level).
+6. The design-statement ledger: a passage that a stated requirement, a parameter or an issue of `SYR` cites is covered by it, written by the script at `assemble`; every other passage and every ruling takes its outcome from the `design` call.
+7. Resume (ADA.R31): the stages recorded finished, in order, are skipped where the files of the thread equal the outputs recorded for the last of them; otherwise the level runs from its first stage, its recorded replies not issued again.
+
+## 5. For the skill
+
+The facts part 3 needs, as built so far (complete when the work split ends):
+
+| Command | Does | Exit codes and messages |
+|---|---|---|
+| `uv run archdef config --check --project <p> [--out <o>]` | ADA.R8, ADA.R11 | 0 "configuration of <thread>: valid; ..."; 1 "configuration check failed (ADA.R11, ADA.R8):" with one line per failure, naming the field, file or path |
+| `uv run archdef inputs --project <p> [--out <o>]` | The input adapter | 0 "wrote the input form: n stated requirements, ..."; 1 "items of the thread not approved at their items gate of SYR (ADA.R15)" listing the items (project run), or "the reader pilot is for evaluation mode only (ADA.R13)" |
+| `uv run archdef run <system\|pl\|ps> --project <p> [--out <o>] [--dry-run] [--from <stage>] [--only <call>...] [--backend cli\|replay:<map>\|fake:<script>] [--fresh]` | The stages of the level | 0 done, the summary path printed (`summary: <run folder>/summary.md`), warnings of ADA.R27 in it and on the output; 1 refused before any call (configuration, method not approved in a project run, ADA.R42 for `pl`/`ps`, branch or dirty path ADA.R96); 4 a call failed twice or could not be split, `stop.md` in the run folder |
+| `uv run archdef check`, `generate`, `compare` | Part 1 | As part 1: check 0, 2 on a failure, 1 on an unreadable input |
+| `archdef place`, `gate`, `answers` | Not built | 1 "not built yet" |
+
+Paths of the call records: `<calls>/<thread>-<command>-<n>/` (`calls` of the configuration, outside the project's work tree): `run.json`, `keymap.json`, `calls/<name>.request.md`, `.reply.md`, `.stream.jsonl`, `.yaml`, `calls/usage.jsonl`, `summary.md`, `stop.md`, `dry-run/` with `sizes.json` (expected summed tokens, an estimate). Resume: run the same command again; the last run folder of the command that is not complete is reused, its finished stages and recorded replies kept (`--fresh` starts a new run folder).
