@@ -97,6 +97,6 @@ def test_both_orders_give_the_same_tree_and_the_locks_never_overlap(fresh, tmp_p
                    json.loads((tmp_path / f"calls/widget-run-{lv}-1/run.json").read_text())["lock"])
     assert len(spans) == 2 and spans[0][1] <= spans[1][0]
     assert load_yaml(out / "syr/graph/widget-tree.yaml") == trees[0]
-    nums = [i["iss"] for lv in ("pl", "ps") for i in load_yaml(out / f"syr/graph/widget-{lv}.yaml")["items"]
-            if i.get("kind") == "issue"]
+    nums = [i["iss"] for lv in ("pl", "ps") if (out / f"syr/graph/widget-{lv}.yaml").is_file()
+            for i in load_yaml(out / f"syr/graph/widget-{lv}.yaml")["items"] if i.get("kind") == "issue"]
     assert len(nums) == len(set(nums))

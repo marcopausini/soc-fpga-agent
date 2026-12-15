@@ -137,10 +137,11 @@ def check_inputs(project, cfg, out=None):
                      applied=[load_yaml(x) or {} for x in sorted(led.glob("applied-*.yaml"))] if led else None)
 
 
-def generate_all(project, cfg, out=None):
-    """Writes every generated work product of the thread; -> the Store (its `trace` the file-write trace)."""
+def generate_all(project, cfg, out=None, store=None):
+    """Writes every generated work product of the thread; -> the Store (its `trace` the file-write trace). `store`: the
+    command's own, so that its commit holds the generated files (ADA.R95)."""
     m = check_inputs(project, cfg, out).model
-    store = Store(project, cfg, out)
+    store = store or Store(project, cfg, out)
     th = thread(cfg)
     V.write(m, store, f"architecture/{th}/views")
     plm = json.loads((Path(project) / cfg["plm_schema"]).read_text(encoding="utf-8")) if cfg.get("plm_schema") else None

@@ -391,7 +391,7 @@ class Gate:
             mg.write()
             level.assemble(Merger(self.cfg, self.store, self.iss.run, lv, self.project_run))
         from archdef.cli import generate_all
-        generate_all(self.store.project, self.cfg, self.store.out)
+        generate_all(self.store.project, self.cfg, self.store.out, store=self.store)
         return done
 
     # ---- evidence, spread, class, rank (ADA.R73, ADA.R74)

@@ -75,7 +75,7 @@ for s, d in qs.items():
             st[pid]["status"] = "rejected"
         elif c == "c":
             n = max(int(x) for x in re.findall(r"ISS-(\d+)", iss.read_text())) + 1
-            iss.write_text(iss.read_text() + f"| ISS-{n} | Is the proposal {pid} the answer to request {q['requests'][0]}? | answers | project authority | open | |\n")
+            iss.write_text(iss.read_text() + f"| ISS-{n} | {q['doubt']} `request {q['requests'][0]}` | proposals-{s} {q['id']} | project authority | open | |\n")
         elif q0 == "y":
             st[pid]["status"] = "approved"
     (rv / f"proposals-{s}.applied.yaml").write_text(yaml.safe_dump({"g1_sha256": sha, "q0": q0, "questions_sha256": qsha(s)}))
@@ -155,9 +155,18 @@ def test_a_rejected_proposal_loses_its_allocation(g1p):
     assert "answer" not in issue_of(g, g["req"]["2"])                                      # no proposal approved
 
 
+def test_unanswered_questions_refused_before_syr(g1p, capsys):
+    g1_file(g1p, ["2 Q1a"])
+    assert run(g1p) == 1
+    err = capsys.readouterr().err
+    assert "left unanswered" in err and "2 Q0" in err and not (g1p["tmp"] / "syr-calls.log").exists()
+
+
 def test_syrs_refusal_is_exit_1_and_nothing_applied(g1p, capsys):
     g = g1p
-    g1_file(g, ["2 Q1a"])                                                                   # questions left unanswered
+    g1_file(g, ["all: recommendation"])
+    (g["project"] / "syr/review/proposals-2.yaml").write_text(
+        (g["project"] / "syr/review/proposals-2.yaml").read_text() + "# changed after the page\n")  # hash differs
     before = (g["out"] / "syr/graph/widget-system.yaml").read_bytes()
     assert run(g) == 1
     assert "syr refused the G1 proposals file" in capsys.readouterr().err
@@ -168,6 +177,7 @@ def test_syrs_refusal_is_exit_1_and_nothing_applied(g1p, capsys):
 @pytest.mark.parametrize("lines,msg", [
     (["2 Q1 a"], "no agreed form"),
     (["9 Q1a"], "no unit of a request file"),
+    (["2 Q0: approve them", "all: recommendation"], "Q0 takes only y or n"),
 ])
 def test_archdef_refuses_its_own_part_before_syr(g1p, capsys, lines, msg):
     g1_file(g1p, lines)

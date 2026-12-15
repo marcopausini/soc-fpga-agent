@@ -24,8 +24,39 @@ def require_branch(cfg, command):
     th = cfg.thread
     dirty = [ln[3:] for ln in git(root, "status", "--porcelain").stdout.splitlines()
              if ln[3:].startswith((f"architecture/{th}/", f"syr/graph/{th}-"))]
+    if dirty and (other_level_holds(cfg) or other_level_running(cfg, command)):
+        dirty = []                            # files the other level writes under the lock of ADA.R120
     if dirty:
         raise Refused("uncommitted changes in paths the command writes (ADA.R96): " + ", ".join(sorted(dirty)))
+
+
+def other_level_holds(cfg):
+    """True where another command holds the lock of the thread's level files (ADA.R120, ADA.R96)."""
+    import fcntl
+    from pathlib import Path
+    p = Path(cfg.calls_dir()) / f"{cfg.thread}-levels.lock"
+    if not p.is_file():
+        return False
+    with open(p, "a") as f:
+        try:
+            fcntl.flock(f, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return True
+        fcntl.flock(f, fcntl.LOCK_UN)
+    return False
+
+
+def other_level_running(cfg, command):
+    """For `run pl` and `run ps`: True where the other level's last run folder is not complete (the two levels started
+    together write the same files, each under the lock of ADA.R120, ADA.R96)."""
+    import json
+    from pathlib import Path
+    other = {"run-pl": "run-ps", "run-ps": "run-pl"}.get(command)
+    if not other:
+        return False
+    runs = sorted(Path(cfg.calls_dir()).glob(f"{cfg.thread}-{other}-*/run.json"),
+                  key=lambda p: int(p.parent.name.rsplit("-", 1)[1]) if p.parent.name.rsplit("-", 1)[1].isdigit() else 0)
+    return bool(runs) and not json.loads(runs[-1].read_text()).get("complete")
 
 
 def commit(cfg, rels, event, trailer):
@@ -34,6 +65,8 @@ def commit(cfg, rels, event, trailer):
     if not rels:
         return None
     git(root, "add", "--", *rels, check=True)
+    if git(root, "diff", "--cached", "--quiet", "--", *rels).returncode == 0:
+        return None                                    # the event changed no file (rewritten with the same bytes)
     msg = f"[archdef] {event}\n\n" + "\n".join(f"{k}: {v}" for k, v in trailer.items()) + "\n"
     git(root, "commit", "-q", "-m", msg, "--", *rels, check=True)
     return git(root, "rev-parse", "HEAD").stdout.strip()

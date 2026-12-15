@@ -443,6 +443,17 @@ class Answers:
 
 # ---------------------------------------------------------------------------------------------- G1 proposals
 
+# The one place of the reading of `all: recommendation` for `<section> Q0` (agreed with the syr agent, 2026-12-15):
+# `all` answers Q0 with `y`; an explicit Q0 line wins.
+ALL_COVERS_Q0 = True
+
+
+def syr_issue_of(row, unit, rid):
+    """D-11 B: a row of syr's issues list raised on a proposal of the unit that answers the request: the row names
+    `request <id>` and was raised at `proposals-<unit> Q<k>` (matched together, never by a bare identifier)."""
+    return f"`request {rid}`" in row["text"] and re.search(rf"(^|\s)proposals-{re.escape(unit)} Q\d+\b", row["text"])
+
+
 LINE_FORMS = (re.compile(r"^(\S+) Q(\d+)([a-z])$"), re.compile(r"^(\S+) Q(\d+): (.+)$"),
               re.compile(r"^all: recommendation$"), re.compile(r"^(\S+) sha256: ([0-9a-f]{12})$"))
 
@@ -462,6 +473,9 @@ def parse_proposals(text):
             every = True
             continue
         m = LINE_FORMS[0].match(s) or LINE_FORMS[1].match(s)
+        if m and m.group(2) == "0" and (LINE_FORMS[1].match(s) or m.group(3) not in ("y", "n")):
+            bad.append(f"line {n}: {s[:60]} (Q0 takes only y or n)")
+            continue
         if m:
             answered.add((m.group(1), int(m.group(2))))
             continue
@@ -495,6 +509,18 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
     nohash = sorted({u for u, _ in answered} - set(secs))
     if nohash:
         raise Refused(f"sections without their sha256 line (D-11): {', '.join(nohash)}")
+    unanswered = []                                       # D-7: every question answered, or the set token
+    for u in sorted(secs):
+        q, _, _ = IN.syr_review(cfg, u)
+        for x in (q or {}).get("questions") or []:
+            k = int(str(x.get("id"))[1:])
+            if (u, k) in answered:
+                continue
+            if every and (x.get("recommendation") or (k == 0 and ALL_COVERS_Q0)):
+                continue
+            unanswered.append(f"{u} Q{k}")
+    if unanswered:
+        raise Refused(f"questions left unanswered (D-7), nothing applied; ask them again: {', '.join(unanswered)}")
     m = check_inputs(store.project, cfg, store.out).model
     reqs = {}
     for u in secs:
@@ -554,7 +580,8 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
                     rows.append({"answer": ans, "applied": "answer", "changed": [iss["id"]]})
                     continue
                 kept.append(rid)
-                cite = [s["number"] for p in props if status.get(p) == "draft" for s in syr_issues if p in s["text"]]
+                cite = [s["number"] for s in syr_issues if syr_issue_of(s, u, rid)] if any(
+                    status.get(p) == "draft" for p in props) else []
                 if iss is not None and cite:
                     iss["syr_issue"] = sorted(set(cite))
                     if "(syr issue" not in iss.get("text", ""):

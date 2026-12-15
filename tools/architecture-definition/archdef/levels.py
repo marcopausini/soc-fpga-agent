@@ -191,6 +191,8 @@ class Merger:
                                       {"gate": GATE_OF[level], "doubts": [], "raised": []})
         self.requests = []
         self.refused = []
+        self.defer = False              # PL/PS call stages: tree changes kept in the run folder until `assemble`
+        self.delta = {"items": [], "fields": {}}
 
     def pl_module(self, iid):
         from archdef.tree import Tree
@@ -279,6 +281,7 @@ class Merger:
             it = {"id": self.ident(scope, ref), **it}
             if not any(x.get("id") == it["id"] for x in self.tree["items"]):
                 self.tree["items"].append(it)
+                self.delta["items"].append(it)
         for iid, f in (t.get("fields") or {}).items():
             iid = self.resolve(scope, iid)
             f = dict(self.resolve(scope, f))
@@ -289,6 +292,7 @@ class Merger:
                     f.pop(k)
             if f:
                 self.tree.setdefault("fields", {}).setdefault(iid, {}).update(f)
+                self.delta["fields"].setdefault(iid, {}).update(f)
         sysdoc = self.levels["system"]
         for a in reply.get("allocations") or []:
             a = self.resolve(scope, a)
@@ -362,12 +366,23 @@ class Merger:
         for lv, doc in self.levels.items():
             if lv == "system" and self.level != "system":            # read from the snapshot (ADA.R43)
                 continue
+            if self.level in ("pl", "ps") and lv in ("pl", "ps") and lv != self.level:
+                continue                                              # each level writes its own file (ADA.R120)
             if doc["items"] or doc.get("allocated"):
                 doc["items"] = sorted(doc["items"], key=lambda x: x["id"])
                 if doc.get("allocated"):
                     doc["allocated"] = sorted(doc["allocated"], key=lambda x: x["id"])
                 written.append(self.store.write(self.paths.graph(lv), dump_yaml(doc)))
-        if self.tree["items"] or self.tree.get("fields"):
+        if self.defer:
+            pp = self.run.dir / "tree-pending.yaml"
+            old = (load_yaml(pp) or {}) if pp.is_file() else {}
+            items = (old.get("items") or []) + [i for i in self.delta["items"]
+                                                if i["id"] not in {x["id"] for x in old.get("items") or []}]
+            fields = old.get("fields") or {}
+            for k, v in self.delta["fields"].items():
+                fields.setdefault(k, {}).update(v)
+            pp.write_text(dump_yaml({"items": items, "fields": fields}), encoding="utf-8")
+        elif self.tree["items"] or self.tree.get("fields"):
             self.tree["items"] = sorted(self.tree["items"], key=lambda x: x["id"])
             written.append(self.store.write(self.paths.graph("tree"), dump_yaml(self.tree)))
         led = f"architecture/{th}/ledgers/"
@@ -481,7 +496,22 @@ class Level:
         from archdef import requests as Q
         return Q.write(self, mg, m)
 
+    def take_pending(self, mg):
+        """The tree changes of the PL or PS call stages, kept in the run folder, written now under the lock (ADA.R120):
+        the tree file both levels write changes only between `assemble` and the end of the level."""
+        pp = self.run_folder.dir / "tree-pending.yaml"
+        if not pp.is_file():
+            return
+        d = load_yaml(pp) or {}
+        have = {x["id"] for x in mg.tree["items"]}
+        mg.tree["items"] += [i for i in d.get("items") or [] if i["id"] not in have]
+        for k, v in (d.get("fields") or {}).items():
+            mg.tree.setdefault("fields", {}).setdefault(k, {}).update(v)
+        mg.write()
+        pp.rename(pp.with_name("tree-pending.taken.yaml"))
+
     def assemble(self, mg):
+        self.take_pending(mg)
         # a passage that a stated requirement of SYR cites as its source is covered by it, by script (the ledger
         # gives every passage record one outcome, AD §3 step 2)
         have = {r.get("passage") for r in mg.statements["rows"]}
@@ -567,7 +597,7 @@ class Level:
 
     def generate(self):
         from archdef.cli import generate_all
-        st = generate_all(self.store.project, self.cfg, self.store.out)
+        st = generate_all(self.store.project, self.cfg, self.store.out, store=self.store)
         return {"written": len(st.trace)}
 
     # ---- ADA.R120: one level at a time from its `assemble` stage to the end of its last driver event
@@ -662,6 +692,7 @@ class Level:
                 self.acquire()                   # ADA.R120: the merge writes the tree both levels write
                 try:
                     mg = Merger(self.cfg, self.store, self.run_folder, self.level, self.project_run)
+                    mg.defer = self.level in ("pl", "ps") and not held
                     for c in cs:
                         mg.merge(c.name, replies.get(c.name), stage)
                     mg.write()
