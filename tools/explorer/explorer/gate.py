@@ -348,7 +348,8 @@ class Gate:
         self.item_answers = defaultdict(list)     # item -> [{gate, row, text, date}]
         for p in self.inp.ledgers:
             doc = self.reader.yaml(p, "ledgers")
-            g = str(doc.get("gate") or "").upper() or None
+            # a ledger that does not state its gate is, on a page of G2, the ledger of the gate before
+            g = str(doc.get("gate") or "").upper() or ({"G2": "G1"}.get(self.gate))
             rows = []
             for r in doc.get("rows") or doc.get("answers") or doc.get("doubts") or []:
                 if not isinstance(r, dict):
