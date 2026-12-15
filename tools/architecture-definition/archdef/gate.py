@@ -36,7 +36,7 @@ import subprocess
 from pathlib import Path
 
 from archdef import inputs as IN
-from archdef.calls import Call
+from archdef.calls import Call, reply_schema
 from archdef.checks import products as P, run as CR
 from archdef.common import PKG, Refused, collapse, dump_yaml, item_hash, load_yaml
 from archdef.model import Model
@@ -323,7 +323,7 @@ class Gate:
                 ("stale.yaml", dump_yaml({"stale": [{"number": n, "why": w} for n, w in stale.items() if n in nums]})),
                 ("rulings.yaml", dump_yaml({"rulings": rulings})),
                 ("issues.yaml", dump_yaml({"issues": issues})), ("parameters.yaml", dump_yaml({"parameters": params}))]
-        c = Call(name=f"{self.gate}-consolidate", kind="consolidate", level=self.levels[0], stage="consolidate",
+        c = Call(reply_schema=reply_schema("consolidate"), name=f"{self.gate}-consolidate", kind="consolidate", level=self.levels[0], stage="consolidate",
                  system=PKG / "prompts/system.md", render=render, work=list(ds), bound_item="doubt")
         return self.iss.issue_all([c]).get(c.name) or {}
 

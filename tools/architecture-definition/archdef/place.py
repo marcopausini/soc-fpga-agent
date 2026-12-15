@@ -24,7 +24,7 @@ import re
 from archdef import assembly as A
 from archdef.common import PKG, Refused, dump_yaml, load_yaml
 from archdef.levels import Merger, Paths, forms_text, task_text
-from archdef.calls import Call
+from archdef.calls import Call, reply_schema
 
 OUTCOME_FIELDS = ("outcome", "items", "level", "container", "reason", "by", "retired")
 SAMPLE = 30
@@ -76,7 +76,7 @@ class Placement:
             def render(_w, batch=batch):
                 return task + "\n" + forms_text(kinds), [("pieces.yaml", dump_yaml({"pieces": batch})),
                                                          ("product-tree.yaml", dump_yaml({"items": tree}))]
-            out.append(Call(name=f"place-batch-{n // bound + 1}", kind="place", level="system", stage="place",
+            out.append(Call(reply_schema=reply_schema("place"), name=f"place-batch-{n // bound + 1}", kind="place", level="system", stage="place",
                             system=PKG / "prompts/system.md", render=render))
         return out
 

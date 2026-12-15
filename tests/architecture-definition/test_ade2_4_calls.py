@@ -214,3 +214,19 @@ def test_parallel_12_refused(tmp_path, project):
     p = project / "architecture/config.yaml"
     p.write_text(p.read_text().replace("parallel: 10", "parallel: 12"))
     assert main(["config", "--check", "--project", str(project)]) == 1
+
+
+def test_a_reply_failing_its_kinds_schema_is_a_failed_call(tmp_path):
+    """ADA.R25 with the reply schema of the kind (D-11: a request without `need` fails)."""
+    bad = {"yaml": {"requests": [{"passages": ["PASAAA"]}]}, "usage": U}
+    iss, run = issuer(tmp_path, {"c1": {"replies": [bad, bad]}})
+    c = call(tmp_path, kind="design")
+    c.reply_schema = K.reply_schema("design")
+    with pytest.raises(K.CallStop):
+        iss.issue_all([c])
+    assert "reply schema reply-design" in lines(run)[0]["cause"]
+    good = {"yaml": {"requests": [{"need": "A need.", "passages": ["PASAAA"]}]}, "usage": U}
+    iss, run = issuer(tmp_path / "b", {"c1": {"replies": [good]}})
+    c = call(tmp_path, kind="design")
+    c.reply_schema = K.reply_schema("design")
+    assert iss.issue_all([c])["c1"]["requests"][0]["need"] == "A need."

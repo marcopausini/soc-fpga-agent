@@ -11,7 +11,7 @@
 import re
 
 from archdef.assembly import IssueNumbers
-from archdef.calls import Call
+from archdef.calls import Call, reply_schema
 from archdef.checks import run as CR
 from archdef.common import PKG, dump_yaml
 
@@ -117,7 +117,7 @@ def check_stage(level, mg):
 
         def render(_w, body=body, ins=ins):
             return task + "\n" + forms_text(kinds), [("failures.yaml", body)] + ins
-        calls.append(Call(name=f"{level.level}-corrective-{rule}", kind="corrective", level=level.level,
+        calls.append(Call(reply_schema=reply_schema("corrective"), name=f"{level.level}-corrective-{rule}", kind="corrective", level=level.level,
                           stage="check", system=PKG / "prompts/system.md", render=render))
     replies = level.iss.issue_all(calls) if calls else {}
     for c in calls:

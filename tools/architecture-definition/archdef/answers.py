@@ -39,7 +39,7 @@ from pathlib import Path
 
 from archdef import gate as G
 from archdef.assembly import IssueNumbers
-from archdef.calls import Call
+from archdef.calls import Call, reply_schema
 from archdef.common import PKG, Refused, collapse, dump_yaml, load_yaml
 
 ROW = re.compile(r"^\|\s*([^|]+?)\s*\|\s*(.*?)\s*\|\s*$")
@@ -345,7 +345,7 @@ class Answers:
             items = sorted({x for n in ns for x in doubts[n].get("changes") or []})
             its = [{k: v for k, v in (m.by.get(x) or m.tree.by.get(x) or {}).items() if not k.startswith("_")}
                    for x in items]
-            calls.append((ns, Call(name=f"{self.gate}-amend-{i + 1}", kind="amend", level=self.levels[0],
+            calls.append((ns, Call(reply_schema=reply_schema("amend"), name=f"{self.gate}-amend-{i + 1}", kind="amend", level=self.levels[0],
                                    stage="amend", system=PKG / "prompts/system.md",
                                    render=lambda _w, show=show, its=its: (task + "\n" + forms_text(kinds), [
                                        ("answers.yaml", dump_yaml({"answers": show})),

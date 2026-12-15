@@ -251,6 +251,28 @@ class Call:
         self.base = self.base or self.name
 
 
+# The sections a reply of a kind holds: a reply of the kind with another top-level section fails (ADA.R25).
+KIND_SECTIONS = {"consolidate": ("clusters", "verdicts", "against", "merges"), "match": ("requests", "allocations")}
+GENERIC = ("items", "tree", "allocations", "outcomes", "statements", "requests", "doubts")
+
+
+def reply_schema(kind):
+    """The reply schema of a call kind (`schemas/reply.schema.json`): the generic reply form, its sections typed, a
+    request without `need` or `passages` failing (D-11); `consolidate` its own sections. None for a kind without a
+    form (the tests' own kinds)."""
+    import copy as _c
+    from archdef.common import PKG
+    if kind not in KIND_SECTIONS and not (PKG / f"prompts/{kind}.md").is_file():
+        return None
+    s = _c.deepcopy(json.loads((PKG / "schemas/reply.schema.json").read_text(encoding="utf-8")))
+    keep = KIND_SECTIONS.get(kind, GENERIC)
+    s["properties"] = {k: v for k, v in s["properties"].items() if k in keep}
+    if kind == "match":                                # the answer of each request by its `id` (ADA.R48)
+        s["properties"]["requests"] = {"type": "array", "items": {"type": "object", "required": ["id"]}}
+    s["title"] = f"reply-{kind}"
+    return s
+
+
 def message(task, inputs):
     parts = [task.rstrip()]
     for name, text in inputs:

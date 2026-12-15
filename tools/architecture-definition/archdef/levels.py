@@ -33,7 +33,7 @@ from pathlib import Path
 
 from archdef import assembly as A
 from archdef import ids as I
-from archdef.calls import Call
+from archdef.calls import Call, reply_schema
 from archdef.checks import run as CR
 from archdef.common import PKG, Refused, dump_yaml, load_yaml, sha256_text, uniq
 from archdef.forms import vocab
@@ -474,7 +474,7 @@ class Level:
 
             def render(_w, task=task, kinds=kinds, ins=ins):
                 return task + "\n" + forms_text(kinds), ins
-            out.append(Call(name=f"{self.level}-{stage}-{name}", kind=kind, level=self.level, stage=stage,
+            out.append(Call(reply_schema=reply_schema(kind), name=f"{self.level}-{stage}-{name}", kind=kind, level=self.level, stage=stage,
                             system=system, render=render))
         return out
 
@@ -749,7 +749,7 @@ class Level:
             ins = [("losses.yaml", dump_yaml({"module": key, "losses": lost})),
                    ("placed-spec.yaml", placed.read_text(encoding="utf-8")),
                    ("generated-spec.yaml", gen.read_text(encoding="utf-8"))]
-            calls.append(Call(name=f"{self.level}-compare-{key}", kind="compare", level=self.level, stage="compare",
+            calls.append(Call(reply_schema=reply_schema("compare"), name=f"{self.level}-compare-{key}", kind="compare", level=self.level, stage="compare",
                               system=PKG / "prompts/system.md",
                               render=lambda _w, ins=ins: (task + "\n" + forms_text(kinds), ins)))
         replies = self.iss.issue_all(calls)

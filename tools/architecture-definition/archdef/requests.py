@@ -116,6 +116,7 @@ def proposals(level, mg, m):
     if not files:
         return {"match calls": 0}
     from archdef.common import PKG
+    from archdef.calls import reply_schema
     from archdef.levels import Call, forms_text, task_text
     answers = {}                                               # unit -> {request id: {proposals, allocations}}
     calls = []
@@ -124,7 +125,7 @@ def proposals(level, mg, m):
         task, kinds = task_text("match")
         for f in files:
             req = f.read_text(encoding="utf-8")
-            calls.append(Call(name=f"system-match-{f.stem}", kind="match", level="system", stage="proposals",
+            calls.append(Call(reply_schema=reply_schema("match"), name=f"system-match-{f.stem}", kind="match", level="system", stage="proposals",
                               system=PKG / "prompts/system.md",
                               render=lambda _w, req=req: (task + "\n" + forms_text(kinds),
                                                           [("request.yaml", req), ("proposals.yaml", stand.read_text())])))

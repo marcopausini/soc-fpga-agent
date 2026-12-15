@@ -1,0 +1,191 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "reply of a call (ADA.R25, ADA.R30)",
+ "description": "The reply form of every call kind (levels.py): a reply that fails it is a failed call, issued once more (ADA.R25). Per kind, `calls.reply_schema(kind)` adds the sections the kind must hold in their form.",
+ "type": "object",
+ "properties": {
+  "items": {
+   "type": "array",
+   "items": {
+    "type": "object"
+   }
+  },
+  "tree": {
+   "type": "object",
+   "properties": {
+    "items": {
+     "type": "array",
+     "items": {
+      "type": "object"
+     }
+    },
+    "fields": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object"
+     }
+    }
+   }
+  },
+  "allocations": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "allocated-to": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "interaction": {
+      "type": "boolean"
+     }
+    }
+   }
+  },
+  "outcomes": {
+   "type": "array",
+   "items": {
+    "type": "object"
+   }
+  },
+  "statements": {
+   "type": "array",
+   "items": {
+    "type": "object"
+   }
+  },
+  "requests": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "need",
+     "passages"
+    ],
+    "properties": {
+     "need": {
+      "type": "string",
+      "minLength": 1
+     },
+     "passages": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "string"
+      }
+     }
+    },
+    "description": "D-11: a request without `need` or `passages` fails"
+   }
+  },
+  "doubts": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "question"
+    ],
+    "properties": {
+     "question": {
+      "type": "string",
+      "minLength": 1
+     },
+     "options": {
+      "type": "array",
+      "items": {
+       "type": "object"
+      }
+     },
+     "edits": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "option"
+       ]
+      }
+     }
+    }
+   }
+  },
+  "clusters": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "doubts"
+    ],
+    "properties": {
+     "doubts": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    }
+   }
+  },
+  "verdicts": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "number",
+     "verdict"
+    ],
+    "properties": {
+     "verdict": {
+      "enum": [
+       "confirm",
+       "rewrite",
+       "withdraw"
+      ]
+     }
+    }
+   }
+  },
+  "against": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "number"
+    ]
+   }
+  },
+  "merges": {
+   "type": "object",
+   "properties": {
+    "issues": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "keep",
+       "merge"
+      ]
+     }
+    },
+    "parameters": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "required": [
+       "keep",
+       "merge"
+      ]
+     }
+    }
+   }
+  }
+ }
+}
