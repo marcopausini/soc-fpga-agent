@@ -113,13 +113,19 @@ def check_stage(level, mg):
     calls = []
     for rule in failing:
         items = sorted({i for i in res["items"][rule] if i})
-        body = dump_yaml({"rule": rule, "text": rule_text(rule), "messages": res["fail"][rule], "items": items})
-        ins = [x for x in level.inputs_of({"items": items}, m) if x[0] != "unit.yaml"]
+        if not items:               # CA-9, finding 16: a rule on no item (a product rule) has nothing a call can
+            continue                # correct; it is held at once below, by the issue of ADA.R59
+        msgs = list(zip(res["items"][rule], res["fail"][rule]))
 
-        def render(_w, body=body, ins=ins):
+        def render(w, rule=rule, items=items, msgs=msgs):
+            part = list(w) if w else items       # a cut reply splits the call by its failing items (ADA.R24)
+            body = dump_yaml({"rule": rule, "text": rule_text(rule), "items": part,
+                              "messages": [x for i, x in msgs if not i or i in part]})
+            ins = [x for x in level.inputs_of({"items": part}, m, part) if x[0] != "unit.yaml"]
             return task + "\n" + forms_text(kinds), [("failures.yaml", body)] + ins
-        calls.append(Call(reply_schema=reply_schema("corrective"), name=f"{level.level}-corrective-{rule}", kind="corrective", level=level.level,
-                          stage="check", system=PKG / "prompts/system.md", render=render))
+        calls.append(Call(reply_schema=reply_schema("corrective"), name=f"{level.level}-corrective-{rule}",
+                          kind="corrective", level=level.level, stage="check", system=PKG / "prompts/system.md",
+                          render=render, work=items if len(items) > 1 else [None]))
     replies = level.iss.issue_all(calls) if calls else {}
     for c in calls:
         mg.merge(c.name, replies.get(c.name), "check")

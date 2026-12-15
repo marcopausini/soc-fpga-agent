@@ -27,8 +27,9 @@ Readings (named in REUSE.md):
   the gap of SYRA.R12 against ADA.R18 and ADA.R20); `Backends.run` is the call adapter.
 - The reply bound of a call kind is per kind of item; a call states which kind of item its work counts
   (`Call.bound_item`), and the work is split into parts of at most that bound, in order.
-- A reply of a split call is the merge of the replies of its parts: lists joined in order, mappings merged, other
-  values taken from the first part.
+- A reply of a split call is the merge of the replies of its parts: lists joined in order, mappings merged key by key
+  at every depth, other values taken from the first part; a key that two parts define is renamed in the later part
+  (`merge_replies`, CA-9).
 
 Provenance: `trial/run_call.py` (one call through `claude -p`, its log line), replaced as the table of specification
 §4 states; the `syr` adapter used for what it meets.
@@ -284,16 +285,63 @@ def message(task, inputs):
     return "\n\n".join(parts) + "\n"
 
 
-def merge_replies(replies):
-    out = {}
-    for r in replies:
-        for k, v in (r or {}).items():
-            if k not in out:
-                out[k] = v if not isinstance(v, (list, dict)) else (list(v) if isinstance(v, list) else dict(v))
-            elif isinstance(out[k], list) and isinstance(v, list):
-                out[k] += v
-            elif isinstance(out[k], dict) and isinstance(v, dict):
-                out[k].update(v)
+def defined_keys(reply):
+    """The keys a reply defines: `key` of an entry of `items`, `ref` of an entry of `tree.items`."""
+    r = reply or {}
+    out = {str(it["key"]) for it in r.get("items") or [] if isinstance(it, dict) and it.get("key") is not None}
+    t = r.get("tree") if isinstance(r.get("tree"), dict) else {}
+    return out | {str(it["ref"]) for it in t.get("items") or [] if isinstance(it, dict) and it.get("ref") is not None}
+
+
+def rekey(r, ren):
+    """The reply `r` with each key of `ren` renamed: the `key` of an entry of `items`, the `ref` of an entry of
+    `tree.items`, and every `key:<k>` value and mapping key."""
+    def walk(v):
+        if isinstance(v, dict):
+            return {walk(k) if isinstance(k, str) else k: walk(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [walk(x) for x in v]
+        if isinstance(v, str) and v.startswith("key:") and v[4:] in ren:
+            return "key:" + ren[v[4:]]
+        return v
+    out = walk(r)
+    for it in out.get("items") or []:
+        if isinstance(it, dict) and it.get("key") is not None and str(it["key"]) in ren:
+            it["key"] = ren[str(it["key"])]
+    t = out.get("tree") if isinstance(out.get("tree"), dict) else {}
+    for it in t.get("items") or []:
+        if isinstance(it, dict) and it.get("ref") is not None and str(it["ref"]) in ren:
+            it["ref"] = ren[str(it["ref"])]
+    return out
+
+
+def deep_merge(a, b):
+    """Lists joined in order, mappings merged key by key, other values taken from the first."""
+    if isinstance(a, list) and isinstance(b, list):
+        return a + b
+    if isinstance(a, dict) and isinstance(b, dict):
+        out = dict(a)
+        for k, v in b.items():
+            out[k] = deep_merge(out[k], v) if k in out else v
+        return out
+    return a
+
+
+def merge_replies(replies, tags=None):
+    """The reply of a split call (ADA.R23, ADA.R24): the replies of its parts merged, lists joined, mappings merged
+    key by key at every depth. A key that a part defines and an earlier part defined too is renamed in that part to
+    `<tag>.<key>` (its definition and every `key:<key>` of the part), so that the parts' items stay apart; a key
+    defined by one part only keeps its name, and so its identifier (CA-9 of WI-033, finding 7)."""
+    import copy as _c
+    out, seen = {}, set()
+    for n, r in enumerate(replies):
+        r = _c.deepcopy(r or {})
+        tag = (tags[n] if tags else f"p{n + 1}")
+        clash = defined_keys(r) & seen
+        if clash:
+            r = rekey(r, {k: f"{tag}.{k}" for k in clash})
+        seen |= defined_keys(r)
+        out = deep_merge(out, r) if out else r
     return out
 
 
@@ -413,8 +461,8 @@ class Issuer:
             futs = [ex.submit(self.issue_one, p) for p in flat]
             results = [f.result() for f in futs]
         by = dict(zip([p.name for p in flat], results))
-        return {c.name: merge_replies([by[p.name] for p in parts]) if len(parts) > 1 else by[parts[0].name]
-                for c, parts in planned}
+        return {c.name: merge_replies([by[p.name] for p in parts], [p.name.rsplit(".", 1)[1] for p in parts])
+                if len(parts) > 1 else by[parts[0].name] for c, parts in planned}
 
     def issue_one(self, call):
         task, inputs, msg = self.build(call)
@@ -483,7 +531,7 @@ class Issuer:
         parts = [Call(name=f"{call.name}.s{i + 1}", kind=call.kind, level=call.level, stage=call.stage,
                       system=call.system, render=call.render, work=w, reply_schema=call.reply_schema,
                       bound_item=call.bound_item, base=call.base) for i, w in enumerate((work[:h], work[h:]))]
-        return merge_replies([self.issue_one(p) for p in parts])
+        return merge_replies([self.issue_one(p) for p in parts], ["s1", "s2"])
 
     def stop(self, call, text):
         self.write_stop(text, call)
