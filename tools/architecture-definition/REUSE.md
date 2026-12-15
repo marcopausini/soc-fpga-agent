@@ -129,6 +129,7 @@ Paths of the call records: `<calls>/<thread>-<command>-<n>/` (commands `place`, 
 ### Corrective action CA-11 of WI-033 (AEP.R11): the L2 gate G1 (29 to 31; placed here so that its commits apply on the L2 driver, 032bfe5)
 
 29. **The bound warnings of a resumed run** (ADA.R27). The warning of the run bound and of the total bound was tested only around an issued call (`Issuer.warn_bounds` before and after each attempt); a run resumed with no new call wrote "Summed tokens logged for this run" over its bound and no warning (the L2 resume of `run system`: 7,661,102 against 2,000,000). ADA.R27 warns when the summed tokens logged for the run reach its bound, whatever the calls of the invocation: `Issuer.summary_lines` tests the bounds again, outside a dry run, and the warning goes to the summary and the output once.
+30. **The refusal of the G1 proposals before any call or write** (ADA.R16). `archdef gate G1` built the answers template of the proposals in `write_answers`, after its consolidation call and after it had written `gate/g1-doubts.yaml` and `answers/g1.md`; the refusal "no questions file of the syr agent" then exited 1 with those files written and a call spent (the L2 gate). ADA.R16 gives exit 1 to an error before any call or write: `Gate.run` builds the template first, from inputs the gate does not change (the request files and the questions files of syr), and writes it with the answers file.
 
 ### Corrective action CA-5 of WI-033 (AEP.R11): the inputs of every call stage (24)
 

@@ -1,7 +1,8 @@
 """`archdef gate <gate>` (specification §3.8; ADA.R69 to ADA.R79, ADA.R109, ADA.R113, ADA.R114, ADA.R122) and the G1
 section of the proposals with its answers template (interface agreement with the `syr` agent, P5, D-6, D-10 to D-13).
 
-  Gate(cfg, store, iss, gate, project_run).run()   one driver event: the doubts collected, merged by script,
+  Gate(cfg, store, iss, gate, project_run).run()   one driver event: at G1 the proposals template made first, its
+                       refusal before any call or write (ADA.R16); the doubts collected, merged by script,
                        checked against the last assembly, consolidated by one call (per group over its reply bound),
                        the model assembled, checked and generated again after the merges of the call, then spread,
                        class, group, rank, evidence, labels, prepared edits checked, Doubt form, the full form and the
@@ -469,6 +470,13 @@ class Gate:
 
     # ---- the run
     def run(self):
+        # ADA.R16: the answers template of the G1 proposals, the one refusal of the gate that its inputs settle, made
+        # before the consolidation call and before any write (CA-11); written with the answers file
+        self.prop = None
+        if self.gate == "g1":
+            units = request_units(self.cfg, self.store)
+            if units:
+                self.prop = (units,) + proposals_template(self.cfg, self.store, units)
         inp = self.inputs()
         m = inp.model
         doc, raw = self.collect(m)
@@ -554,13 +562,11 @@ class Gate:
             written.append(self.store.write(rel, "\n".join(L) + "\n"))
         else:
             self.lines.append(f"- {rel} holds answers already: not written again")
-        if self.gate == "g1":
-            units = request_units(self.cfg, self.store)
-            if units:
-                text, secs = proposals_template(self.cfg, self.store, units)
-                written.append(self.store.write(self.lay.proposals(), text))
-                self.lines.append(f"- G1 proposals: sections {', '.join(secs) or 'none'} of units "
-                                  f"{', '.join(units)} (D-12, D-13)")
+        if self.gate == "g1" and self.prop:
+            units, text, secs = self.prop
+            written.append(self.store.write(self.lay.proposals(), text))
+            self.lines.append(f"- G1 proposals: sections {', '.join(secs) or 'none'} of units "
+                              f"{', '.join(units)} (D-12, D-13)")
         return written
 
     def write_sample(self, m):

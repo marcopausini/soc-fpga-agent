@@ -3,6 +3,8 @@
 - ADA.R27: the warning of the run bound and of the total bound is written to the summary whenever the summed tokens
   logged for the run reach the bound, also for a run resumed with no new call (the run folder holds the calls of the
   run before the stop).
+- ADA.R16: exit 1 is an error before any call or write; the gate G1 that cannot write the answers template of the
+  proposals refuses before its consolidation call and before the doubts file and the answers file.
 
 Made-up fixtures only.
 """
@@ -11,7 +13,9 @@ import json
 import yaml
 
 from archdef import calls as K, config as CF
+from archdef.cli import main
 from archdef.common import load_yaml
+from test_ade18_gate import configure
 from test_ade5_6_7_12_levels import fresh, run_system  # noqa: F401  (fixture)
 
 
@@ -56,3 +60,21 @@ def test_resumed_run_with_no_new_call_warns_in_its_summary(fresh, tmp_path, caps
     assert f"WARNING run bound: {logged} summed tokens for this run of run-system, bound 1" in summ
     assert "WARNING run bound" in capsys.readouterr().out                         # and to the output
 
+
+# ---------------------------------------------------------------------------------------------- ADA.R16
+
+def test_g1_refused_for_its_proposals_before_any_call_or_write(fresh, tmp_path, capsys):
+    """No questions file of the syr agent and no `stand_in`: exit 1 with nothing written and no call issued."""
+    out = tmp_path / "out"
+    assert run_system(fresh, out) == 0
+    configure(fresh, tmp_path)
+    gd = out / "architecture/widget"
+    before = {p: p.read_bytes() for p in gd.rglob("*") if p.is_file()}
+    fake = tmp_path / "consolidate.yaml"
+    fake.write_text(yaml.safe_dump({"calls": {"g1-consolidate": {"replies": [{"yaml": {}}]}}}))
+    capsys.readouterr()
+    assert main(["gate", "G1", "--project", str(fresh), "--out", str(out), "--backend", f"fake:{fake}"]) == 1
+    assert "syr propose --request" in capsys.readouterr().err
+    assert {p: p.read_bytes() for p in gd.rglob("*") if p.is_file()} == before        # nothing written
+    assert not (gd / "answers/g1.md").exists()
+    assert not (tmp_path / "calls/widget-gate-1/calls/usage.jsonl").exists()           # no call
