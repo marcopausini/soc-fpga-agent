@@ -23,6 +23,7 @@ import re
 
 from archdef import assembly as A
 from archdef.common import PKG, Refused, dump_yaml, load_yaml
+from archdef.layout import Layout
 from archdef.levels import Merger, Paths, forms_text, task_text
 from archdef.calls import Call, reply_schema
 
@@ -160,11 +161,11 @@ class Placement:
                                                  "archdef place")
         mg.write()
         led = {"thread": th, "revision": rev, "pieces": [rows[p["id"]] for p in pieces]}
-        self.store.write(f"architecture/{th}/placement/pieces.yaml", dump_yaml(led))
+        self.store.write(Layout(cfg).placement("pieces.yaml"), dump_yaml(led))
         placed = [r for r in led["pieces"] if r.get("outcome") == "placed"]
         rng = random.Random(f"archdef-sample-{cfg.get('seed') or 0}")
         sample = sorted(rng.sample(placed, min(SAMPLE, len(placed))), key=lambda r: r["id"])
-        self.store.write(f"architecture/{th}/placement/sample.yaml", dump_yaml({
+        self.store.write(Layout(cfg).placement("sample.yaml"), dump_yaml({
             "seed": cfg.get("seed"), "pieces": [{k: r.get(k) for k in ("id", "anchor", "kind", "container", "level",
                                                                           "items") if r.get(k)} for r in sample]}))
         counts = {}

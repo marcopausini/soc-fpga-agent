@@ -1,0 +1,25 @@
+# Example `layout` block of a project configuration (specification §2.4; keys and defaults in archdef/layout.py) for a
+# project whose architecture deliverables sit under `arch/`, with the working records of each thread under
+# `arch/model/<thread>/`. Folder and file names only. Keep the configuration file itself at `arch/model/config.yaml`
+# and give it to every command as `--config arch/model/config.yaml`; set the field `spec` to `arch/modules/{module}`.
+# The G1 proposals file sits in a folder `answers` whose sibling `requests` holds the request files (SYRA.R229).
+layout:
+  inputs: arch/model/{thread}/inputs
+  placement: arch/model/{thread}/placement
+  issues: arch/model/{thread}/issues.md
+  ledgers: arch/model/{thread}/ledgers
+  requests: arch/model/{thread}/requests
+  rulings: arch/model/{thread}/rulings/{level}.yaml
+  check: arch/model/{thread}/check
+  gate: arch/model/{thread}/gate
+  page: arch/review/{thread}/{gate}.html
+  answers: arch/answers/{thread}/{gate}.md
+  proposals: arch/model/{thread}/answers/g1-proposals.md
+  views: arch/views/{thread}
+  ral: arch/modules/{module}/ral.md
+  swc: arch/components/{component}.md
+  compare: arch/comparison/{thread}
+  graph_system: syr/graph/{thread}-system.yaml
+  graph_pl: arch/model/{thread}-pl.yaml
+  graph_ps: arch/model/{thread}-ps.yaml
+  graph_tree: arch/model/{thread}-tree.yaml

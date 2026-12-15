@@ -21,9 +21,12 @@ def require_branch(cfg, command):
     b = git(root, "rev-parse", "--abbrev-ref", "HEAD").stdout.strip()
     if b != cfg["git"]["branch"]:
         raise Refused(f"project run on branch {b!r}, not the configured run branch {cfg['git']['branch']!r} (ADA.R96)")
-    th = cfg.thread
-    dirty = [ln[3:] for ln in git(root, "status", "--porcelain").stdout.splitlines()
-             if ln[3:].startswith((f"architecture/{th}/", f"syr/graph/{th}-"))]
+    from archdef.layout import Layout
+    lay = Layout(cfg)
+    own = tuple(d + "/" for d in lay.own_folders())
+    graphs = set(lay.graphs())
+    dirty = [ln[3:] for ln in git(root, "status", "--porcelain", "--untracked-files=all").stdout.splitlines()
+             if ln[3:].startswith(own) or ln[3:] in graphs]
     if dirty and (other_level_holds(cfg) or other_level_running(cfg, command)):
         dirty = []                            # files the other level writes under the lock of ADA.R120
     if dirty:

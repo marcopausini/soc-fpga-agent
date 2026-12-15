@@ -14,6 +14,7 @@ from archdef.assembly import IssueNumbers
 from archdef.calls import Call, reply_schema
 from archdef.checks import run as CR
 from archdef.common import PKG, dump_yaml
+from archdef.layout import Layout
 
 
 # Reading (REUSE.md): the checks of the products of the PL level (its `spec.yaml` and the views of its clocks and
@@ -149,7 +150,7 @@ def check_stage(level, mg):
     mg.write()
     res = run_checks(level)
     out = failures(level, res, level.paths.model())
-    level.store.write(f"architecture/{level.cfg.thread}/check/failures.yaml", dump_yaml(out))
+    level.store.write(Layout(level.cfg).failures(), dump_yaml(out))
     for k, n in out["information"].items():
         if n:
             level.echo(f"information: {k}: {n}")

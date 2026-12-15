@@ -4,7 +4,7 @@
   write(level, mg, m)      the `requests` stage: the requests that the calls of steps 2 to 5 wrote (kept in the run
                            folder, `requests-raised.yaml`), each with the unit of its cited passage (the section that
                            holds it); the lookup of ADA.R112; one request file per unit with the requests left open
-                           (`architecture/<thread>/requests/<unit>.yaml`: `unit`, `requests` with `id`, `passages`,
+                           (`<unit>.yaml` in the layout's `requests` folder: `unit`, `requests` with `id`, `passages`,
                            `need`, `waiting`), validated before it is written (need non-empty, passages non-empty, ids
                            unique); one open-request issue of subtype gap per request on the items waiting, naming the unit and the request `id`
                            (ADA.R46 as revised at 08e6f21, D-13).
@@ -20,6 +20,7 @@ cited passage found in the passage index confirms the unit and closes nothing.
 """
 from archdef.assembly import IssueNumbers
 from archdef.common import Refused, dump_yaml, load_yaml
+from archdef.layout import Layout
 
 DEAD = ("rejected", "superseded")
 
@@ -74,14 +75,13 @@ def write(level, mg, m):
         by_unit.setdefault(u, []).append({"id": rid, "passages": list(r["passages"]), "need": r.get("need"),
                                           "waiting": sorted(set(r.get("waiting") or []))})
     nums = IssueNumbers(store.project, cfg, branch_texts=[] if not level.project_run else None, out=store.out)
-    th = cfg.thread
     written = []
     for u in sorted(by_unit):
         doc = {"unit": u, "requests": by_unit[u]}
         errs = validate(doc)
         if errs:
             raise Refused(f"request file of unit {u} refused (D-11): " + "; ".join(errs))
-        written.append(store.write(f"architecture/{th}/requests/{u}.yaml", dump_yaml(doc)))
+        written.append(store.write(Layout(level.cfg).requests(u), dump_yaml(doc)))
         for r in by_unit[u]:                    # ADA.R46 (08e6f21): one open-request issue per request
             if not r["waiting"] and not r.get("proposals"):
                 continue
@@ -97,13 +97,13 @@ def write(level, mg, m):
 
 def request_files(level):
     """The request files of the thread, read under `--out` where written there."""
-    th = level.cfg.thread
+    lay = Layout(level.cfg)
     names = set()
     for b in ([level.store.out] if level.store.out else []) + [level.store.project]:
-        d = b / f"architecture/{th}/requests"
+        d = b / lay.requests()
         if d.is_dir():
             names |= {p.name for p in d.glob("*.yaml")}
-    return [level.paths.eff(f"architecture/{th}/requests/{n}") for n in sorted(names)]
+    return [level.paths.eff(f"{lay.requests()}/{n}") for n in sorted(names)]
 
 
 def proposals(level, mg, m):
@@ -113,7 +113,7 @@ def proposals(level, mg, m):
     proposals or leaves it open. Otherwise the answers are those the `syr` agent recorded for the unit (its
     `review/proposals-<unit>.yaml`, P5 of the interface agreement), read where the configuration names `syr.review`;
     in a project run without them the stage does nothing (ADA.R45)."""
-    cfg, th = level.cfg, level.cfg.thread
+    cfg = level.cfg
     files = request_files(level)
     if not files:
         return {"match calls": 0}
@@ -170,9 +170,9 @@ def proposals(level, mg, m):
                     mg.merge(f"system-match-{f.stem}", {"allocations": [a]}, "proposals")
                     allocated += 1
             held.setdefault(f.stem, set()).update(r["proposals"])
-        level.store.write(f"architecture/{th}/requests/{f.stem}.yaml", dump_yaml(doc))
+        level.store.write(Layout(level.cfg).requests(f.stem), dump_yaml(doc))
     for f in files:                                            # ADA.R47: held by the issue of their request
-        for r in (load_yaml(level.paths.eff(f"architecture/{th}/requests/{f.stem}.yaml")) or {}).get("requests") or []:
+        for r in (load_yaml(level.paths.eff(Layout(level.cfg).requests(f.stem))) or {}).get("requests") or []:
             for it in mg.levels["system"]["items"]:
                 if it.get("request") == r["id"] and r.get("proposals"):
                     it["concerns"] = sorted(set(it.get("concerns") or []) | set(r["proposals"]))

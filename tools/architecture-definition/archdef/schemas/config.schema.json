@@ -199,6 +199,89 @@
    "type": "string",
    "pattern": "\\{module\\}"
   },
+  "layout": {
+   "type": "object",
+   "additionalProperties": false,
+   "description": "The output tree of the thread (archdef/layout.py): each key a project-relative template with placeholders; a key not given takes its default, the tree of specification §2.3. The G1 proposals file sits in a folder `answers` whose sibling `requests` holds the request files (SYRA.R229).",
+   "properties": {
+    "inputs": {
+     "type": "string",
+     "minLength": 1
+    },
+    "placement": {
+     "type": "string",
+     "minLength": 1
+    },
+    "issues": {
+     "type": "string",
+     "minLength": 1
+    },
+    "ledgers": {
+     "type": "string",
+     "minLength": 1
+    },
+    "requests": {
+     "type": "string",
+     "minLength": 1
+    },
+    "rulings": {
+     "type": "string",
+     "minLength": 1
+    },
+    "check": {
+     "type": "string",
+     "minLength": 1
+    },
+    "gate": {
+     "type": "string",
+     "minLength": 1
+    },
+    "page": {
+     "type": "string",
+     "minLength": 1
+    },
+    "answers": {
+     "type": "string",
+     "minLength": 1
+    },
+    "proposals": {
+     "type": "string",
+     "minLength": 1
+    },
+    "views": {
+     "type": "string",
+     "minLength": 1
+    },
+    "ral": {
+     "type": "string",
+     "minLength": 1
+    },
+    "swc": {
+     "type": "string",
+     "minLength": 1
+    },
+    "compare": {
+     "type": "string",
+     "minLength": 1
+    },
+    "graph_system": {
+     "type": "string",
+     "minLength": 1
+    },
+    "graph_pl": {
+     "type": "string",
+     "minLength": 1
+    },
+    "graph_ps": {
+     "type": "string",
+     "minLength": 1
+    },
+    "graph_tree": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
   "existing": {
    "type": "object",
    "additionalProperties": false,

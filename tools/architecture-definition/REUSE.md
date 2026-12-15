@@ -23,7 +23,7 @@
 
 Not reused in part 1 (see §4 for part 2): `tree_check.py`, whose rules for PL and PS reach the package through `arch_rules.py`; its checks of the approved file (system of interest, parents, documents, sources) belong to `SYR`, and the file is read only here (ADA.R5). `passages.py`, `syr_input.py`, `runconfig.py`, `run_call.py`, `sya.py`, `plr.py`, `swr.py`, `a1/`, `a3c/`, `a4/compare_models.py`, `a4/judgement_tables.py`, `mockups/` and the trial's `fixtures/` and `tests/` are not reused either: they belong to part 2 (§3), or the package has its own made-up fixture (evaluation §3.1).
 
-Written new, with no trial code behind them: `archdef/common.py`, `archdef/forms.py` and `archdef/cli.py`, which follow the conventions of `tools/syr/` (read, not imported, see §2 item 12); `archdef/store.py`; `archdef/assembly.py`; `archdef/generate/listings.py`. The package has no code dependency on `tools/syr/`. Part 2 adds one, for the call adapter of the `syr` agent once it is on `main` (decision ADA-06).
+Written new, with no trial code behind them: `archdef/common.py`, `archdef/forms.py` and `archdef/cli.py`, which follow the conventions of `tools/syr/` (read, not imported, see §2 item 12); `archdef/store.py`; `archdef/assembly.py`; `archdef/generate/listings.py`; `archdef/layout.py` (the output tree from the configuration field `layout`, defaults the tree of specification §2.3; WI-033 decision L, provisional). The paths named below are the defaults of `layout`; every command takes `--config` for the configuration file. The package has no code dependency on `tools/syr/`. Part 2 adds one, for the call adapter of the `syr` agent once it is on `main` (decision ADA-06).
 
 ## 2. Differences from the trial
 

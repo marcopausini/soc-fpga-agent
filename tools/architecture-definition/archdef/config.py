@@ -1,17 +1,18 @@
 """The project configuration (specification §2.4) and the checks at the start of a command (ADA.R8 to ADA.R11).
 
-  load(project)                 the configuration, validated against `schemas/config.schema.json` (exit 1 naming the
-                                field on a failure)
+  load(project, config=None)    the configuration at `config` (project-relative, `--config`; default
+                                `layout.CONFIG`), validated against `schemas/config.schema.json` and its field
+                                `layout` checked (`layout.errors`; exit 1 naming the field on a failure)
   Config(project, d, out)       accessors: model, effort, reply bound and time-out of a call kind, run bound of a
                                 command, total bound, parallel
-  check(project, cfg, out)      ADA.R11 and ADA.R8: every configured path exists; the SHA-256 of each `SYR` file
+  check(cfg)                    ADA.R11 and ADA.R8: every configured path exists; the SHA-256 of each `SYR` file
                                 the input adapter read is unchanged (the manifest `inputs/manifest.yaml`); the
                                 call-records folder lies outside the Git work tree of the project. Returns the list
                                 of failures; `require` raises them as one stop with exit 1, before any call or write.
 
 Readings (named in REUSE.md):
 - "the SHA-256 of each source and input file it reads" (ADA.R11): the files of `SYR` that the input adapter read,
-  recorded with their SHA-256 in `architecture/<thread>/inputs/manifest.yaml` (ADA.R14, specification §2.3
+  recorded with their SHA-256 in the manifest of the layout's `inputs` folder (ADA.R14, specification §2.3
   "inputs/ ... with the SHA-256 of each SYR file read"), and the files the configuration names with a `sha256`
   (`existing.sha256`, `regs_sha256`). `archdef inputs` itself re-reads the `SYR` files and does not compare them.
 - A call kind with no entry takes the entry `default` of `model`, `effort` and `bounds.timeout`; a reply bound absent
@@ -23,6 +24,7 @@ import hashlib
 import subprocess
 from pathlib import Path
 
+from archdef import layout as LY
 from archdef.common import Refused, load_yaml
 from archdef.forms import schema_errors
 
@@ -30,12 +32,13 @@ COMMANDS = ("place", "run-system", "run-pl", "run-ps", "gate", "answers")
 MAX_PARALLEL = 10
 
 
-def path_of(project):
-    return Path(project) / "architecture" / "config.yaml"
+def path_of(project, config=None):
+    """The configuration file: `config` relative to the project (`--config`), else `layout.CONFIG`."""
+    return Path(project) / (config or LY.CONFIG)
 
 
-def load(project):
-    p = path_of(project)
+def load(project, config=None):
+    p = path_of(project, config)
     if not p.is_file():
         raise Refused(f"no configuration at {p} (ADA.R9)")
     d = load_yaml(p) or {}
@@ -43,6 +46,9 @@ def load(project):
     if errs:
         raise Refused("configuration " + str(p) + " fails its schema (ADA.R11): " +
                       "; ".join(f"{'/'.join(map(str, w)) or '(top)'}: {m}" for w, _, m in errs[:10]))
+    lerrs = LY.errors(d)
+    if lerrs:
+        raise Refused("configuration " + str(p) + ": the field layout is refused (ADA.R11): " + "; ".join(lerrs))
     if int(d.get("parallel", 1)) > MAX_PARALLEL:
         raise Refused(f"configuration: parallel {d['parallel']} is over {MAX_PARALLEL} (ADA.R26)")
     return d
@@ -145,9 +151,10 @@ def check(cfg):
     for field, (rel, sha) in (("existing.sha256", ((cfg.get("existing") or {}).get("copy"), (cfg.get("existing") or {}).get("sha256"))),):
         if rel and sha and (root / rel).is_file() and sha256_file(root / rel) != sha:
             fails.append(f"{field}: the SHA-256 of {rel} changed")
-    man = root / f"architecture/{cfg.thread}/inputs/manifest.yaml"
-    if cfg.out is not None and (cfg.out / f"architecture/{cfg.thread}/inputs/manifest.yaml").is_file():
-        man = cfg.out / f"architecture/{cfg.thread}/inputs/manifest.yaml"
+    mrel = LY.Layout(cfg).manifest()
+    man = root / mrel
+    if cfg.out is not None and (cfg.out / mrel).is_file():
+        man = cfg.out / mrel
     if man.is_file():
         for rel, sha in ((load_yaml(man) or {}).get("read") or {}).items():
             p = root / rel
@@ -171,9 +178,9 @@ def check(cfg):
     return fails
 
 
-def require(project, out=None):
+def require(project, out=None, config=None):
     """Load and check; raise `Refused` (exit 1) before any call or write on a failure."""
-    cfg = Config(project, load(project), out)
+    cfg = Config(project, load(project, config), out)
     fails = check(cfg)
     if fails:
         raise Refused("configuration check failed (ADA.R11, ADA.R8):\n  " + "\n  ".join(fails))
