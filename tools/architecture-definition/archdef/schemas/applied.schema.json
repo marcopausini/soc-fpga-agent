@@ -1,0 +1,165 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:archdef:applied",
+ "title": "Ledger of applied answers (`ledgers/applied-<gate>.yaml`; AD §2, §9; ADA.R84, ADA.R85)",
+ "type": "object",
+ "required": [
+  "gate",
+  "rows"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "gate": {
+   "enum": [
+    "g1",
+    "g2",
+    "g1-proposals"
+   ]
+  },
+  "answers": {
+   "type": "string",
+   "minLength": 1
+  },
+  "approval": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "by": {
+     "enum": [
+      "project-authority",
+      "stand-in"
+     ]
+    },
+    "row": {
+     "type": [
+      "string",
+      "integer"
+     ]
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "by",
+    "row"
+   ]
+  },
+  "approved": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/id"
+   },
+   "uniqueItems": true,
+   "description": "The items set to approved on the approval row (ADA.R85)."
+  },
+  "left_draft": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Z2-9]{6}$",
+      "description": "Opaque identifier: six characters from A-Z and 2-9, encoding no kind, place or order (ADA.R7)."
+     },
+     "held_by": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/id"
+      },
+      "uniqueItems": true
+     }
+    },
+    "required": [
+     "id"
+    ]
+   }
+  },
+  "rows": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "doubt": {
+      "type": "integer"
+     },
+     "answer": {
+      "type": "string",
+      "minLength": 1
+     },
+     "applied": {
+      "enum": [
+       "answer",
+       "prepared-edit",
+       "amendment",
+       "ruling",
+       "other-party",
+       "status",
+       "refused"
+      ]
+     },
+     "changed": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/id"
+      },
+      "uniqueItems": true
+     },
+     "added": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/id"
+      },
+      "uniqueItems": true
+     },
+     "issue": {
+      "type": "string",
+      "pattern": "^[A-Z2-9]{6}$",
+      "description": "Opaque identifier: six characters from A-Z and 2-9, encoding no kind, place or order (ADA.R7)."
+     },
+     "party": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "required": [
+     "answer",
+     "applied"
+    ]
+   }
+  },
+  "snapshot": {
+   "type": "object",
+   "description": "ADA.R43: the snapshot of the system level taken when the answers of G1 were applied: its folder and the SHA-256 of each file.",
+   "required": [
+    "folder",
+    "files"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "folder": {
+     "type": "string",
+     "minLength": 1
+    },
+    "files": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     }
+    }
+   }
+  }
+ },
+ "$defs": {
+  "id": {
+   "type": "string",
+   "pattern": "^[A-Z2-9]{6}$",
+   "description": "Opaque identifier: six characters from A-Z and 2-9, encoding no kind, place or order (ADA.R7)."
+  }
+ }
+}

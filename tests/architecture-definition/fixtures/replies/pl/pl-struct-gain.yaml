@@ -1,0 +1,8 @@
+# Made-up recorded reply of the fixture (no project content).
+items:
+- {key: pe, kind: parameter, level: pl, text: Error bound of the gain stage, value: {all: '1'}, unit: lsb, derives-from: [REQAAA]}
+tree:
+  fields:
+    U3X7K4:
+      testplan: tests/gain_testplan.md
+      oracle: {reference: 'ext-ref: reference model of the gain stage', entry: run_gain, error_bound: 'key:pe', derives-from: [REQAAA]}

@@ -1,0 +1,8 @@
+# Made-up module specification of the gain stage in the pinned copy of the existing design (revision a1b2c3d): the
+# placed specification that the comparison of ADA.R65 counts the losses against. No project content.
+format: spec/1
+identity: {name: gain, level: pl-module}
+parameters:
+- {name: SAMPLE_WIDTH, value: 16, unit: bit}
+- {name: FIFO_DEPTH, value: 64, unit: word}
+- {name: GAIN_L_BASE_ADDRESS, value: '0x1000', unit: address}

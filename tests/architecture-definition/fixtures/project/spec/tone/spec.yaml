@@ -1,0 +1,173 @@
+format: spec/1
+identity:
+  name: tone
+  title: Tone generator
+  version: 1
+  level: pl-module
+  derives-from:
+  - m58257b
+  - m8508bb
+context:
+- id: m3f5819
+  kind: context
+  subtype: assumption
+  text: The sample clock runs when the processor software starts.
+parameters:
+- id: ma7ebea
+  kind: parameter
+  name: BUS_CLOCK_FREQUENCY
+  value: 100
+  unit: MHz
+- id: meb780f
+  kind: parameter
+  name: SAMPLE_CLOCK_PERIOD
+  value: 8
+  unit: ns
+- id: me1bba8
+  kind: parameter
+  name: ERROR_BOUND_TONE
+  value: 1
+  unit: LSB
+- id: m9f1a87
+  kind: parameter
+  name: LOGIC_BUDGET_PROGRAMMABLE_LOGIC
+  value: 1000
+  unit: LUT
+- id: m7e1b37
+  kind: parameter
+  name: REGISTER_BUS_DATA_WIDTH
+  value: 32
+  unit: bit
+- id: m603e17
+  kind: parameter
+  name: SAMPLE_WIDTH
+  value: 16
+  unit: bit
+  range:
+    minimum: 8
+    maximum: 24
+    unit: bit
+- id: mffa37f
+  kind: parameter
+  name: STEP_CHANGE_DELAY
+  value: 1
+  unit: cycles
+- id: mb55f96
+  kind: parameter
+  name: TONE_STEP
+  value: 1024
+  unit: ''
+clocks:
+- name: clk_smp
+  period_from: meb780f
+- name: clk_bus
+  period_from: ma7ebea
+resets:
+- name: rst_smp
+  active: high
+  synchronous: true
+- name: rst_bus
+  active: high
+  synchronous: true
+interfaces:
+- id: m54bdce
+  kind: requirement
+  type: interface
+  text: The tone stream to the left gain stage shall carry one sample in each cycle of the sample clock.
+  name: m_tone_l
+  protocol: axi4-stream
+  direction: out
+  signals:
+  - name: tdata
+    dir: out
+    width: 16
+    format: signed
+  derives-from:
+  - m92aee7
+  verification: test
+- id: m72ed90
+  kind: requirement
+  type: interface
+  text: The port m_tone_r of tone is an end of Tone stream to right gain.
+  name: m_tone_r
+  protocol: axi4-stream
+  direction: out
+  signals:
+  - name: tdata
+    dir: out
+    width: 16
+    format: signed
+  derives-from:
+  - m58257b
+  - m8508bb
+  verification: test
+- id: m9772ad
+  kind: requirement
+  type: interface
+  text: The port s_axil of tone is an end of Software to tone generator registers.
+  name: s_axil
+  protocol: axi4-lite
+  direction: inout
+  signals:
+  - name: wdata
+    dir: in
+    width: 32
+  - name: rdata
+    dir: out
+    width: 32
+  derives-from:
+  - m58257b
+  - m8508bb
+  verification: test
+registers:
+  file: regs/tone_cfg.yaml
+oracle:
+  reference:
+    file: 'ext-ref: reference model of the tone generator'
+  bitexact:
+    file: 'ext-ref: reference model of the tone generator'
+    entry: run_tone
+  error_bound: me1bba8
+requirements:
+- id: m0a4988
+  kind: requirement
+  type: functional
+  class: function
+  text: The tone generator shall produce a tone at the step that the processor software sets.
+  derives-from:
+  - m92aee7
+  - m58257b
+  uses:
+  - mb55f96
+  verification: test
+control:
+- id: m3dab55
+  kind: requirement
+  type: functional
+  title: Step applied at the next sample
+  ears:
+    pattern: event
+    condition: When the step is written
+  text: When the step is written, the tone generator shall apply it at the next sample.
+  cycle_bound:
+    value: 1
+  derives-from:
+  - m8508bb
+  - m0a4988
+  uses:
+  - mffa37f
+  verification: test
+- id: mbb87aa
+  kind: requirement
+  type: functional
+  title: Output held at zero while draining
+  ears:
+    pattern: state
+    condition: While the tone generator drains
+  text: While the tone generator drains, it shall hold its output at zero.
+  cycle_bound: null
+  derives-from:
+  - ma9f522
+  verification: test
+testplan:
+  file: tests/tone_testplan.md

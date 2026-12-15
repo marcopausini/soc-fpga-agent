@@ -1,0 +1,31 @@
+# Made-up pilot output of SYR in the form WI-025 wrote it (the form the reader pilot reads). No project content.
+proposals:
+- id: P1
+  passage: PSGAAK
+  exact: The sample link may be lost while a tone runs.
+  text: The card shall keep the samples of a tone while the sample link is lost.
+  type: functional
+  uses: []
+  element: null
+  verification: test
+  reason: Only the text states it.
+- id: P2
+  passage: PSGAAK
+  exact: The sample link may be lost while a tone runs.
+  text: The card shall stop the test tone while the sample link is lost.
+  type: functional
+  uses: []
+  element: null
+  verification: test
+  reason: Only the text states it.
+- id: P3
+  passage: PSGAAK
+  exact: The sample link may be lost while a tone runs.
+  text: The card shall raise an alarm to the host when the sample link is lost.
+  type: functional
+  uses: []
+  element: ELMAAA
+  verification: test
+  reason: Only the text states it.
+covered:
+- {passage: PSGAAI, exact: TW-04, by: TW-04}

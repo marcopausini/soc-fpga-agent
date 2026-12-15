@@ -1,0 +1,18 @@
+# Made-up recorded reply of the fixture (no project content).
+items:
+- {key: pe, kind: parameter, level: pl, text: Error bound of the tone generator, value: {all: '1'}, unit: lsb, derives-from: [REQAAA]}
+- {key: pc, kind: parameter, level: pl, text: Sample clock period, value: {all: '8'}, unit: ns, clock: {name: clk_smp, source: PLFABR}, derives-from: [REQAAA]}
+tree:
+  fields:
+    GE6BJU:
+      methods: [{name: start, purpose: A PL reply may not write methods.}]
+      testplan: tests/tone_testplan.md
+      oracle: {reference: 'ext-ref: reference model of the tone generator', entry: run_tone, error_bound: 'key:pe', derives-from: [REQAAA]}
+      clocks: [{domain: 'key:pc', role: datapath, derives-from: [REQAAA]}]
+      modes:
+      - name: lifecycle
+        states: [{name: IDLE, initial: true}, {name: RUN}]
+        transitions:
+        - {from: IDLE, to: RUN, condition: The enable flag is set., derives-from: [REQAAA]}
+        - {from: RUN, to: IDLE, condition: The enable flag is cleared.}
+        derives-from: [REQAAA]

@@ -1,0 +1,10 @@
+# Made-up ledger of the applied answers of G1 of the thread `widget` (ADA.R84, ADA.R85).
+gate: g1
+answers: architecture/widget/answers/g1.md
+approval: {by: project-authority, row: approval, text: Approved as a set.}
+approved: [DECAAA]
+left_draft:
+- {id: DECAAB, held_by: []}
+rows:
+- {doubt: 1, answer: a, applied: prepared-edit, changed: [DECAAA]}
+- {doubt: 2, answer: Keep it as it is., applied: answer}

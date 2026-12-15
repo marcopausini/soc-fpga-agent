@@ -1,0 +1,9 @@
+# Made-up recorded reply of the fixture (no project content).
+items:
+- key: s1
+  kind: scenario
+  text: Start a tone and read the levels.
+  derives-from: [3M72JO]
+  scope: [PSPROC, PLFABR]
+  steps:
+  - {id: s1, element: PSPROC, item: REQAAC, via: PSPLIF}

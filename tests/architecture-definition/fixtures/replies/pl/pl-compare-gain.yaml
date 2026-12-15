@@ -1,0 +1,4 @@
+# Made-up recorded reply of the compare call of the fixture (no project content): it claims a fix that does not reach
+# the regenerated spec.yaml, so the loss is counted not fixed (ADA.R65).
+compare:
+  fixed: ['/parameters[FIFO_DEPTH]/value']

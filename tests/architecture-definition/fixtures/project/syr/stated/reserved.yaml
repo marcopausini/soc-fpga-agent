@@ -1,0 +1,3 @@
+# Made-up namespace file of the syr agent (reserved identifiers of removed items).
+reserved:
+- {id: RSVAAA, file: syr/graph/old.yaml, date: '2026-12-01'}

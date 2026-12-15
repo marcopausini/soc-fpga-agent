@@ -1,0 +1,77 @@
+# Made-up graph file of the PS level of the thread `widget` (decision ADA-05). No project content.
+thread: widget
+level: ps
+status: draft
+items:
+- id: PSRAAA
+  kind: requirement
+  type: interface
+  basis: derived
+  text: The register access layer shall give access to the register block of the tone generator.
+  allocated-to: [RALPSS]
+  derives-from: [REQAAC]
+- id: PSRAAB
+  kind: requirement
+  type: functional
+  basis: derived
+  text: The flow layer shall start a test tone and confirm it stable within the start bound.
+  allocated-to: [FLOWPS]
+  uses: [PARAAB]
+  derives-from: [REQAAA]
+- id: PSRAAC
+  kind: requirement
+  type: functional
+  basis: derived
+  text: The settings store shall keep the channel gains across a restart.
+  allocated-to: [STORPS]
+  derives-from: [REQAAE]
+- id: DECSAA
+  kind: decision
+  subtype: design
+  status: draft
+  text: A driver method returns at once; the flow holds every wait.
+  governs: [FLOWPS]
+  realizes: [PSRAAB]
+  project_wide: true
+  question: May a driver method wait?
+  criteria: [simplicity, testability]
+  options:
+  - {name: 'a. Return at once, the flow waits', evaluation: {simplicity: medium, testability: high}, evidence: public practice of drivers that return at once, chosen: true}
+  - {name: b. Poll in the method, evaluation: {simplicity: high, testability: medium}, evidence: public practice of drivers that poll}
+  - {name: 'c. Both kinds, named apart', evaluation: {simplicity: low, testability: high}, evidence: public practice of drivers of both kinds}
+  choice: A driver method returns at once and the flow holds every wait.
+  rationale: Waits in the flow keep each deadline visible in its scenario.
+  consequences: [Every wait is a step of a flow.]
+  confirmation: The checker finds no wait outside a flow.
+  summary: For waits, we chose methods that return at once over polling methods, accepting more flow steps.
+- id: FLWTON
+  kind: scenario
+  text: Start a test tone.
+  derives-from: [OPSAAA]
+  realizes: [PSRAAB]
+  scope: [tone, storage]
+  trigger: The host asks for a test tone.
+  preconditions: The tone generator is idle.
+  outcome: The tone is present at the sample link.
+  test_case: The integration test starts a tone and reads it stable.
+  steps:
+  - {id: set, call: tone.set_step, args: {step: PARAAA}}
+  - {id: en, call: tone.enable}
+  - {id: wait_stable, predicate: {read: tone.read_status, value: '1'}, deadline: PARAAB, on_expiry: Report a start fault to the host.}
+- id: FLWGAN
+  kind: scenario
+  text: Restore the channel gains after a restart.
+  derives-from: [OPSAAA]
+  realizes: [PSRAAC]
+  scope: [gain, storage]
+  trigger: The processor software starts.
+  preconditions: The settings area holds the gains.
+  outcome: Both channels run at their stored gains.
+  test_case: The integration test restarts the card and reads both gains back.
+  instances:
+  - {name: left, elements: {gain: gain_l}}
+  - {name: right, elements: {gain: gain_r}}
+  steps:
+  - {id: load, call: storage.load}
+  - {id: left, call: gain.set_gain, instance: gain_l, args: {gain: PRMGNL}}
+  - {id: right, call: gain.set_gain, instance: gain_r, args: {gain: PRMGNR}}

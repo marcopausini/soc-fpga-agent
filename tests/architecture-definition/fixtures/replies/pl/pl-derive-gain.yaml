@@ -1,0 +1,3 @@
+# Made-up recorded reply of the fixture (no project content).
+items:
+- {key: r1, kind: requirement, type: functional, level: pl, text: The gain stage shall scale each sample by its gain., verification: {method: test}, derives-from: [REQAAA], allocated-to: [U3X7K4]}

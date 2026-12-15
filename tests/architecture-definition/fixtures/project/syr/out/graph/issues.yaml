@@ -1,0 +1,33 @@
+# Made-up output of the syr agent for the fixture (form of SYRA §2.2, §2.4). No project content.
+header:
+  source:
+    version: widget-spec v2
+    sha256: 3b1f0c9e8d7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c
+  level: system
+  status: approved
+issues:
+- id: RULAAA
+  iss: ISS-3
+  subtype: gap
+  mark: check
+  concerns:
+  - REQAAD
+  source:
+  - section: '3'
+    exact: The sample link may be lost
+    role: text
+  unit: '3'
+  status: approved
+- id: RULAAB
+  iss: ISS-4
+  subtype: contradiction
+  mark: check
+  concerns:
+  - REQAAE
+  source:
+  - section: '4'
+    exact: return to their defaults
+    prefix: 'ter a restart the gains '
+    role: text
+  unit: '4'
+  status: approved

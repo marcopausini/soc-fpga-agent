@@ -1,0 +1,54 @@
+# Made-up project configuration of the fixture (specification §2.4; schema archdef/schemas/config.schema.json).
+# No project content. `calls` is outside the project's Git work tree once the fixture is copied into a test's folder.
+method: {revision: '2', status: draft}
+thread:
+  name: widget
+  pl: PLFABR
+  units: ['1', '2', '3', '4']
+  requirements: [REQAAA, REQAAB, REQAAC, REQAAD, REQAAE, REQAAF]
+  modules:
+  - key: tone
+    name: Tone generator
+  - key: gain
+    name: Gain stage
+    instances:
+    - {name: gain_l, role: left channel}
+    - {name: gain_r, role: right channel}
+  components: [storage, buslib]
+syr:
+  reader: syr-agent
+  files:
+    graphs: [syr/out/graph/area-tone.yaml, syr/out/graph/area-gain.yaml, syr/out/graph/area-link.yaml]
+    issues: syr/out/graph/issues.yaml
+    issues_list: syr/issues.md
+    parameters: syr/out/graph/parameters.yaml
+    passages: syr/out/passages.yaml
+  answers: [syr/out/answers/items.md]
+tree: syr/product-tree.yaml
+regs: regs
+plm_schema: plm/spec.schema.json
+spec: spec/{module}
+existing:
+  copy: existing
+  revision: a1b2c3d
+  selection: architecture/widget/placement/pieces.yaml
+  exclude:
+  - {pattern: 'arch/process.md#*', reason: Process material.}
+  - {pattern: 'arch/old/*', reason: Withdrawn file.}
+  retired:
+  - {version: bus version 1, reason: Rests on a retired ground.}
+namespace: {files: [syr/graph/other-system.yaml], syr: [syr/stated/reserved.yaml, syr/stated/keymap.yaml], open_runs: [run-syr]}
+issues: [syr/issues.md]
+calls: ../calls
+git: {branch: run-widget, base: main}
+model: {default: claude-opus-5-5}
+effort: {default: high}
+bounds:
+  reply: {derive: {requirement: 45, control: 12, decision: 3}, alloc: {allocation: 45}}
+  timeout: {default: 3600}
+  run: {place: 500000, run-system: 2000000, run-pl: 5500000, run-ps: 2000000, gate: 500000, answers: 1000000}
+  total: 34000000
+  spent_before: 6400000
+parallel: 10
+gate: {full_form: 12, class_threshold: 50, words: 6000, major_words: 250, groups: 7, seed: 7, sample: 3}
+seed: 7

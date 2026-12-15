@@ -1,0 +1,12 @@
+# Replay map of the placement of the fixture (ADA.R32).
+calls:
+  place-batch-1:
+    reply: place-batch-1.yaml
+    usage:
+      input_tokens: 3000
+      output_tokens: 900
+  place-batch-2:
+    reply: place-batch-2.yaml
+    usage:
+      input_tokens: 3000
+      output_tokens: 900

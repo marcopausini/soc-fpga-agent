@@ -1,0 +1,182 @@
+# Made-up fixture of the explorer (evaluation §3): a greenhouse irrigation controller. No project content.
+level: system
+status: draft
+source:
+  version: '3'
+  hash: 5f1e0c9a7b3d2e4f6a8b0c1d3e5f7a9b1c3d5e7f9a0b2c4d6e8f0a1b3c5d7e9f
+items:
+- id: CHB4D5
+  allocated-to:
+  - VDN4F5
+  - VDS6G7
+- id: CHC5E6
+  allocated-to:
+  - PSW6C7
+- id: RQD6F7
+  allocated-to:
+  - SHB8H9
+  - IFR2N3
+- id: PRA8H9
+  allocated-to:
+  - PSW6C7
+- id: DCA2S3
+  kind: decision
+  subtype: architecture
+  project_wide: true
+  text: The PS software schedules the watering cycles.
+  question: Which element schedules the watering cycles?
+  criteria:
+  - works while the console is off
+  - cost
+  options:
+  - name: PS software
+    text: the PS software holds the schedule
+    chosen: true
+    evaluation:
+      works while the console is off: 'yes'
+      cost: low
+    evidence: passage:PSB3T4
+  - name: PL sequencer
+    text: a sequencer in programmable logic
+    chosen: false
+    evaluation:
+      works while the console is off: 'yes'
+      cost: high
+    evidence: item:PLE8D9
+  - name: Operator console
+    text: the console starts each cycle
+    chosen: false
+    evaluation:
+      works while the console is off: 'no'
+      cost: lowest
+    evidence: common practice of greenhouse controllers
+  choice: The PS software holds the schedule.
+  rationale: It keeps watering while the console is off, at a low cost.
+  assumptions:
+  - ISB3L4
+  consequences: The PS software needs a real-time clock.
+  confirmation: Run the scheduled-watering scenario on the bench.
+  summary: In the context of the watering schedule, we chose the PS software over a PL sequencer and the console,
+    to keep watering while the console is off.
+  governs:
+  - PSW6C7
+  realizes:
+  - RQA2B3
+  status: draft
+- id: DCB3T4
+  kind: decision
+  subtype: design
+  text: Valve coils are driven active high.
+  question: Which polarity drives the valve coils?
+  criteria:
+  - fail-safe
+  options:
+  - name: active high
+    text: drive high to open
+    chosen: true
+    evaluation: not fail-safe
+    evidence: passage:PSE6W7
+  - name: active low
+    text: drive low to open
+    chosen: false
+    evaluation: fail-safe
+    evidence: passage:PSE6W7
+  choice: Drive high to open.
+  rationale: Simplest wiring.
+  consequences: A cut wire closes the valve.
+  confirmation: Bench test of one valve.
+  summary: Valve coils driven active high
+  governs:
+  - VDT2E3
+  superseded_by:
+  - DCC4U5
+  status: approved
+- id: DCC4U5
+  kind: decision
+  subtype: design
+  text: Valve coils are driven active low.
+  question: Which polarity drives the valve coils?
+  criteria:
+  - fail-safe
+  options:
+  - name: active low
+    text: drive low to open
+    chosen: true
+    evaluation: fail-safe
+    evidence: passage:PSE6W7
+  - name: active high
+    text: drive high to open
+    chosen: false
+    evaluation: not fail-safe
+    evidence: item:DCB3T4
+  choice: Drive low to open.
+  rationale: A cut wire must not open a valve.
+  consequences: The valve driver inverts the open command.
+  confirmation: Bench test of one valve with a cut wire.
+  summary: Valve coils driven active low, fail-safe
+  governs:
+  - VDT2E3
+  supersedes:
+  - DCB3T4
+  status: draft
+  source:
+  - section: '2.4'
+    exact: The valve drivers are built in programmable logic
+- id: ISB3L4
+  kind: issue
+  iss: ISS-2
+  subtype: assumption
+  text: The PS keeps its clock across a power cut.
+  concerns:
+  - DCA2S3
+  answer: 'Yes: the PS clock has a backup cell (items gate, 2026-11-30).'
+- id: OSA2V3
+  kind: context
+  subtype: operational-scenario
+  text: 'Scheduled watering: at a time of the schedule, the controller opens the valves of the scheduled beds, runs
+    the pump and reports the cycle.'
+  source:
+  - section: '2.1'
+    exact: A watering cycle starts at the times of the schedule that the operator sets.
+  instances:
+  - name: both beds
+    elements:
+    - VDN4F5
+    - VDS6G7
+- id: OSB3W4
+  kind: context
+  subtype: operational-scenario
+  status: draft
+  text: 'Manual flush: the operator asks to flush one bed; the controller opens its valve and reports when it is
+    open.'
+- id: SFA4X5
+  kind: scenario
+  text: Scheduled watering across the controller
+  derives-from:
+  - OSA2V3
+  scope:
+  - PSW6C7
+  - VDN4F5
+  - VDS6G7
+  trigger: A time of the schedule is reached.
+  preconditions: The pump is stopped.
+  outcome: The scheduled beds are watered and the console shows the cycle.
+  test_case: Bench test with two beds scheduled.
+  instances:
+  - name: both beds
+    elements:
+    - VDN4F5
+    - VDS6G7
+  steps:
+  - element: PSW6C7
+    item: CHC5E6
+    via: IFO4P5
+  - element: VDN4F5
+    item: CHB4D5
+    via: IFN6L7
+  - element: VDS6G7
+    item: CHB4D5
+    via: IFS8M9
+  realizes:
+  - CHB4D5
+  - CHC5E6

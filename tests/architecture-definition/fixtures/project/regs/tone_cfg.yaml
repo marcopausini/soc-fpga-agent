@@ -1,0 +1,25 @@
+# Made-up register list of the fixture (reg-assist form): the tone generator of the widget card. No project content.
+block:
+  name: TONE_CFG
+  description: Tone generator of the fixture
+  registers:
+    - name: STEP
+      options: {addressOffset: 0x0, size: 32, access: RW}
+      fields:
+        - name: INC
+          options: {bitOffset: 0, bitWidth: 24, access: RW}
+    - name: CTRL
+      options: {addressOffset: 0x4, size: 32, access: RW}
+      fields:
+        - name: EN
+          options: {bitOffset: 0, bitWidth: 1, access: RW}
+    - name: STATUS
+      options: {addressOffset: 0x8, size: 32, access: RO}
+      fields:
+        - name: STABLE
+          options: {bitOffset: 0, bitWidth: 1, access: RO}
+    - name: IDENT
+      options: {addressOffset: 0xC, size: 32, access: RO}
+      fields:
+        - name: VALUE
+          options: {bitOffset: 0, bitWidth: 32, access: RO}

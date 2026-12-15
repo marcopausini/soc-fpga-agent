@@ -1,0 +1,75 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:archdef:placed-outcomes",
+ "title": "Ledger of the placed pieces' outcomes (`ledgers/placed-outcomes.yaml`; AD §5 Outcome at a level; ADA.R118)",
+ "type": "object",
+ "required": [
+  "thread",
+  "rows"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "thread": {
+   "type": "string",
+   "minLength": 1
+  },
+  "rows": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "piece": {
+      "type": "string",
+      "minLength": 1
+     },
+     "level": {
+      "enum": [
+       "system",
+       "pl",
+       "ps"
+      ]
+     },
+     "outcome": {
+      "enum": [
+       "taken-up",
+       "merged",
+       "held"
+      ]
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/id"
+      },
+      "uniqueItems": true
+     },
+     "issue": {
+      "type": "string",
+      "pattern": "^[A-Z2-9]{6}$",
+      "description": "Opaque identifier: six characters from A-Z and 2-9, encoding no kind, place or order (ADA.R7)."
+     },
+     "cause": {
+      "type": "string",
+      "minLength": 1
+     },
+     "stage": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "required": [
+     "piece",
+     "outcome"
+    ]
+   }
+  }
+ },
+ "$defs": {
+  "id": {
+   "type": "string",
+   "pattern": "^[A-Z2-9]{6}$",
+   "description": "Opaque identifier: six characters from A-Z and 2-9, encoding no kind, place or order (ADA.R7)."
+  }
+ }
+}

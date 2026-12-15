@@ -1,0 +1,108 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:archdef:pieces",
+ "title": "The thread's selection of the existing design, one outcome per piece (`placement/pieces.yaml`; AD §5; ADA.R34)",
+ "type": "object",
+ "required": [
+  "thread",
+  "revision",
+  "pieces"
+ ],
+ "additionalProperties": false,
+ "properties": {
+  "thread": {
+   "type": "string",
+   "minLength": 1
+  },
+  "revision": {
+   "type": "string",
+   "pattern": "^[0-9a-f]{7,40}$"
+  },
+  "pieces": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "type": "string",
+      "minLength": 1
+     },
+     "anchor": {
+      "type": "string",
+      "pattern": "^[^#\\s]+#[^#\\s]+$"
+     },
+     "kind": {
+      "type": "string",
+      "minLength": 1
+     },
+     "text": {
+      "type": "string",
+      "minLength": 1
+     },
+     "decision": {
+      "type": "string",
+      "minLength": 1
+     },
+     "options": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "outcome": {
+      "enum": [
+       "placed",
+       "excluded",
+       "referenced"
+      ]
+     },
+     "items": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/id"
+      },
+      "uniqueItems": true
+     },
+     "level": {
+      "enum": [
+       "system",
+       "pl",
+       "ps"
+      ]
+     },
+     "container": {
+      "$ref": "#/$defs/id"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1
+     },
+     "by": {
+      "enum": [
+       "script",
+       "call"
+      ]
+     },
+     "retired": {
+      "type": "string",
+      "minLength": 1
+     },
+     "note": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "required": [
+     "id",
+     "anchor"
+    ]
+   }
+  }
+ },
+ "$defs": {
+  "id": {
+   "type": "string",
+   "pattern": "^[A-Z2-9]{6}$",
+   "description": "Opaque identifier: six characters from A-Z and 2-9, encoding no kind, place or order (ADA.R7)."
+  }
+ }
+}

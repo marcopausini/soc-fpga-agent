@@ -1,0 +1,920 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:archdef:graph",
+ "title": "Graph file of one level of a thread (architecture definition, AD §7; ADA.R50)",
+ "description": "One file per level (`<thread>-system.yaml`, `-pl.yaml`, `-ps.yaml`, decision ADA-05): the header states the level and the status of the set once; items carry no level. The system file also holds the `allocated-to` links written on items of SYR, under their identifiers (AD §7).",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "thread",
+  "level",
+  "status",
+  "items"
+ ],
+ "properties": {
+  "thread": {
+   "type": "string",
+   "minLength": 1
+  },
+  "level": {
+   "$ref": "#/$defs/vocab-level"
+  },
+  "status": {
+   "$ref": "#/$defs/vocab-status"
+  },
+  "source": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "version": {
+     "type": "string",
+     "minLength": 1
+    },
+    "hash": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{64}$"
+    }
+   },
+   "required": [
+    "version"
+   ]
+  },
+  "allocation": {
+   "const": "declared",
+   "description": "System file: allocation is declared; every system requirement must then be allocated (AD §8 `allocation`)."
+  },
+  "allocated": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "additionalProperties": false,
+    "properties": {
+     "id": {
+      "$ref": "#/$defs/id"
+     },
+     "allocated-to": {
+      "type": "array",
+      "items": {
+       "$ref": "#/$defs/id"
+      },
+      "uniqueItems": true,
+      "minItems": 1
+     }
+    },
+    "required": [
+     "id",
+     "allocated-to"
+    ]
+   },
+   "description": "System file: the allocated-to links of items of SYR, under their identifiers (AD §7)."
+  },
+  "used": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string",
+    "pattern": "^[0-9a-f]{12}$"
+   },
+   "description": "Target identifier -> hash of the target when it was used (AD §10: a link to an item that changed after it was used)."
+  },
+  "items": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/item"
+   }
+  }
+ },
+ "$defs": {
+  "id": {
+   "type": "string",
+   "pattern": "^[A-Z2-9]{6}$",
+   "description": "Opaque identifier: six characters from A-Z and 2-9, encoding no kind, place or order (ADA.R7)."
+  },
+  "vocab-kind": {
+   "enum": [
+    "requirement",
+    "parameter",
+    "decision",
+    "context",
+    "issue",
+    "scenario"
+   ]
+  },
+  "vocab-subtype-decision": {
+   "enum": [
+    "architecture",
+    "design",
+    "allocation"
+   ]
+  },
+  "vocab-subtype-context": {
+   "enum": [
+    "operational-scenario",
+    "other"
+   ]
+  },
+  "vocab-subtype-issue": {
+   "enum": [
+    "assumption",
+    "contradiction",
+    "gap"
+   ]
+  },
+  "vocab-type": {
+   "enum": [
+    "functional",
+    "performance",
+    "interface",
+    "operational",
+    "quality",
+    "environmental",
+    "design-constraint",
+    "compliance"
+   ]
+  },
+  "vocab-status": {
+   "enum": [
+    "draft",
+    "candidate",
+    "approved",
+    "baselined",
+    "frozen",
+    "rejected",
+    "superseded"
+   ]
+  },
+  "vocab-verification": {
+   "enum": [
+    "inspection",
+    "analysis",
+    "demonstration",
+    "test"
+   ]
+  },
+  "vocab-role": {
+   "enum": [
+    "text",
+    "requirement-table-row",
+    "parameters-index-row",
+    "open-issue-row",
+    "placed"
+   ]
+  },
+  "vocab-level": {
+   "enum": [
+    "system",
+    "pl",
+    "ps"
+   ]
+  },
+  "vocab-tbx": {
+   "enum": [
+    "TBD",
+    "TBR"
+   ]
+  },
+  "vocab-basis": {
+   "enum": [
+    "stated",
+    "child",
+    "reworded-child",
+    "proposed",
+    "derived",
+    "placed"
+   ],
+   "description": "SYR 4.1 values for the items of SYR; `derived` or `placed` on a requirement at level pl or ps, set by script (AD §7 `basis`, P-5; ADA.R110)."
+  },
+  "quote-anchor": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "passage": {
+     "$ref": "#/$defs/id",
+     "description": "The passage record the quote lies in (AD §6: a passage cited by its identifier; the quote written by script)."
+    },
+    "version": {
+     "type": "string",
+     "minLength": 1
+    },
+    "section": {
+     "type": "string",
+     "pattern": "^(?:[0-9]+(?:\\.[0-9]+)*|[A-Z](?:\\.[0-9]+)*)$"
+    },
+    "exact": {
+     "type": "string",
+     "minLength": 3
+    },
+    "prefix": {
+     "type": "string"
+    },
+    "suffix": {
+     "type": "string"
+    },
+    "role": {
+     "$ref": "#/$defs/vocab-role"
+    }
+   },
+   "required": [
+    "section",
+    "exact",
+    "role"
+   ],
+   "description": "An anchor in the source: a text-quote selector of the passage index (rule quote)."
+  },
+  "placed-anchor": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "ref": {
+     "type": "string",
+     "pattern": "^[^#\\s]+#[^#\\s]+$",
+     "description": "path#section of the pinned copy of the existing design (AD §5)."
+    },
+    "rev": {
+     "type": "string",
+     "pattern": "^[0-9a-f]{7,40}$",
+     "description": "The pinned revision."
+    },
+    "role": {
+     "const": "placed"
+    },
+    "exact": {
+     "type": "string",
+     "minLength": 3
+    },
+    "piece": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "ref",
+    "rev",
+    "role"
+   ],
+   "description": "The anchor of a placed piece of the existing design: path#section at the pinned revision (AD §5)."
+  },
+  "anchor": {
+   "if": {
+    "type": "object",
+    "required": [
+     "ref"
+    ]
+   },
+   "then": {
+    "$ref": "#/$defs/placed-anchor"
+   },
+   "else": {
+    "$ref": "#/$defs/quote-anchor"
+   }
+  },
+  "regref": {
+   "type": "string",
+   "pattern": "^[^#\\s]+#[A-Za-z0-9_]+\\.[A-Za-z0-9_]+(\\.[A-Za-z0-9_]+)?$",
+   "description": "<register list>#<BLOCK>.<REGISTER>[.<FIELD>] (AD §7 HSI; rule regref)."
+  },
+  "item": {
+   "type": "object",
+   "required": [
+    "id",
+    "kind",
+    "text"
+   ],
+   "additionalProperties": false,
+   "properties": {
+    "id": {
+     "$ref": "#/$defs/id"
+    },
+    "iss": {
+     "type": "string",
+     "pattern": "^ISS-[0-9]+$",
+     "description": "Issue items: the issue number (ADA.R54)."
+    },
+    "kind": {
+     "$ref": "#/$defs/vocab-kind"
+    },
+    "subtype": {
+     "description": "decision: architecture, design or allocation; context: operational-scenario or other; issue: assumption, contradiction or gap (vocabulary check)."
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1
+    },
+    "type": {
+     "$ref": "#/$defs/vocab-type"
+    },
+    "basis": {
+     "$ref": "#/$defs/vocab-basis"
+    },
+    "area": {
+     "type": "string",
+     "minLength": 1
+    },
+    "source": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/anchor"
+     },
+     "minItems": 1
+    },
+    "uses": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "minItems": 1,
+     "description": "Link uses: requirement or decision to parameter."
+    },
+    "derives-from": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "minItems": 1,
+     "description": "Link derives-from: requirement or scenario to a system requirement, child, decision or operational scenario; parameter to the item that gives its value (AD §7)."
+    },
+    "realizes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "minItems": 1,
+     "description": "Link realizes: decision or scenario to requirement (AD §7)."
+    },
+    "concerns": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "minItems": 1,
+     "description": "Link concerns: issue to the items it is about, product-tree items included."
+    },
+    "allocated-to": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "minItems": 1,
+     "description": "Link allocated-to: requirement to one or more elements or interfaces of the product tree (AD §7, P-1)."
+    },
+    "governs": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "minItems": 1,
+     "description": "Link governs: decision to the elements, interfaces or items it governs (AD §6, P-1)."
+    },
+    "assumptions": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "description": "The issues of subtype assumption a decision rests on (AD §6)."
+    },
+    "supersedes": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "minItems": 1
+    },
+    "superseded_by": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "minItems": 1
+    },
+    "replaces": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "minItems": 1,
+     "description": "Link replaces: the items this item replaces, superseded, their links moved to it (AD \u00a75 \"Replaced items\"; ADA.R37, ADA.R40, ADA.R118): a reuse candidate merged into it or the same operational scenario."
+    },
+    "held": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true,
+     "minItems": 1,
+     "description": "The draft decisions the item rests on, written by script from its derives-from (AD §7 `held`; ADA.R51)."
+    },
+    "rationale": {
+     "type": "string",
+     "minLength": 1
+    },
+    "status": {
+     "$ref": "#/$defs/vocab-status"
+    },
+    "tbx": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "value": {
+       "$ref": "#/$defs/vocab-tbx"
+      },
+      "issue": {
+       "type": "string",
+       "pattern": "^ISS-[0-9]+$"
+      }
+     },
+     "required": [
+      "value",
+      "issue"
+     ]
+    },
+    "verification": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "method": {
+       "$ref": "#/$defs/vocab-verification"
+      },
+      "detail": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "required": [
+      "method"
+     ],
+     "description": ""
+    },
+    "apply": {
+     "type": "string",
+     "minLength": 1
+    },
+    "value": {
+     "type": "object",
+     "minProperties": 1,
+     "additionalProperties": {
+      "type": [
+       "string",
+       "number"
+      ]
+     },
+     "description": "Parameter: the value per variant (`all` for every variant)."
+    },
+    "unit": {
+     "type": "string",
+     "minLength": 1
+    },
+    "range": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "minimum": {
+       "type": "number"
+      },
+      "maximum": {
+       "type": "number"
+      },
+      "unit": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "required": [
+      "minimum",
+      "maximum",
+      "unit"
+     ],
+     "description": "Parameter: its legal values, where bounded (AD §7 `range`)."
+    },
+    "instance": {
+     "$ref": "#/$defs/id",
+     "description": "Parameter, requirement: the instance element it bears on, where it bears on one instance (AD §7 Instances)."
+    },
+    "clock": {
+     "$ref": "#/$defs/clock"
+    },
+    "budget": {
+     "$ref": "#/$defs/budget"
+    },
+    "question": {
+     "type": "string",
+     "minLength": 1
+    },
+    "criteria": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "options": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/option"
+     }
+    },
+    "choice": {
+     "type": [
+      "string",
+      "array"
+     ]
+    },
+    "consequences": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "confirmation": {
+     "type": "string"
+    },
+    "evidence": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "project_wide": {
+     "type": "boolean"
+    },
+    "summary": {
+     "type": "string",
+     "minLength": 1
+    },
+    "scope": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1,
+     "description": "Scenario: the modules, components or elements in its scope, by key or id."
+    },
+    "trigger": {
+     "type": "string",
+     "minLength": 1
+    },
+    "preconditions": {
+     "type": "string",
+     "minLength": 1
+    },
+    "outcome": {
+     "type": "string",
+     "minLength": 1
+    },
+    "test_case": {
+     "type": "string",
+     "minLength": 1
+    },
+    "steps": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/step"
+     },
+     "minItems": 1
+    },
+    "instances": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/instance-set"
+     },
+     "minItems": 1,
+     "description": "Operational scenario or scenario of functions: the instance sets it runs on (AD §7, P-6 d)."
+    },
+    "answer": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "option": {
+       "type": "string"
+      },
+      "text": {
+       "type": "string"
+      },
+      "file": {
+       "type": "string"
+      },
+      "row": {
+       "type": [
+        "string",
+        "integer"
+       ]
+      }
+     },
+     "description": "Issue: the answer an answers file holds; an answered issue holds nothing (ADA.R51)."
+    },
+    "check": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1,
+     "description": "Issue: the checks whose failures it holds, where it states such a failure (AD §8; ADA.R59, ADA.R60)."
+    },
+    "raised_by": {
+     "type": "string",
+     "minLength": 1
+    },
+    "request": {
+     "type": "string",
+     "pattern": "^[A-Z2-9]{6}$",
+     "description": "Issue of subtype gap: the open request of proposals it stands for, by its `id` in the request file of its `unit` (ADA.R46, one issue per request)."
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    },
+    "title": {
+     "type": "string",
+     "minLength": 1,
+     "description": "A control row of a PL requirement: its short title (AD §4 step 7; ADA.R63)."
+    },
+    "ears": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "pattern",
+      "condition"
+     ],
+     "properties": {
+      "pattern": {
+       "enum": [
+        "event",
+        "state",
+        "unwanted",
+        "optional"
+       ]
+      },
+      "condition": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "description": "A PL requirement in an EARS form with a condition: its pattern and condition, as fields, never parsed from the text (ADA.R63; AD §4 step 7)."
+    },
+    "cycle_bound": {
+     "$ref": "#/$defs/id",
+     "description": "A control row: the parameter that bounds it in cycles (ADA.R63)."
+    }
+   },
+   "description": "An item of a level file: it states no level (the file's header does) and states its status only where it differs (AD §7; decision ADA-05)."
+  },
+  "option": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "minLength": 1
+    },
+    "text": {
+     "type": "string",
+     "minLength": 1
+    },
+    "evaluation": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "evidence": {
+     "type": "string"
+    },
+    "chosen": {
+     "type": "boolean"
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "description": "One option of a decision, its evaluation against the criteria and its evidence anchor (`passage:<id>`, `item:<id>` or a public practice named) (AD §6)."
+  },
+  "step": {
+   "description": "A step of a scenario of functions. At level ps it calls one driver method `<module>.<method>`, a function `<component>.<function>` or a flow by its item, or waits; at level system it names its participant (`element`), the item it performs (`item`) and the interface it crosses (`via`) (AD §7).",
+   "type": "object",
+   "additionalProperties": false,
+   "anyOf": [
+    {
+     "required": [
+      "call"
+     ]
+    },
+    {
+     "required": [
+      "predicate"
+     ]
+    },
+    {
+     "required": [
+      "element",
+      "item"
+     ]
+    }
+   ],
+   "properties": {
+    "id": {
+     "type": "string",
+     "pattern": "^[a-z][a-z0-9_]*$"
+    },
+    "call": {
+     "type": "string",
+     "minLength": 1
+    },
+    "instance": {
+     "type": "string",
+     "minLength": 1
+    },
+    "args": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     }
+    },
+    "guard": {
+     "type": "string",
+     "minLength": 1
+    },
+    "predicate": {
+     "type": "object",
+     "additionalProperties": false,
+     "properties": {
+      "read": {
+       "type": "string",
+       "minLength": 1
+      },
+      "value": {
+       "type": "string"
+      }
+     },
+     "required": [
+      "read"
+     ]
+    },
+    "deadline": {
+     "type": "string"
+    },
+    "on_expiry": {
+     "type": "string"
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    },
+    "element": {
+     "type": "string",
+     "minLength": 1
+    },
+    "item": {
+     "$ref": "#/$defs/id"
+    },
+    "via": {
+     "$ref": "#/$defs/id"
+    }
+   }
+  },
+  "instance-set": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[A-Za-z][A-Za-z0-9_-]*$"
+    },
+    "elements": {
+     "type": "object",
+     "minProperties": 1,
+     "additionalProperties": {
+      "type": "string",
+      "minLength": 1
+     },
+     "description": "Module (key or id of its type element) -> the instance element (id or key) of the set."
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name",
+    "elements"
+   ],
+   "description": "One instance set: its name and, per module, the instance element in it (AD §7 Instances, P-6 d)."
+  },
+  "clock": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[A-Za-z][A-Za-z0-9_]*$"
+    },
+    "source": {
+     "$ref": "#/$defs/id"
+    },
+    "synchronous_with": {
+     "type": "array",
+     "items": {
+      "$ref": "#/$defs/id"
+     },
+     "uniqueItems": true
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "name"
+   ],
+   "description": "The parameter is a clock domain; its value the frequency or period (AD §7 Clocks and resets)."
+  },
+  "budget-value": {
+   "anyOf": [
+    {
+     "type": "number"
+    },
+    {
+     "type": "object",
+     "minProperties": 1,
+     "additionalProperties": {
+      "type": "number"
+     }
+    }
+   ]
+  },
+  "budget": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "quantity": {
+     "type": "string",
+     "minLength": 1
+    },
+    "unit": {
+     "type": "string",
+     "minLength": 1
+    },
+    "limit": {
+     "anyOf": [
+      {
+       "$ref": "#/$defs/budget-value"
+      },
+      {
+       "$ref": "#/$defs/id"
+      }
+     ]
+    },
+    "allocations": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+       "element": {
+        "$ref": "#/$defs/id"
+       },
+       "value": {
+        "$ref": "#/$defs/budget-value"
+       },
+       "derives-from": {
+        "type": "array",
+        "items": {
+         "$ref": "#/$defs/id"
+        },
+        "uniqueItems": true
+       },
+       "note": {
+        "type": "string",
+        "minLength": 1
+       }
+      },
+      "required": [
+       "element",
+       "value"
+      ]
+     }
+    },
+    "note": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "required": [
+    "quantity",
+    "allocations"
+   ],
+   "description": "A budget held as data: quantity, unit, limit, allocation per element (AD §7, D-2 Budgets)."
+  }
+ }
+}

@@ -1,0 +1,194 @@
+# Made-up graph file of the PL level of the thread `widget` (decision ADA-05). No project content.
+thread: widget
+level: pl
+status: draft
+items:
+- id: PLRAAA
+  kind: requirement
+  type: functional
+  basis: derived
+  text: The tone generator shall produce a tone at the step that the processor software sets.
+  allocated-to: [TONEPL]
+  uses: [PARAAA]
+  derives-from: [CHDAAA, DECAAA]
+  verification: {method: test}
+- id: DECPAA
+  kind: decision
+  subtype: design
+  status: draft
+  text: A step change takes effect at the next sample.
+  governs: [TONEPL]
+  realizes: [PLRAAA]
+  question: When does a new tone step take effect?
+  criteria: [continuity, delay]
+  options:
+  - {name: a. Next sample, evaluation: {continuity: phase-continuous, delay: one sample}, evidence: 'item:PLRAAA', chosen: true}
+  - {name: b. Next frame, evaluation: {continuity: phase-continuous, delay: one frame}, evidence: 'item:PLRAAA'}
+  choice: A new step takes effect at the next sample.
+  rationale: The next sample keeps the delay shortest at the same continuity.
+  consequences: [A step change is not aligned to a frame.]
+  confirmation: An assertion of the control rows of the module.
+  summary: For a step change, we chose the next sample over the next frame, accepting no frame alignment.
+- id: PLRAAB
+  kind: requirement
+  type: functional
+  basis: derived
+  text: When the step is written, the tone generator shall apply it at the next sample.
+  verification: {method: test}
+  title: Step applied at the next sample
+  ears: {pattern: event, condition: When the step is written}
+  cycle_bound: PRMCYC
+  allocated-to: [TONEPL]
+  derives-from: [DECPAA, PLRAAA]
+  held: [DECPAA]
+  uses: [PRMCYC]
+- id: PLRAAC
+  kind: requirement
+  type: interface
+  basis: derived
+  text: The tone stream to the left gain stage shall carry one sample in each cycle of the sample clock.
+  verification: {method: test}
+  allocated-to: [TONGNL, TONEPL]
+  derives-from: [CHDAAA]
+- id: PLRAAD
+  kind: requirement
+  type: functional
+  basis: derived
+  text: The left gain stage shall scale its samples by the left gain.
+  verification: {method: test}
+  allocated-to: [GAINLL]
+  instance: GAINLL
+  uses: [PRMGNL]
+  derives-from: [CHDAAC]
+- id: PLRAAE
+  kind: requirement
+  type: functional
+  basis: derived
+  text: The gain stage shall saturate a scaled sample at the sample width.
+  verification: {method: test}
+  allocated-to: [GAINPL]
+  uses: [PRMSWD]
+  derives-from: [REQAAB, DECAAB]
+  held: [DECAAB]
+- id: PLRAAF
+  kind: requirement
+  type: functional
+  basis: placed
+  text: The gain stage shall clear its level register on read.
+  verification: {method: test}
+  allocated-to: [GAINPL]
+  source: [{ref: 'arch/modules/gain.md#limits', rev: a1b2c3d, role: placed}]
+- id: PLRAAG
+  kind: requirement
+  type: functional
+  basis: derived
+  text: While the tone generator drains, it shall hold its output at zero.
+  verification: {method: test}
+  title: Output held at zero while draining
+  ears: {pattern: state, condition: While the tone generator drains}
+  allocated-to: [TONEPL]
+  derives-from: [CHDAAB]
+- id: PLRAAH
+  kind: requirement
+  type: functional
+  basis: derived
+  text: The tone generator shall restart the tone when the sample link returns.
+  verification: {method: test}
+  allocated-to: [TONEPL]
+  derives-from: [DECPAA]
+  held: [DECPAA]
+- id: PLRAAL
+  kind: requirement
+  type: performance
+  basis: derived
+  text: The tone generator and the gain stage together shall delay a sample by no more than the path delay bound.
+  verification: {method: test}
+  allocated-to: [PLFABR]
+  uses: [PRMLAT]
+  derives-from: [REQAAA]
+  budget:
+    quantity: latency
+    unit: cycles
+    limit: PRMLAT
+    allocations:
+    - {element: TONEPL, value: 8}
+    - {element: GAINPL, value: 3}
+- id: ISSPAA
+  kind: issue
+  subtype: gap
+  iss: ISS-22
+  text: Which system requirement does the placed rule of clearing the level on read derive from?
+  concerns: [PLRAAF]
+  check: [derivation]
+  raised_by: check derivation
+- id: ISSPAB
+  kind: issue
+  subtype: gap
+  iss: ISS-23
+  text: Does the tone restart by itself when the sample link returns, or only when the host asks again?
+  concerns: [PLRAAH]
+  raised_by: derive call of the module tone
+- id: ISSPAC
+  kind: issue
+  subtype: gap
+  iss: ISS-24
+  text: Does any software read the identity register of the tone generator?
+  concerns: [HSITNE]
+  raised_by: hsi call
+- id: PRMSWD
+  kind: parameter
+  text: Sample width
+  value: {all: '16'}
+  unit: bit
+  range: {minimum: 8, maximum: 24, unit: bit}
+  derives-from: [DECAAB]
+  held: [DECAAB]
+- id: PRMAXW
+  kind: parameter
+  text: Register bus data width
+  value: {all: '32'}
+  unit: bit
+  derives-from: [DECAAC]
+  held: [DECAAC]
+- id: PRMGNL
+  kind: parameter
+  text: Gain of the left channel
+  value: {all: '3'}
+  unit: step
+  range: {minimum: 0, maximum: 15, unit: step}
+  instance: GAINLL
+  derives-from: [CHDAAC]
+- id: PRMGNR
+  kind: parameter
+  text: Gain of the right channel
+  value: {all: '5'}
+  unit: step
+  range: {minimum: 0, maximum: 15, unit: step}
+  instance: GAINRR
+  derives-from: [CHDAAD]
+- id: PRMERR
+  kind: parameter
+  text: Error bound of the tone
+  value: {all: '1'}
+  unit: LSB
+  derives-from: [PLRAAA]
+- id: PRMEGN
+  kind: parameter
+  text: Error bound of the gain stage
+  value: {all: '2'}
+  unit: LSB
+  derives-from: [PLRAAE]
+  held: [DECAAB]
+- id: PRMLAT
+  kind: parameter
+  text: Path delay bound
+  value: {all: '12'}
+  unit: cycles
+  derives-from: [REQAAA]
+- id: PRMCYC
+  kind: parameter
+  text: Step change delay
+  value: {all: '1'}
+  unit: cycles
+  derives-from: [DECPAA]
+  held: [DECPAA]

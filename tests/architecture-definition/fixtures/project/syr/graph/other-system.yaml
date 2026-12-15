@@ -1,0 +1,6 @@
+# Made-up graph file of another thread, named by the configuration's namespace: its identifiers are taken.
+thread: other
+level: system
+status: draft
+items:
+- {id: OTHAAA, kind: requirement, basis: stated, text: The card shall report its version.}

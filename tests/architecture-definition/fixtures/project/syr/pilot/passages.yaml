@@ -1,0 +1,133 @@
+# Made-up pilot output of SYR in the form WI-025 wrote it (the form the reader pilot reads). No project content.
+source:
+  version: widget-spec v2
+  sha256: 3b1f0c9e8d7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c
+passages:
+- id: PSGAAA
+  n: 1
+  section: '1'
+  block: p
+  text: 'The widget card generates a test tone and passes its samples to a host.'
+  anchor:
+    prefix: ''
+    exact: 'The widget card generates a test tone and passes its samples to a host.'
+- id: PSGAAB
+  n: 2
+  section: '1'
+  block: p
+  text: 'A tone generator in the programmable logic produces the test tone.'
+  anchor:
+    prefix: ''
+    exact: 'A tone generator in the programmable logic produces the test tone.'
+- id: PSGAAC
+  n: 3
+  section: '1'
+  block: p
+  text: 'The processor software sets the tone step through registers of the tone generator.'
+  anchor:
+    prefix: ''
+    exact: 'The processor software sets the tone step through registers of the tone generator.'
+- id: PSGAAD
+  n: 4
+  section: '2'
+  block: p
+  text: 'Two gain stages of one design scale the left and the right channel.'
+  anchor:
+    prefix: ''
+    exact: 'Two gain stages of one design scale the left and the right channel.'
+- id: PSGAAE
+  n: 5
+  section: '2'
+  block: tr
+  text: 'TW-01 | The card shall emit a test tone at the configured step. | test'
+  anchor:
+    prefix: ''
+    exact: 'TW-01 | The card shall emit a test tone at the configured step. | test'
+- id: PSGAAF
+  n: 6
+  section: '2'
+  block: tr
+  text: 'TW-02 | The card shall scale the left and the right channel by their gains. | test'
+  anchor:
+    prefix: ''
+    exact: 'TW-02 | The card shall scale the left and the right channel by their gains. | test'
+- id: PSGAAG
+  n: 7
+  section: '2'
+  block: tr
+  text: 'TW-03 | The processor software shall set the tone step through the register interface. | test'
+  anchor:
+    prefix: ''
+    exact: 'TW-03 | The processor software shall set the tone step through the register interface. | test'
+- id: PSGAAH
+  n: 8
+  section: '3'
+  block: tr
+  text: 'TW-05 | The card shall keep the channel gains across a restart. | demonstration'
+  anchor:
+    prefix: ''
+    exact: 'TW-05 | The card shall keep the channel gains across a restart. | demonstration'
+- id: PSGAAI
+  n: 9
+  section: '3'
+  block: tr
+  text: 'TW-04 | The card shall pass the samples to the host over the sample link. | test'
+  anchor:
+    prefix: ''
+    exact: 'TW-04 | The card shall pass the samples to the host over the sample link. | test'
+- id: PSGAAJ
+  n: 10
+  section: '3'
+  block: tr
+  text: 'TW-06 | The card shall report the channel levels to the host. | test'
+  anchor:
+    prefix: ''
+    exact: 'TW-06 | The card shall report the channel levels to the host. | test'
+- id: PSGAAK
+  n: 11
+  section: '3'
+  block: p
+  text: 'The sample link may be lost while a tone runs.'
+  anchor:
+    prefix: ''
+    exact: 'The sample link may be lost while a tone runs.'
+- id: PSGAAL
+  n: 12
+  section: '3'
+  block: tr
+  text: 'Tone step, coarse | 1024 | -'
+  anchor:
+    prefix: ''
+    exact: 'Tone step, coarse | 1024 | -'
+- id: PSGAAN
+  n: 13
+  section: '3'
+  block: tr
+  text: 'Start bound | 10 | ms'
+  anchor:
+    prefix: ''
+    exact: 'Start bound | 10 | ms'
+- id: PSGAAM
+  n: 14
+  section: '4'
+  block: p
+  text: 'After a restart the gains return to their defaults.'
+  anchor:
+    prefix: ''
+    exact: 'After a restart the gains return to their defaults.'
+- id: PSGAAP
+  n: 15
+  section: '4'
+  block: p
+  text: 'The host starts a test tone, then reads back the level of each channel.'
+  anchor:
+    prefix: ''
+    exact: 'The host starts a test tone, then reads back the level of each channel.'
+- id: PSGAAQ
+  n: 16
+  section: '4'
+  block: p
+  text: 'The sample clock comes from the clock device; the bus clock from the processing system.'
+  anchor:
+    prefix: ''
+    exact: 'The sample clock comes from the clock device; the bus clock from the processing system.'

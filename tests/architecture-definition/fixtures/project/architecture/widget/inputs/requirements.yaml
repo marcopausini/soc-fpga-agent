@@ -1,0 +1,341 @@
+# Input form of the system level, written by `archdef inputs` (reader syr-agent). Never edit.
+thread: widget
+level: system
+status: approved
+source:
+  version: widget-spec v2
+  hash: 3b1f0c9e8d7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c
+units:
+- '1'
+- '2'
+- '3'
+- '4'
+areas:
+- area: tone
+  name: Test tone
+  rows:
+  - id: REQAAA
+    sid: TW-01
+    text: The card shall emit a test tone at the configured step.
+    type: functional
+    verification: test
+    uses:
+    - PARAAA
+    source:
+    - passage: PSGAAE
+      version: widget-spec v2
+      section: '2'
+      exact: emit a test tone at the configured step
+      role: requirement-table-row
+    tree:
+    - id: CHDAAA
+      text: emit a test tone
+      source:
+      - passage: PSGAAE
+        version: widget-spec v2
+        section: '2'
+        exact: emit a test tone
+        role: requirement-table-row
+    - id: CHDAAB
+      text: at the configured step
+      source:
+      - passage: PSGAAE
+        version: widget-spec v2
+        section: '2'
+        exact: at the configured step
+        role: requirement-table-row
+  - id: REQAAC
+    sid: TW-03
+    text: The processor software shall set the tone step through the register interface.
+    type: interface
+    verification: test
+    source:
+    - passage: PSGAAG
+      version: widget-spec v2
+      section: '2'
+      exact: set the tone step through the register interface
+      role: requirement-table-row
+- area: gain
+  name: Channel gain
+  rows:
+  - id: REQAAB
+    sid: TW-02
+    text: The card shall scale the left and the right channel by their gains.
+    type: functional
+    verification: test
+    source:
+    - passage: PSGAAF
+      version: widget-spec v2
+      section: '2'
+      exact: scale the left and the right channel by their gains
+      role: requirement-table-row
+    tree:
+    - id: CHDAAC
+      text: scale the left channel by its gain
+      reworded: The card shall scale the left channel by its gain.
+      reason: The cell names both channels in one clause.
+      source:
+      - passage: PSGAAF
+        version: widget-spec v2
+        section: '2'
+        exact: scale the left
+        role: requirement-table-row
+    - id: CHDAAD
+      text: scale the right channel by its gain
+      reworded: The card shall scale the right channel by its gain.
+      reason: The cell names both channels in one clause.
+      source:
+      - passage: PSGAAF
+        version: widget-spec v2
+        section: '2'
+        exact: the right channel by their gains
+        role: requirement-table-row
+  - id: REQAAE
+    sid: TW-05
+    text: The card shall keep the channel gains across a restart.
+    type: functional
+    verification: demonstration
+    source:
+    - passage: PSGAAH
+      version: widget-spec v2
+      section: '3'
+      exact: keep the channel gains across a restart
+      role: requirement-table-row
+- area: link
+  name: Sample link
+  rows:
+  - id: REQAAD
+    sid: TW-04
+    text: The card shall pass the samples to the host over the sample link.
+    type: interface
+    verification: test
+    source:
+    - passage: PSGAAI
+      version: widget-spec v2
+      section: '3'
+      exact: pass the samples to the host over the sample link
+      role: requirement-table-row
+  - id: REQAAF
+    sid: TW-06
+    text: The card shall report the channel levels to the host.
+    type: functional
+    verification: test
+    status: draft
+    source:
+    - passage: PSGAAJ
+      version: widget-spec v2
+      section: '3'
+      exact: report the channel levels to the host
+      role: requirement-table-row
+    tree:
+    - id: CHDAAE
+      text: report the channel levels
+      source:
+      - passage: PSGAAJ
+        version: widget-spec v2
+        section: '3'
+        exact: report the channel levels
+        role: requirement-table-row
+      children:
+      - id: CHDAAG
+        text: report the left level
+        reworded: The card shall report the level of the left channel.
+        reason: The cell names the levels together.
+        source:
+        - passage: PSGAAJ
+          version: widget-spec v2
+          section: '3'
+          exact: channel levels
+          role: requirement-table-row
+      - id: CHDAAH
+        text: report the right level
+        reworded: The card shall report the level of the right channel.
+        reason: The cell names the levels together.
+        source:
+        - passage: PSGAAJ
+          version: widget-spec v2
+          section: '3'
+          exact: channel levels
+          role: requirement-table-row
+    - id: CHDAAF
+      text: to the host
+      source:
+      - passage: PSGAAJ
+        version: widget-spec v2
+        section: '3'
+        exact: to the host
+        role: requirement-table-row
+  proposals:
+  - id: PRPAAA
+    text: The card shall keep the samples of a tone while the sample link is lost.
+    type: functional
+    verification: test
+    unit: '3'
+    status: approved
+    source:
+    - passage: PSGAAK
+      version: widget-spec v2
+      section: '3'
+      exact: The sample link may be lost while a tone runs.
+      role: text
+  - id: PRPAAB
+    text: The card shall stop the test tone while the sample link is lost.
+    type: functional
+    verification: test
+    unit: '3'
+    status: draft
+    source:
+    - passage: PSGAAK
+      version: widget-spec v2
+      section: '3'
+      exact: The sample link may be lost while a tone runs.
+      role: text
+  - id: PRPAAC
+    text: The card shall raise an alarm to the host when the sample link is lost.
+    type: functional
+    verification: test
+    unit: '3'
+    status: draft
+    source:
+    - passage: PSGAAK
+      version: widget-spec v2
+      section: '3'
+      exact: The sample link may be lost while a tone runs.
+      role: text
+issues:
+- id: RULAAA
+  iss: ISS-3
+  unit: '3'
+  subtype: gap
+  concerns:
+  - REQAAD
+  question: Does the card stop the test tone when the sample link is lost?
+  source:
+  - passage: PSGAAK
+    version: widget-spec v2
+    section: '3'
+    exact: The sample link may be lost
+    role: text
+  answer:
+    text: Yes. The tone stops while the link is lost and restarts when the host asks again.
+    file: syr/issues.md
+    row: ISS-3
+- id: RULAAB
+  iss: ISS-4
+  unit: '4'
+  subtype: contradiction
+  concerns:
+  - REQAAE
+  question: Are the gains kept, or reset to their defaults, after a restart?
+  source:
+  - passage: PSGAAM
+    version: widget-spec v2
+    section: '4'
+    exact: return to their defaults
+    role: text
+  answer:
+    text: Kept. The defaults apply only to a card never configured.
+    file: syr/issues.md
+    row: ISS-4
+parameters:
+- id: PARAAA
+  name: Tone step
+  value: '1024'
+  unit: null
+  source:
+  - passage: PSGAAL
+    version: widget-spec v2
+    section: '3'
+    exact: Tone step | 1024
+    role: parameters-index-row
+- id: PARAAB
+  name: Start bound
+  value: '10'
+  unit: ms
+  source:
+  - passage: PSGAAN
+    version: widget-spec v2
+    section: '3'
+    exact: Start bound | 10 | ms
+    role: parameters-index-row
+passages:
+- id: PSGAAA
+  n: 1
+  section: '1'
+  unit: '1'
+  text: The widget card generates a test tone and passes its samples to a host.
+- id: PSGAAB
+  n: 2
+  section: '1'
+  unit: '1'
+  text: A tone generator in the programmable logic produces the test tone.
+- id: PSGAAC
+  n: 3
+  section: '1'
+  unit: '1'
+  text: The processor software sets the tone step through registers of the tone generator.
+- id: PSGAAD
+  n: 4
+  section: '2'
+  unit: '2'
+  text: Two gain stages of one design scale the left and the right channel.
+- id: PSGAAE
+  n: 5
+  section: '2'
+  unit: '2'
+  text: TW-01 | The card shall emit a test tone at the configured step. | test
+- id: PSGAAF
+  n: 6
+  section: '2'
+  unit: '2'
+  text: TW-02 | The card shall scale the left and the right channel by their gains. | test
+- id: PSGAAG
+  n: 7
+  section: '2'
+  unit: '2'
+  text: TW-03 | The processor software shall set the tone step through the register interface. | test
+- id: PSGAAH
+  n: 8
+  section: '3'
+  unit: '3'
+  text: TW-05 | The card shall keep the channel gains across a restart. | demonstration
+- id: PSGAAI
+  n: 9
+  section: '3'
+  unit: '3'
+  text: TW-04 | The card shall pass the samples to the host over the sample link. | test
+- id: PSGAAJ
+  n: 10
+  section: '3'
+  unit: '3'
+  text: TW-06 | The card shall report the channel levels to the host. | test
+- id: PSGAAK
+  n: 11
+  section: '3'
+  unit: '3'
+  text: The sample link may be lost while a tone runs.
+- id: PSGAAL
+  n: 12
+  section: '3'
+  unit: '3'
+  text: Tone step | 1024 | -
+- id: PSGAAN
+  n: 13
+  section: '3'
+  unit: '3'
+  text: Start bound | 10 | ms
+- id: PSGAAM
+  n: 14
+  section: '4'
+  unit: '4'
+  text: After a restart the gains return to their defaults.
+- id: PSGAAP
+  n: 15
+  section: '4'
+  unit: '4'
+  text: The host starts a test tone, then reads back the level of each channel.
+- id: PSGAAQ
+  n: 16
+  section: '4'
+  unit: '4'
+  text: The sample clock comes from the clock device; the bus clock from the processing system.

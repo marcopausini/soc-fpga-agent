@@ -1,0 +1,12 @@
+# Made-up pilot output of SYR in the form WI-025 wrote it (the form the reader pilot reads). No project content.
+proposals:
+- id: P1
+  passage: PSGAAM
+  exact: After a restart the gains return to their defaults.
+  text: The card shall start with the gains of its last configuration.
+  type: design constraint
+  uses: [Start bound]
+  element: null
+  verification: inspection
+  reason: Only the text states it.
+covered: []

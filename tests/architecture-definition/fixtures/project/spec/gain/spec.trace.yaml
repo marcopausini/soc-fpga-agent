@@ -1,0 +1,86 @@
+module: GAINPL
+ids:
+  m17b100: PLRAAE
+  m379541: GAINRR/base_address
+  m3c2833: PLRAAD
+  m424767: HSIGNL/GAINLL
+  m442ef7: GAINLL/base_address
+  m589729: TONGNL/GAINLL
+  m5cda4b: PRMEGN
+  m603e17: PRMSWD
+  m7e1b37: PRMAXW
+  m7f436e: DECAAB
+  m8c2b84: REQAAB
+  m92aee7: CHDAAA
+  m9f1a87: PRMLTB
+  maa909b: PRMGNR
+  me531b4: PRMGNL
+  me6d658: GNLHST/GAINLL
+  meb780f: PRMSMP
+  mfd0193: CHDAAC
+fields:
+  /identity:
+  - GAINPL
+  - DECAAB
+  /interfaces/0:
+  - GNLHST
+  - GNRXBR
+  - GAINLL
+  - GAINRR
+  /interfaces/1:
+  - HSIGNL
+  - HSIGNR
+  - GAINLL
+  - GAINRR
+  /interfaces/2:
+  - TONGNL
+  - TONGNR
+  - GAINLL
+  - GAINRR
+  - PLRAAC
+  /requirements/0:
+  - PLRAAD
+  /requirements/1:
+  - PLRAAE
+  /clocks/0:
+  - PRMSMP
+  - GAINLL
+  /resets/0:
+  - PLFABR
+  - GAINLL
+  /oracle:
+  - GAINPL
+  - PLRAAE
+  /parameters/0:
+  - PRMSMP
+  /parameters/1:
+  - PRMEGN
+  /parameters/2:
+  - PRMLTB
+  /parameters/3:
+  - PRMAXW
+  /parameters/4:
+  - PRMSWD
+  /parameters/5:
+  - PRMGNL
+  /parameters/6:
+  - PRMGNR
+  /parameters/7:
+  - GAINLL
+  /parameters/8:
+  - GAINRR
+  /registers:
+  - GAINPL
+  - HSIGNL
+  - HSIGNR
+  /testplan:
+  - GAINPL
+left_out:
+- id: PLRAAF
+  reason: 'basis placed: no derives-from to an upstream item'
+held:
+- id: PLRAAF
+  by:
+  - ISSPAA
+information:
+- 'instances: the PLM schema holds no instances section; the instances rendered in the parameters, the requirements and the interfaces'

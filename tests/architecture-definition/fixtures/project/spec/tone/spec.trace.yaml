@@ -1,0 +1,88 @@
+module: TONEPL
+ids:
+  m0a4988: PLRAAA
+  m3dab55: PLRAAB
+  m3f5819: ASMAAA
+  m54bdce: TONGNL/TONEPL
+  m58257b: DECAAA
+  m603e17: PRMSWD
+  m72ed90: TONGNR/TONEPL
+  m7e1b37: PRMAXW
+  m8508bb: DECPAA
+  m92aee7: CHDAAA
+  m9772ad: HSITNE/TONEPL
+  m9f1a87: PRMLTB
+  ma7ebea: PRMBUS
+  ma9f522: CHDAAB
+  mb55f96: PARAAA
+  mbb87aa: PLRAAG
+  me1bba8: PRMERR
+  meb780f: PRMSMP
+  mffa37f: PRMCYC
+fields:
+  /identity:
+  - TONEPL
+  - DECAAA
+  - DECPAA
+  /interfaces/0:
+  - TONGNL
+  - TONEPL
+  - PLRAAC
+  /interfaces/1:
+  - TONGNR
+  - TONEPL
+  /interfaces/2:
+  - HSITNE
+  - TONEPL
+  /requirements/0:
+  - PLRAAA
+  /control/0:
+  - PLRAAB
+  /control/1:
+  - PLRAAG
+  /clocks/0:
+  - PRMSMP
+  - TONEPL
+  /resets/0:
+  - PLFABR
+  - TONEPL
+  /clocks/1:
+  - PRMBUS
+  - TONEPL
+  /resets/1:
+  - PLFABR
+  - TONEPL
+  /oracle:
+  - TONEPL
+  - PLRAAA
+  /parameters/0:
+  - PRMBUS
+  /parameters/1:
+  - PRMSMP
+  /parameters/2:
+  - PRMERR
+  /parameters/3:
+  - PRMLTB
+  /parameters/4:
+  - PRMAXW
+  /parameters/5:
+  - PRMSWD
+  /parameters/6:
+  - PRMCYC
+  /parameters/7:
+  - PARAAA
+  /context/0:
+  - ASMAAA
+  /registers:
+  - TONEPL
+  - HSITNE
+  /testplan:
+  - TONEPL
+left_out:
+- id: PLRAAH
+  reason: reaches no system item and is held by ['ISSPAB']
+held:
+- id: PLRAAH
+  by:
+  - ISSPAB
+information: []

@@ -1,0 +1,542 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "urn:archdef:config",
+ "title": "Project configuration of architecture definition",
+ "description": "Specification §2.4 (ADA.R9): every project fact is a field here; the package holds none (ADA.R10).",
+ "type": "object",
+ "additionalProperties": false,
+ "required": [
+  "method",
+  "thread",
+  "syr",
+  "tree",
+  "regs",
+  "plm_schema",
+  "spec",
+  "existing",
+  "namespace",
+  "issues",
+  "calls",
+  "git",
+  "model",
+  "effort",
+  "bounds",
+  "parallel",
+  "gate"
+ ],
+ "properties": {
+  "method": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "revision",
+    "status"
+   ],
+   "properties": {
+    "revision": {
+     "type": "string",
+     "minLength": 1
+    },
+    "status": {
+     "enum": [
+      "draft",
+      "proposed",
+      "approved"
+     ]
+    }
+   }
+  },
+  "thread": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "name",
+    "units",
+    "modules"
+   ],
+   "properties": {
+    "name": {
+     "type": "string",
+     "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "units": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minItems": 1
+    },
+    "requirements": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "modules": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "key"
+      ],
+      "properties": {
+       "key": {
+        "type": "string",
+        "minLength": 1
+       },
+       "name": {
+        "type": "string",
+        "minLength": 1
+       },
+       "instances": {
+        "type": "array",
+        "items": {
+         "type": "object",
+         "additionalProperties": false,
+         "required": [
+          "name",
+          "role"
+         ],
+         "properties": {
+          "name": {
+           "type": "string",
+           "minLength": 1
+          },
+          "role": {
+           "type": "string",
+           "minLength": 1
+          }
+         }
+        }
+       }
+      }
+     }
+    },
+    "components": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "pl": {
+     "type": "string",
+     "pattern": "^[A-Z2-9]{6}$",
+     "description": "The PL element of the product tree, the parent of a type element the script writes (ADA.R126)."
+    }
+   }
+  },
+  "syr": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "reader",
+    "files"
+   ],
+   "properties": {
+    "reader": {
+     "enum": [
+      "syr-agent",
+      "pilot"
+     ]
+    },
+    "files": {
+     "type": "object",
+     "additionalProperties": {
+      "oneOf": [
+       {
+        "type": "string",
+        "minLength": 1
+       },
+       {
+        "type": "array",
+        "items": {
+         "type": "string",
+         "minLength": 1
+        }
+       }
+      ]
+     }
+    },
+    "answers": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "command": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     },
+     "description": "The command of the syr agent (argv prefix), for `archdef answers G1-proposals`."
+    },
+    "review": {
+     "type": "string",
+     "minLength": 1,
+     "description": "The folder of the syr agent's review files (`proposals-<section>.yaml`, `proposals-<section>.applied.yaml`), relative to the project; read by the input adapter for the proposals stage, the G1 proposals section and `archdef answers G1-proposals` (interface agreement P5, D-12, D-13)."
+    }
+   }
+  },
+  "tree": {
+   "type": "string",
+   "minLength": 1
+  },
+  "regs": {
+   "type": "string",
+   "minLength": 1
+  },
+  "plm_schema": {
+   "type": "string",
+   "minLength": 1
+  },
+  "spec": {
+   "type": "string",
+   "pattern": "\\{module\\}"
+  },
+  "layout": {
+   "type": "object",
+   "additionalProperties": false,
+   "description": "The output tree of the thread (archdef/layout.py): each key a project-relative template with placeholders; a key not given takes its default, the tree of specification §2.3. The G1 proposals file sits in a folder `answers` whose sibling `requests` holds the request files (SYRA.R229).",
+   "properties": {
+    "inputs": {
+     "type": "string",
+     "minLength": 1
+    },
+    "placement": {
+     "type": "string",
+     "minLength": 1
+    },
+    "issues": {
+     "type": "string",
+     "minLength": 1
+    },
+    "ledgers": {
+     "type": "string",
+     "minLength": 1
+    },
+    "requests": {
+     "type": "string",
+     "minLength": 1
+    },
+    "rulings": {
+     "type": "string",
+     "minLength": 1
+    },
+    "check": {
+     "type": "string",
+     "minLength": 1
+    },
+    "gate": {
+     "type": "string",
+     "minLength": 1
+    },
+    "page": {
+     "type": "string",
+     "minLength": 1
+    },
+    "answers": {
+     "type": "string",
+     "minLength": 1
+    },
+    "proposals": {
+     "type": "string",
+     "minLength": 1
+    },
+    "views": {
+     "type": "string",
+     "minLength": 1
+    },
+    "ral": {
+     "type": "string",
+     "minLength": 1
+    },
+    "swc": {
+     "type": "string",
+     "minLength": 1
+    },
+    "compare": {
+     "type": "string",
+     "minLength": 1
+    },
+    "graph_system": {
+     "type": "string",
+     "minLength": 1
+    },
+    "graph_pl": {
+     "type": "string",
+     "minLength": 1
+    },
+    "graph_ps": {
+     "type": "string",
+     "minLength": 1
+    },
+    "graph_tree": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "existing": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "copy": {
+     "type": "string",
+     "minLength": 1
+    },
+    "revision": {
+     "type": "string",
+     "minLength": 1
+    },
+    "sha256": {
+     "type": "string"
+    },
+    "selection": {
+     "type": "string",
+     "minLength": 1
+    },
+    "patterns": {
+     "type": "object",
+     "additionalProperties": true
+    },
+    "exclude": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "pattern",
+       "reason"
+      ],
+      "properties": {
+       "pattern": {
+        "type": "string",
+        "minLength": 1
+       },
+       "reason": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     }
+    },
+    "retired": {
+     "type": "array",
+     "items": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+       "version",
+       "reason"
+      ],
+      "properties": {
+       "version": {
+        "type": "string",
+        "minLength": 1
+       },
+       "reason": {
+        "type": "string",
+        "minLength": 1
+       }
+      }
+     }
+    },
+    "layout": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "namespace": {
+   "type": "object",
+   "additionalProperties": false,
+   "properties": {
+    "files": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "syr": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    },
+    "open_runs": {
+     "type": "array",
+     "items": {
+      "type": "string",
+      "minLength": 1
+     }
+    }
+   }
+  },
+  "issues": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "minLength": 1
+   }
+  },
+  "calls": {
+   "type": "string",
+   "minLength": 1
+  },
+  "git": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "branch",
+    "base"
+   ],
+   "properties": {
+    "branch": {
+     "type": "string",
+     "minLength": 1
+    },
+    "base": {
+     "type": "string",
+     "minLength": 1
+    }
+   }
+  },
+  "model": {
+   "oneOf": [
+    {
+     "type": "string",
+     "minLength": 1
+    },
+    {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minProperties": 1
+    }
+   ]
+  },
+  "effort": {
+   "oneOf": [
+    {
+     "type": "string",
+     "minLength": 1
+    },
+    {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minProperties": 1
+    }
+   ]
+  },
+  "bounds": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "run",
+    "total"
+   ],
+   "properties": {
+    "reply": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "integer",
+       "minimum": 1
+      }
+     }
+    },
+    "timeout": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "number",
+      "exclusiveMinimum": 0
+     }
+    },
+    "run": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "integer",
+      "minimum": 1
+     }
+    },
+    "total": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "spent_before": {
+     "type": "integer",
+     "minimum": 0
+    }
+   }
+  },
+  "parallel": {
+   "type": "integer",
+   "minimum": 1
+  },
+  "gate": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "full_form",
+    "class_threshold"
+   ],
+   "properties": {
+    "full_form": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "class_threshold": {
+     "type": "integer",
+     "minimum": 1
+    },
+    "words": {
+     "type": "integer"
+    },
+    "major_words": {
+     "type": "integer"
+    },
+    "groups": {
+     "type": "integer"
+    },
+    "seed": {
+     "type": "integer"
+    },
+    "sample": {
+     "type": "integer"
+    }
+   }
+  },
+  "explorer": {
+   "type": "array",
+   "items": {
+    "type": "string",
+    "minLength": 1
+   },
+   "description": "The explorer command (argv prefix): `explorer build <inputs> --out <page> --report <report>`."
+  },
+  "stand_in": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string",
+    "minLength": 1
+   }
+  },
+  "seed": {
+   "type": "integer"
+  }
+ }
+}

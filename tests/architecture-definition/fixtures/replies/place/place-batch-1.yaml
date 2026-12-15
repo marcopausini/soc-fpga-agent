@@ -1,0 +1,269 @@
+# Made-up recorded reply of a placement call of the fixture (no project content).
+outcomes:
+- piece: P01
+  outcome: placed
+  kind: context
+  items:
+  - key:p01
+  container: CARDSY
+- piece: P02
+  outcome: placed
+  kind: requirement
+  items:
+  - key:p02
+  container: TONEPL
+  level: pl
+- piece: P03
+  outcome: placed
+  kind: decision
+  items:
+  - key:p03
+  - key:p03r
+  container: PLFABR
+  level: system
+- piece: P04
+  outcome: placed
+  kind: decision
+  items:
+  - key:p04
+  container: GAINPL
+  level: pl
+- piece: P05
+  outcome: held
+  kind: decision
+  items:
+  - key:p05
+  container: TONEPL
+  level: pl
+  cause: a decision with no options, incomplete
+- piece: P06
+  outcome: placed
+  kind: decision
+  items:
+  - key:p06
+  container: TONEPL
+  level: pl
+- piece: P07
+  outcome: placed
+  kind: requirement
+  items:
+  - key:p07
+  container: TONEPL
+  level: pl
+- piece: P08
+  outcome: placed
+  kind: requirement
+  items:
+  - key:p08
+  container: TONEPL
+  level: pl
+- piece: P09
+  outcome: placed
+  kind: requirement
+  items:
+  - key:p09
+  container: TONEPL
+  level: pl
+- piece: P11
+  outcome: placed
+  kind: requirement
+  items:
+  - key:p11
+  container: GAINPL
+  level: pl
+- piece: P12
+  outcome: placed
+  kind: requirement
+  items:
+  - key:p12
+  container: GAINPL
+- piece: P14
+  outcome: placed
+  kind: decision
+  items:
+  - key:p14
+  container: GAINPL
+  level: system
+- piece: P15
+  outcome: placed
+  kind: context
+  items:
+  - key:p15
+  container: PSSOFT
+  level: ps
+- piece: P16
+  outcome: placed
+  kind: context
+  items:
+  - key:p16
+  container: GAINPL
+  level: pl
+- piece: P17
+  outcome: placed
+  kind: scenario
+  items:
+  - key:p17
+  container: FLOWPS
+  level: ps
+- piece: P18
+  outcome: placed
+  kind: scenario
+  items:
+  - key:p18
+  container: FLOWPS
+  level: ps
+- piece: P19
+  outcome: placed
+  kind: requirement
+  items:
+  - key:p19
+  container: RALPSS
+  level: ps
+- piece: P20
+  outcome: placed
+  kind: decision
+  items:
+  - key:p20
+  container: FLOWPS
+  level: ps
+- piece: P21
+  outcome: placed
+  kind: requirement
+  items:
+  - key:p21
+  container: STORPS
+  level: ps
+- piece: P22
+  outcome: placed
+  kind: requirement
+  items:
+  - key:p22
+  container: STORPS
+  level: ps
+items:
+- key: p01
+  kind: context
+  subtype: other
+  text: The card makes a test tone for the host.
+- key: p02
+  level: pl
+  kind: requirement
+  type: functional
+  text: The tone runs at the set step.
+- key: p03
+  level: system
+  kind: decision
+  subtype: design
+  text: Tone in the programmable logic.
+  question: How is it decided (rec 0001)?
+  choice: The programmable logic.
+  realizes:
+  - key:p03r
+- key: p03r
+  kind: requirement
+  type: functional
+  level: system
+  text: The tone is made in the programmable logic.
+  derives-from:
+  - key:p03
+- key: p04
+  level: pl
+  kind: decision
+  subtype: design
+  text: The gain register is cleared on read.
+  question: How is it decided (rec 0002)?
+- key: p05
+  level: pl
+  kind: issue
+  subtype: gap
+  text: The bus clock decision has no options.
+  question: How is it decided (rec 0003)?
+  concerns:
+  - key:p04
+- key: p06
+  level: pl
+  kind: decision
+  subtype: design
+  text: A step change takes effect at the next sample.
+  question: How is it decided (tone step)?
+- key: p07
+  level: pl
+  kind: requirement
+  type: functional
+  text: Driver methods of the tone generator.
+- key: p08
+  level: pl
+  kind: requirement
+  type: functional
+  text: Clocks of the tone generator.
+- key: p09
+  level: pl
+  kind: requirement
+  type: functional
+  text: The drain state holds the output at zero.
+- key: p11
+  level: pl
+  kind: requirement
+  type: functional
+  text: The level register clears on read.
+  replaces:
+  - key:p04
+- key: p12
+  kind: requirement
+  type: functional
+  text: A scaled sample saturates.
+- key: p14
+  level: system
+  kind: decision
+  subtype: design
+  text: One gain stage per channel.
+  question: How is it decided (gain instances)?
+- key: p15
+  level: ps
+  kind: context
+  subtype: operational-scenario
+  text: The host starts a tone and waits until it is stable.
+- key: p16
+  level: pl
+  kind: context
+  subtype: operational-scenario
+  text: The gain stages report their levels.
+- key: p17
+  level: ps
+  kind: scenario
+  text: Set the step, enable, wait for stable.
+  scope:
+  - FLOWPS
+  steps:
+  - id: s1
+    call: tone.set_step
+- key: p18
+  level: ps
+  kind: scenario
+  text: Call the restore of the gains.
+  scope:
+  - FLOWPS
+  steps:
+  - id: s1
+    call: gain.restore
+- key: p19
+  level: ps
+  kind: requirement
+  type: functional
+  text: The tone driver sets the step.
+- key: p20
+  level: ps
+  kind: decision
+  subtype: design
+  text: No loop in a driver method.
+  question: How is it decided (no loop in drivers)?
+- key: p21
+  level: ps
+  kind: requirement
+  type: functional
+  text: The settings are kept in a store.
+- key: p22
+  level: ps
+  kind: requirement
+  type: functional
+  text: Save and load of the settings.
