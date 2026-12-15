@@ -82,3 +82,24 @@ def test_a_level_records_the_premise_of_its_own_doubts_only(fresh, tmp_path):
     raised = {d["question"]: d for d in load_yaml(out / "architecture/widget/gate/g2-doubts.yaml")["raised"]}
     assert "premise" not in raised["Is the made-up element right?"]
     assert set(raised["Is the made-up element right for the PL?"]["premise"]) == {el}
+
+
+# ---------------------------------------------------------------------------------------------- ADA.R109
+
+def test_the_full_form_is_filled_by_entries_and_a_cluster_crossing_the_bound_goes_whole_to_the_consent_list():
+    """ADA.R109 (reading decided by the lead session, CA-12 Q7): the doubts answered one by one are counted as doubts,
+    a cluster its members (CA-13 Q2), and the page shows a cluster as one entry in the form of its lead. The gate fills
+    the full form by entries in rank order, up to the bound of doubts; the first entry that would cross it, a cluster
+    whole, and every entry after it go on the consent list (EXP §4.3: "the first by rank")."""
+    import types
+    from archdef import gate as G
+    from archdef.model import Model
+    ds = [{"number": n, "changes": [], "cause": "agent's note"} for n in range(1, 9)]
+    for d in ds[3:6]:
+        d["cluster"] = "C1"                                     # doubts 4, 5, 6: one entry at rank 4
+    stub = types.SimpleNamespace(g={"full_form": 5})
+    live = G.Gate.rank(stub, Model(), ds)
+    assert [d["number"] for d in live] == list(range(1, 9))
+    assert [d["number"] for d in live if d["form"] == "full"] == [1, 2, 3]
+    stub.g["full_form"] = 6                                     # the cluster fits: answered one by one with its lead
+    assert [d["number"] for d in G.Gate.rank(stub, Model(), ds) if d["form"] == "full"] == [1, 2, 3, 4, 5, 6]

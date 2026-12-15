@@ -511,9 +511,26 @@ class Gate:
         live = [d for d in ds if not d.get("withdrawn")]
         live.sort(key=lambda d: (d["class"] != "major", -d["spread"], d["number"]))
         full = int(self.g.get("full_form") or 20)
+        # ADA.R109 (CA-13, the lead's reading of CA-12 Q7): the bound counts doubts, a cluster its members, and the page
+        # shows a cluster as one entry in the form of its lead. The full form is filled by entries in rank order up to
+        # the bound; the first entry that would cross it, a cluster whole, and every entry after it go on the consent
+        # list (EXP §4.3: "the first by rank").
+        members = {}
+        for d in live:
+            if d.get("cluster"):
+                members.setdefault(d["cluster"], []).append(d)
+        used, open_, done = 0, True, set()
         for r, d in enumerate(live, 1):
             d["rank"] = r
-            d["form"] = "full" if r <= full else "consent"
+        for d in live:
+            if d["number"] in done:
+                continue
+            entry = members.get(d.get("cluster")) or [d]
+            open_ = open_ and used + len(entry) <= full
+            used += len(entry) if open_ else 0
+            for x in entry:
+                x["form"] = "full" if open_ else "consent"
+                done.add(x["number"])
         return live
 
     # ---- prepared edits checked (ADA.R113)
