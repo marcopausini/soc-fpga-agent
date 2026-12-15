@@ -90,3 +90,12 @@ def test_generate_byte_identical_and_equal_to_the_fixture(project, tmp_path, cap
 @pytest.mark.parametrize("cmd", ["gate", "answers"])
 def test_gate_and_answers_name_an_unknown_gate(cmd, capsys, tmp_path):
     assert cli.main([cmd, "G9", "--project", str(tmp_path)]) == 1
+
+
+def test_placed_specification_read_from_existing_layout(tmp_path):
+    """ADA.R65 with §2.4 `existing` ("the layout of module specifications"): the compare stage finds the existing
+    design's `spec.yaml` at `existing.layout` when it is configured, else under `<existing.copy>/spec/<key>/`."""
+    from archdef.levels import placed_spec_path
+    assert placed_spec_path(tmp_path, {"copy": "existing", "layout": "pl/{module}/spec.yaml"}, "m1") == \
+        tmp_path / "pl" / "m1" / "spec.yaml"
+    assert placed_spec_path(tmp_path, {"copy": "existing"}, "m1") == tmp_path / "existing" / "spec" / "m1" / "spec.yaml"

@@ -124,6 +124,14 @@ def snapshot_of(cfg, store):
     return snap
 
 
+def placed_spec_path(project, ex, key):
+    """The existing design's `spec.yaml` of a module: `existing.layout` (§2.4, "the layout of module
+    specifications"), a project-relative pattern with `{module}`, else `<existing.copy>/spec/<key>/spec.yaml`."""
+    if ex.get("layout"):
+        return project / ex["layout"].format(module=key)
+    return project / ex["copy"] / "spec" / key / "spec.yaml"
+
+
 class Paths:
     """The files of the model of the thread, read under `--out` where written there, else in the project. At the PL
     and PS levels the system level and the input form are read from the snapshot of G1 (ADA.R43)."""
@@ -739,7 +747,8 @@ class Level:
         return {}
 
     def compare_stage(self, mg, m):
-        """ADA.R65: one call per module with a placed specification (`existing.copy`/spec/<key>/spec.yaml), its reply
+        """ADA.R65: one call per module with a placed specification (`placed_spec_path`: `existing.layout`, else
+        `existing.copy`/spec/<key>/spec.yaml), its reply
         merged; then `assemble`, `check`, `spec` once more and the losses counted, a loss fixed only where the
         regenerated `spec.yaml` holds it (`compare.count`), written to `compare/losses.yaml`."""
         from archdef import compare as CMP
@@ -747,8 +756,8 @@ class Level:
         ex = self.cfg.get("existing") or {}
         mods = []
         for e in m.tree.elements():
-            if m.tree.is_pl_module(e) and ex.get("copy"):
-                placed = self.store.project / ex["copy"] / "spec" / e["key"] / "spec.yaml"
+            if m.tree.is_pl_module(e) and (ex.get("copy") or ex.get("layout")):
+                placed = placed_spec_path(self.store.project, ex, e["key"])
                 gen = self.paths.eff(spec_dir(self.cfg, e["key"]) + "/spec.yaml")
                 if placed.is_file() and gen is not None:
                     mods.append((e["key"], placed, gen))
