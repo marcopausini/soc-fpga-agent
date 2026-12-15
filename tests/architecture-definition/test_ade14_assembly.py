@@ -329,6 +329,52 @@ def test_type_and_instance_elements_written_from_the_configuration(fx, tmp_path)
     assert [f for f in fails if any(n in str(f) for n in new)] == [], "no tree-form failure on an element written"
 
 
+def test_an_element_of_the_tree_with_an_instance_key_is_that_instance_element(fx, tmp_path):
+    """CA-3 defect 2: the project's tree already holds an element with the key of an instance (without `instance-of`):
+    the prepare stage takes it as the instance element, links it `instance-of` the type element (a field added by
+    identifier: the approved file unchanged) and names it in its summary; no second element with the key."""
+    cfg = load_yaml(FIX / "architecture/config.yaml")
+    approved = copy.deepcopy(fx.tree)
+    approved["items"].append({"id": "GAINLX", "kind": "element", "name": "Gain stage, left", "level": "pl",
+                              "key": "gain_l", "origin": "developed", "owner": "PLA", "parent": "PLFABR"})
+    adds = copy.deepcopy(fx.adds)
+    adds["items"] = [i for i in adds["items"] if i["id"] not in ("GAINLL", "GAINRR")]
+    tree = Tree(approved, [adds])
+    adopted = []
+    out, new = A.write_instances(cfg, tree, adds, I.Drawer(7, set(tree.by)), adopted)
+    assert adopted == ["GAINLX"] and len(new) == 1
+    assert out["fields"]["GAINLX"] == {"instance-of": "GAINPL", "role": "left channel"}
+    assert schema_errors(out, "tree-additions") == []
+    t = Tree(approved, [out])
+    assert sorted((e["key"], e["id"] == "GAINLX") for e in t.instances_of("GAINPL")) == [
+        ("gain_l", True), ("gain_r", False)]
+    assert [i for i in t.items if i.get("key") == "gain_l"] == [t.by["GAINLX"]]
+    from archdef.checks import rules as R
+    fx.tree, fx.adds = approved, out
+    fails = R.check_tree_form(fx.inputs(tmp_path))
+    assert not [f for f in fails if "gain_l" in str(f) or "GAINLX" in str(f)], fails
+    # the system level's prepare stage does it and reports it in its summary
+    from types import SimpleNamespace
+    import yaml
+    from archdef import levels as L
+    (tmp_path / "syr").mkdir(exist_ok=True)
+    (tmp_path / cfg["tree"]).write_text(yaml.safe_dump(approved, sort_keys=False))
+    lv = SimpleNamespace(level="system", cfg=cfg, store=SimpleNamespace(project=tmp_path))
+    mg = SimpleNamespace(tree=copy.deepcopy(adds), drawer=I.Drawer(7, set(tree.by)))
+    r = L.Level.prepare(lv, mg)
+    assert r["elements of the tree used as instance elements"] == ["GAINLX"] and len(r["instance elements written"]) == 1
+    assert mg.tree["fields"]["GAINLX"]["instance-of"] == "GAINPL"
+
+
+def test_two_elements_with_one_key_refused_by_tree_form(fx, tmp_path):
+    from archdef.checks import rules as R
+    fx.adds = copy.deepcopy(fx.adds)
+    fx.adds["items"].append({"id": "GAINLZ", "kind": "element", "name": "Gain stage, left again", "level": "pl",
+                             "key": "gain_l", "origin": "developed", "owner": "PLA", "parent": "PLFABR"})
+    fails = [m for _, m in R.check_tree_form(fx.inputs(tmp_path)) if "key gain_l" in m]
+    assert fails and "GAINLL" in fails[0] and "GAINLZ" in fails[0], fails
+
+
 def test_type_element_written_where_the_tree_lacks_it(fx):
     cfg = copy.deepcopy(load_yaml(FIX / "architecture/config.yaml"))
     cfg["thread"]["modules"].append({"key": "mixer", "name": "Mixer", "instances": [{"name": "mix_a", "role": "first"}]})

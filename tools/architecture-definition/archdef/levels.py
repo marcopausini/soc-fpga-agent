@@ -496,8 +496,9 @@ class Level:
             from archdef.tree import Tree
             approved = load_yaml(self.store.project / self.cfg["tree"]) or {}
             tree = Tree(approved, [mg.tree])
-            mg.tree, new = A.write_instances(self.cfg, tree, mg.tree, mg.drawer)        # ADA.R126
-            return {"instance elements written": new}
+            adopted = []
+            mg.tree, new = A.write_instances(self.cfg, tree, mg.tree, mg.drawer, adopted)   # ADA.R126
+            return {"instance elements written": new, "elements of the tree used as instance elements": adopted}
         snap = snapshot_of(self.cfg, self.store)                                         # ADA.R43
         self.run_folder.data["snapshot"] = snap
         self.run_folder.save()

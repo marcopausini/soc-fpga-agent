@@ -229,10 +229,15 @@ class IssueNumbers:
 
 
 # ---------------------------------------------------------------- ADA.R126
-def write_instances(cfg, tree, additions, drawer):
+def write_instances(cfg, tree, additions, drawer, adopted=None):
     """Writes into the thread's tree additions, for each module of `thread` with instances, its type element (where
     the tree lacks it) and one instance element per instance not yet there, with its name and role, linked
-    `instance-of` to the type element. -> (additions, [new ids])."""
+    `instance-of` to the type element. -> (additions, [new ids]).
+
+    An element of the tree that already holds the key of an instance (an element of the approved file, or of the
+    additions, without `instance-of`) is that instance element: it is linked `instance-of` to the type element (a
+    field added by identifier for an element of the approved file, ADA.R5), its role added where it has none, and its
+    identifier appended to `adopted` (CA-3 of WI-033: a project tree that names the instances before this process)."""
     from archdef.tree import Tree
     add = copy.deepcopy(additions) or {}
     add.setdefault("thread", (cfg.get("thread") or {}).get("name"))
@@ -257,6 +262,20 @@ def write_instances(cfg, tree, additions, drawer):
         have = {i.get("key") for i in t.instances_of(typ["id"])}
         for inst in mod["instances"]:
             if inst["name"] in have:
+                continue
+            old = t.by_key.get(inst["name"])
+            if old is not None and old.get("kind") == "element" and not old.get("instance-of") \
+                    and old.get("id") != typ["id"]:
+                link = {"instance-of": typ["id"]}
+                if inst.get("role") and not old.get("role"):
+                    link["role"] = inst["role"]
+                mine = next((i for i in items if i.get("id") == old["id"]), None)
+                if mine is not None:
+                    mine.update(link)
+                else:
+                    add.setdefault("fields", {}).setdefault(old["id"], {}).update(link)
+                if adopted is not None:
+                    adopted.append(old["id"])
                 continue
             e = {"id": drawer.draw(), "kind": "element", "name": f"{typ.get('name')}, {inst['name']}", "level": "pl",
                  "key": inst["name"], "origin": "developed", "owner": "PLA", "parent": typ.get("parent"),
