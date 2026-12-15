@@ -1,12 +1,16 @@
 [project]
 name = "archdef"
 version = "0.1.0"
-description = "Driver of architecture definition (SYA, PLR, PLA, SWR, SWA) of the SoC-FPGA agent: checks, generators, comparison (part 1 of I3a)"
+description = "Driver of architecture definition (SYA, PLR, PLA, SWR, SWA) of the SoC-FPGA agent: calls, placement, levels, checks, generators, gates, answers, comparison"
 requires-python = "==3.12.*"
 dependencies = [
     "jsonschema==4.26.0",
     "pyyaml==6.0.4",
+    "syr",
 ]
+
+[tool.uv.sources]
+syr = { path = "../syr", editable = true }
 
 [project.scripts]
 archdef = "archdef.cli:main"

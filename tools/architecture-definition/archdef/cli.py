@@ -28,7 +28,7 @@ from archdef.generate import listings, spec as S, views as V
 from archdef.model import Model
 from archdef.store import Store
 
-PART2 = ("config", "inputs", "place", "run", "gate", "answers")
+PART2 = ("place", "run", "gate", "answers")
 
 
 def config(project):
@@ -47,7 +47,7 @@ def project_files(project, cfg):
     root, th = Path(project), thread(cfg)
     graphs = [root / f"syr/graph/{th}-{lv}.yaml" for lv in ("system", "pl", "ps")]
     adds = root / f"syr/graph/{th}-tree.yaml"
-    inputs = sorted((root / f"architecture/{th}/inputs").glob("*.yaml"))
+    inputs = sorted(p for p in (root / f"architecture/{th}/inputs").glob("*.yaml") if p.name != "manifest.yaml")
     return ([g for g in graphs if g.is_file()], inputs, root / cfg["tree"] if cfg.get("tree") else None,
             [adds] if adds.is_file() else [])
 
@@ -151,6 +151,29 @@ def cmd_compare(a):
     return OK
 
 
+def cmd_config(a):
+    from archdef import config as CF
+    if not a.check:
+        raise Stop("archdef config: give --check")
+    cfg = CF.require(a.project, a.out)
+    print(f"configuration of {cfg.thread}: valid; paths exist; inputs unchanged; call records outside the work tree")
+    return OK
+
+
+def cmd_inputs(a):
+    from archdef import config as CF, inputs as IN
+    cfg = CF.Config(a.project, CF.load(a.project), a.out)
+    fails = [f for f in CF.check(cfg) if not f.startswith("input ")]   # the SYR files are read again here
+    if fails:
+        raise Stop("configuration check failed (ADA.R11, ADA.R8):\n  " + "\n  ".join(fails))
+    store = Store(a.project, cfg, a.out)
+    form, paths = IN.run(cfg, store, project_run=a.out is None and not a.evaluation)
+    n = sum(len(x["rows"]) for x in form["areas"])
+    print(f"wrote the input form: {n} stated requirements, {len(form['issues'])} issues, "
+          f"{len(form['parameters'])} parameters, {len(form['passages'])} passage records (reader {cfg['syr']['reader']})")
+    return OK
+
+
 def parser():
     ap = argparse.ArgumentParser(prog="archdef", description="Architecture definition of the SoC-FPGA agent")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -172,6 +195,14 @@ def parser():
     c.add_argument("--pointer-document", nargs="+", default=[])
     c.add_argument("--only", nargs="+", default=[])
     c.add_argument("--out")
+    g = sub.add_parser("inputs")
+    g.add_argument("--project", default=".")
+    g.add_argument("--out")
+    g.add_argument("--evaluation", action="store_true", help="evaluation mode in place (tests): no gating")
+    g = sub.add_parser("config")
+    g.add_argument("--check", action="store_true")
+    g.add_argument("--project", default=".")
+    g.add_argument("--out")
     for name in ("generate", "compare"):
         g = sub.add_parser(name)
         g.add_argument("--project", required=True)
@@ -187,7 +218,7 @@ def main(argv=None):
     try:
         if a.cmd in PART2:
             raise Stop(f"archdef {a.cmd}: not built yet (part 2 of increment I3a)")
-        return {"check": cmd_check, "generate": cmd_generate, "compare": cmd_compare}[a.cmd](a)
+        return {"config": cmd_config, "inputs": cmd_inputs, "check": cmd_check, "generate": cmd_generate, "compare": cmd_compare}[a.cmd](a)
     except Stop as e:
         print(f"archdef {a.cmd}: {e}", file=sys.stderr)
         return e.code

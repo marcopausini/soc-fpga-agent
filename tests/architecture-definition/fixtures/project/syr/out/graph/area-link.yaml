@@ -1,0 +1,66 @@
+# Made-up output of the syr agent for the fixture (form of SYRA §2.2, §2.4). No project content.
+header:
+  source:
+    version: widget-spec v2
+    sha256: 3b1f0c9e8d7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c
+  level: system
+  status: approved
+  area:
+    id: link
+    name: Sample link
+rows:
+- id: REQAAD
+  sid: TW-04
+  text: The card shall pass the samples to the host over the sample link.
+  type: interface
+  verification: test
+  source:
+  - section: '3'
+    exact: pass the samples to the host over the sample link
+    prefix: 'TW-04 | The card shall '
+    role: requirement-table-row
+- id: REQAAF
+  sid: TW-06
+  text: The card shall report the channel levels to the host.
+  type: functional
+  verification: test
+  status: draft
+  source:
+  - section: '3'
+    exact: report the channel levels to the host
+    prefix: 'TW-06 | The card shall '
+    role: requirement-table-row
+  tree:
+  - id: CHDAAE
+    text: report the channel levels
+    source:
+    - section: '3'
+      exact: report the channel levels
+      prefix: 'TW-06 | The card shall '
+      role: requirement-table-row
+    children:
+    - id: CHDAAG
+      text: report the left level
+      reworded: The card shall report the level of the left channel.
+      reason: The cell names the levels together.
+      source:
+      - section: '3'
+        exact: channel levels
+        prefix: 'e card shall report the '
+        role: requirement-table-row
+    - id: CHDAAH
+      text: report the right level
+      reworded: The card shall report the level of the right channel.
+      reason: The cell names the levels together.
+      source:
+      - section: '3'
+        exact: channel levels
+        prefix: 'e card shall report the '
+        role: requirement-table-row
+  - id: CHDAAF
+    text: to the host
+    source:
+    - section: '3'
+      exact: to the host
+      prefix: 'port the channel levels '
+      role: requirement-table-row

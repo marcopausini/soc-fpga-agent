@@ -87,7 +87,7 @@ def test_generate_byte_identical_and_equal_to_the_fixture(project, tmp_path, cap
         assert (out1 / f).read_bytes() == (FIX / f).read_bytes(), f"the fixture holds the generated {f}"
 
 
-@pytest.mark.parametrize("cmd", ["config", "inputs", "place", "run", "gate", "answers"])
+@pytest.mark.parametrize("cmd", ["place", "run", "gate", "answers"])
 def test_commands_of_part_2_stop_with_exit_1(cmd, capsys):
     assert cli.main([cmd]) == 1
     assert "part 2" in capsys.readouterr().err

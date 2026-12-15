@@ -1,0 +1,19 @@
+# Made-up pilot output of SYR for the fixture (the form the reader pilot reads). No project content.
+findings:
+- id: RULAAA
+  iss: ISS-3
+  kind: check
+  subtype: gap
+  rows:
+  - REQAAD
+  question: Does the card stop the test tone when the sample link is lost?
+  options:
+  - key: a
+    text: Yes. The tone stops while the link is lost and restarts when the host asks again.
+  - key: b
+    text: Another answer.
+  recommendation: a
+  source:
+  - section: '3'
+    exact: The sample link may be lost
+    role: text

@@ -1,0 +1,20 @@
+# Made-up pilot output of SYR for the fixture (the form the reader pilot reads). No project content.
+findings:
+- id: RULAAB
+  iss: ISS-4
+  kind: check
+  subtype: contradiction
+  rows:
+  - REQAAE
+  question: Are the gains kept, or reset to their defaults, after a restart?
+  options:
+  - key: a
+    text: Kept. The defaults apply only to a card never configured.
+  - key: b
+    text: Another answer.
+  recommendation: a
+  source:
+  - section: '4'
+    exact: return to their defaults
+    prefix: 'ter a restart the gains '
+    role: text

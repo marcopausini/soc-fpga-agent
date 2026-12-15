@@ -1,0 +1,48 @@
+# Made-up output of the syr agent for the fixture (form of SYRA §2.2, §2.4). No project content.
+header:
+  source:
+    version: widget-spec v2
+    sha256: 3b1f0c9e8d7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c
+  level: system
+  status: approved
+  area:
+    id: tone
+    name: Test tone
+rows:
+- id: REQAAA
+  sid: TW-01
+  text: The card shall emit a test tone at the configured step.
+  type: functional
+  verification: test
+  uses:
+  - PARAAA
+  source:
+  - section: '2'
+    exact: emit a test tone at the configured step
+    prefix: 'TW-01 | The card shall '
+    role: requirement-table-row
+  tree:
+  - id: CHDAAA
+    text: emit a test tone
+    source:
+    - section: '2'
+      exact: emit a test tone
+      prefix: 'TW-01 | The card shall '
+      role: requirement-table-row
+  - id: CHDAAB
+    text: at the configured step
+    source:
+    - section: '2'
+      exact: at the configured step
+      prefix: ' shall emit a test tone '
+      role: requirement-table-row
+- id: REQAAC
+  sid: TW-03
+  text: The processor software shall set the tone step through the register interface.
+  type: interface
+  verification: test
+  source:
+  - section: '2'
+    exact: set the tone step through the register interface
+    prefix: 'rocessor software shall '
+    role: requirement-table-row

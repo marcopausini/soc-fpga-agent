@@ -1,0 +1,110 @@
+# Made-up pilot output of SYR for the fixture (the form the reader pilot reads). No project content.
+areas:
+- area: tone
+  name: Test tone
+  units:
+  - '2'
+  rows:
+  - id: REQAAA
+    sid: TW-01
+    text: The card shall emit a test tone at the configured step.
+    status: approved
+    tree:
+    - id: CHDAAA
+      text: emit a test tone
+      source:
+      - section: '2'
+        exact: emit a test tone
+        prefix: 'TW-01 | The card shall '
+        role: requirement-table-row
+    - id: CHDAAB
+      text: at the configured step
+      source:
+      - section: '2'
+        exact: at the configured step
+        prefix: ' shall emit a test tone '
+        role: requirement-table-row
+  - id: REQAAC
+    sid: TW-03
+    text: The processor software shall set the tone step through the register interface.
+    status: approved
+- area: gain
+  name: Channel gain
+  units:
+  - '2'
+  - '3'
+  rows:
+  - id: REQAAB
+    sid: TW-02
+    text: The card shall scale the left and the right channel by their gains.
+    status: approved
+    tree:
+    - id: CHDAAC
+      text: scale the left channel by its gain
+      reworded: The card shall scale the left channel by its gain.
+      reason: The cell names both channels in one clause.
+      source:
+      - section: '2'
+        exact: scale the left
+        prefix: 'TW-02 | The card shall '
+        role: requirement-table-row
+    - id: CHDAAD
+      text: scale the right channel by its gain
+      reworded: The card shall scale the right channel by its gain.
+      reason: The cell names both channels in one clause.
+      source:
+      - section: '2'
+        exact: the right channel by their gains
+        prefix: 'hall scale the left and '
+        role: requirement-table-row
+  - id: REQAAE
+    sid: TW-05
+    text: The card shall keep the channel gains across a restart.
+    status: approved
+- area: link
+  name: Sample link
+  units:
+  - '3'
+  rows:
+  - id: REQAAD
+    sid: TW-04
+    text: The card shall pass the samples to the host over the sample link.
+    status: approved
+  - id: REQAAF
+    sid: TW-06
+    text: The card shall report the channel levels to the host.
+    status: draft
+    tree:
+    - id: CHDAAE
+      text: report the channel levels
+      source:
+      - section: '3'
+        exact: report the channel levels
+        prefix: 'TW-06 | The card shall '
+        role: requirement-table-row
+      children:
+      - id: CHDAAG
+        text: report the left level
+        reworded: The card shall report the level of the left channel.
+        reason: The cell names the levels together.
+        source:
+        - section: '3'
+          exact: channel levels
+          prefix: 'e card shall report the '
+          role: requirement-table-row
+      - id: CHDAAH
+        text: report the right level
+        reworded: The card shall report the level of the right channel.
+        reason: The cell names the levels together.
+        source:
+        - section: '3'
+          exact: channel levels
+          prefix: 'e card shall report the '
+          role: requirement-table-row
+    - id: CHDAAF
+      text: to the host
+      source:
+      - section: '3'
+        exact: to the host
+        prefix: 'port the channel levels '
+        role: requirement-table-row
