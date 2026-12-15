@@ -134,8 +134,10 @@ def proposals(level, mg, m):
     elif (cfg.get("syr") or {}).get("review"):
         for f in files:
             p = level.store.project / cfg["syr"]["review"] / f"proposals-{f.stem}.yaml"
-            if p.is_file():
-                answers[f.stem] = {r.get("id"): r for r in (load_yaml(p) or {}).get("requests") or []}
+            if p.is_file():                  # syr's form: `requests: [{id, need, passages, answer}]`
+                answers[f.stem] = {r.get("id"): {**r, **((r.get("answer") or {}) if isinstance(r.get("answer"), dict)
+                                                        else {})}
+                                   for r in (load_yaml(p) or {}).get("requests") or []}
     allocated, held = 0, {}
     for f in files:
         doc = load_yaml(f)

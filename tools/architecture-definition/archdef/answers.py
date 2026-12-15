@@ -268,7 +268,8 @@ class Answers:
             elif k == "keep":
                 iss = [i for i in d.get("changes", []) + d.get("context", []) if (m.by.get(i) or {}).get("kind") == "issue"]
                 for i in iss:
-                    self.apply_change(mgs, i, {"answer": a})
+                    self.apply_change(mgs, i, {"answer": {"text": a, "file": self.base + f"answers/{self.gate}.md",
+                                                          "row": n}})
                     if m.by[i].get("iss"):
                         answer_issue_row(self.store, self.cfg, m.by[i]["iss"], a)
                 row.update(applied="answer", changed=iss)
@@ -531,8 +532,10 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
             for rid, (uu, req) in sorted(reqs.items()):
                 if uu != u:
                     continue
-                a = got.get(rid) or {}
+                a = (got.get(rid) or {}).get("answer") or {}         # syr: {proposals} | {covered_by: {id, sid}} | {none}
                 props = list(a.get("proposals") or req.get("proposals") or [])
+                cov = a.get("covered_by")
+                cov = cov.get("id") if isinstance(cov, dict) else cov
                 _, iss = mg.find(issues[rid]["id"]) if rid in issues else (None, None)
                 for p in props:
                     if status.get(p) == "rejected":
@@ -540,12 +543,12 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
                         mg.levels["system"]["allocated"] = [x for x in al if x["id"] != p]
                 if props and all(status.get(p) == "approved" for p in props):
                     ans = f"Answered at G1: proposals {', '.join(props)} approved."
-                elif a.get("covered_by") and a["covered_by"] in live:
-                    ans = f"Answered at G1: covered by the live stated row {a['covered_by']}."
+                elif cov and cov in live:
+                    ans = f"Answered at G1: covered by the live stated row {cov}."
                 else:
                     ans = None
                 if ans and iss is not None:
-                    iss["answer"] = ans
+                    iss["answer"] = {"text": ans, "file": rel}
                     answer_issue_row(store, cfg, iss.get("iss"), ans)
                     released.append(rid)
                     rows.append({"answer": ans, "applied": "answer", "changed": [iss["id"]]})
@@ -556,7 +559,8 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
                     iss["syr_issue"] = sorted(set(cite))
                     if "(syr issue" not in iss.get("text", ""):
                         iss["text"] = f"{iss['text']} (syr issue {', '.join(sorted(set(cite)))})"
-                why = ("answered none: " + str(a.get("none"))) if a.get("none") else (
+                none = a.get("none")
+                why = ("answered none: " + str(none.get("reason") if isinstance(none, dict) else none)) if none else (
                     "a proposal stays draft" if props else "no proposal approved")
                 rows.append({"answer": f"Request {rid} left open: {why}.", "applied": "answer"})
         mg.write()

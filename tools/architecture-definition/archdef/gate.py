@@ -49,6 +49,11 @@ GROUP = {"element": "elements", "external": "elements", "interface": "elements",
 ID = re.compile(r"\b[A-Z2-9]{6}\b")
 
 
+def answer_text(it):
+    a = it.get("answer")
+    return a.get("text") if isinstance(a, dict) else a
+
+
 def norm_gate(g):
     g = str(g).lower()
     if g not in GATES:
@@ -100,8 +105,10 @@ def proposals_template(cfg, store, units):
         qs = sorted(q.get("questions") or [], key=lambda x: (x.get("id") == "Q0", x.get("id")))
         for x in qs:
             opts = "; ".join(f"{o.get('letter') or o.get('key')} {o.get('text')}" for o in x.get("options") or [])
-            L.append(f"### {u} {x.get('id')}: {collapse(x.get('doubt') or x.get('question') or '')} "
-                     f"[{opts}; recommended {x.get('recommendation')}]")
+            rec = f"; recommended {x['recommendation']}" if x.get("recommendation") else ""
+            tag = " (answers no request)" if x.get("answers_no_request") else ""
+            L.append(f"### {u} {x.get('id')}: {collapse(x.get('doubt') or x.get('question') or '')}{tag} "
+                     f"[{opts}{rec}]")
         L.append("")
     return "\n".join(L).rstrip() + "\n", secs
 
@@ -162,8 +169,16 @@ def apply_edit(m, edit, level):
     for name, doc, form in m.files:
         (graphs if form == "graph" else inputs).append((name, copy.deepcopy(doc)))
     adds = copy.deepcopy(m.tree.additions)
+    sysdoc = next((d for n, d in graphs if d.get("level") == "system"), None)
+    syr = {i.get("id") for i in m.items if i.get("_syr")}
     for ch in edit.get("changes") or []:
         done = False
+        if ch["id"] in syr and sysdoc is not None:                # an item of SYR: its allocation only (AD §7)
+            al = sysdoc.setdefault("allocated", [])
+            al[:] = [x for x in al if x.get("id") != ch["id"]]
+            if "allocated-to" in (ch.get("set") or {}):
+                al.append({"id": ch["id"], "allocated-to": list(ch["set"]["allocated-to"])})
+            continue
         for _, doc in graphs:
             for it in doc.get("items") or []:
                 if it.get("id") == ch["id"]:
@@ -238,8 +253,9 @@ class Gate:
                     "options": [{"name": "a", "text": "Keep the requests open; their items stay held."},
                                 {"name": "b", "text": "Close the requests; their items are released as they are."}],
                     "edits": [{"option": "a", "changes": []},
-                              {"option": "b", "changes": [{"id": it["id"], "set": {
-                                  "answer": "Closed at G1 by the project authority."}} for it in its]}],
+                              {"option": "b", "changes": [{"id": it["id"], "set": {"answer": {
+                                  "text": "Closed at G1 by the project authority.",
+                                  "file": self.base + "answers/g1.md"}}} for it in its]}],
                     "recommendation": "a", "reason": "No proposal approved at G1 answers these requests yet.",
                     "raised_by": "gate"})
         return doc, raised
@@ -293,7 +309,7 @@ class Gate:
     def consolidate(self, m, ds, stale):
         from archdef.levels import forms_text, task_text
         task, kinds = task_text("consolidate")
-        rulings = [{"issue": i.get("iss") or i.get("id"), "text": i.get("text"), "answer": i.get("answer")}
+        rulings = [{"issue": i.get("iss") or i.get("id"), "text": i.get("text"), "answer": answer_text(i)}
                    for i in m.items if i.get("kind") == "issue" and i.get("answer")]
         issues = [{"id": i["id"], "text": i.get("text")} for i in m.open_issues()]
         params = [{"id": i["id"], "name": i.get("name"), "text": i.get("text")} for i in m.of_kind("parameter")]
@@ -361,7 +377,8 @@ class Gate:
                         if it is None:
                             continue
                         if kind == "issues":
-                            it["answer"] = f"Merged into the issue {keep} at {self.gate.upper()} (same question)."
+                            it["answer"] = {"text": f"Merged into the issue {keep} at {self.gate.upper()} (same question).",
+                                            "file": self.base + f"gate/{self.gate}-doubts.yaml"}
                         else:
                             it["status"] = "superseded"
                             it["superseded-by"] = keep
@@ -407,7 +424,7 @@ class Gate:
         for i in m.items:
             if i.get("kind") == "issue" and i.get("answer") and ids & set(i.get("concerns") or []):
                 out.append({"gate": "SYR" if i.get("_syr") else self.gate.upper(), "row": i.get("iss") or i["id"],
-                            "text": i["answer"]})
+                            "text": answer_text(i)})
         return out
 
     def rank(self, m, ds):
