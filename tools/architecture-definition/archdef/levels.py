@@ -1118,6 +1118,22 @@ class Level:
                                                    "concerns": sorted(set(its))})
         mg.write()
 
+    def lift_at_once(self):
+        """ADA.R59 (CA-14): when the level starts, the holds at once that another level wrote on its items are lifted,
+        so that its own corrective call reaches what still fails (the check stage lifts again those written since)."""
+        from archdef import correct
+        held = self.lock_fd is not None
+        self.acquire()                                   # ADA.R120: the level files both levels write
+        try:
+            mg = Merger(self.cfg, self.store, self.run_folder, self.level, self.project_run)
+            n = correct.lift_at_once(mg, self.level)
+            if n:
+                mg.write()
+                self.echo(f"holds at once on the items of the {self.level} level lifted: {n} (ADA.R59)")
+        finally:
+            if not held:
+                self.release(span=False)
+
     def check(self, mg):
         from archdef import correct
         return correct.check_stage(self, mg)
@@ -1188,6 +1204,8 @@ class Level:
                 resume_at = stages.index(prefix[-1]) + 1     # ADA.R31: the first stage not finished
             if resume_at is not None and resume_at >= len(stages):
                 return {}
+        if start is None and resume_at is None and not self.iss.dry and self.level in ("pl", "ps"):
+            self.lift_at_once()
         for stage in stages:
             if not go and stage == start:
                 go = True

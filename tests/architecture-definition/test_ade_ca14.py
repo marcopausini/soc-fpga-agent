@@ -3,6 +3,8 @@
 - ADA.R104: in evaluation mode with `stand_in` proposals (ADA.R48) the answers file of the proposals of G1 is read by
   script, with no call of the `syr` agent: a approved, b rejected, c draft with an issue; Q0 y approves the set except
   the proposals answered c, Q0 n approves none. The hash lines are checked against the request files (D-11).
+- ADA.R57, ADA.R59: a level's corrective call carries the failing items of the level; a failure on an item of another
+  level is held at once by the issue of its rule at the level of its items, lifted when that level starts.
 
 Made-up fixtures only.
 """
@@ -90,3 +92,47 @@ def test_stand_in_q0_n_approves_none(stand_in_g1, capsys):
     sysm = load_yaml(g["out"] / "syr/graph/widget-system.yaml")
     issue = {i["request"]: i for i in sysm["items"] if i.get("request")}
     assert not issue[req["PRPAAB"]].get("answer") and not issue[req["PRPAAC"]].get("answer")
+
+
+# ---------------------------------------------------------------------------------------------- ADA.R57, ADA.R59
+
+def fake_level(tmp_path, level, extra):
+    from test_ade11_12_pl_ps import R
+    from test_ade5_12_stage_inputs import fake_of
+    f = fake_of(R / level / "map.yaml", tmp_path, level)
+    m = load_yaml(f)
+    m["calls"].update(extra)
+    f.write_text(yaml.safe_dump(m))
+    return f
+
+
+def names(tmp_path, run):
+    import json
+    p = tmp_path / "calls" / run / "calls/usage.jsonl"
+    return [json.loads(x)["name"] for x in p.read_text().splitlines()] if p.is_file() else []
+
+
+def test_a_failure_on_an_item_of_another_level_is_held_at_once_and_lifted_when_that_level_starts(
+        fresh, tmp_path, monkeypatch):
+    from archdef.checks import products as P
+    from test_ade11_12_pl_ps import ready
+    from test_ade_ca12 import tree_module
+    ready(fresh, tmp_path)
+    out = tmp_path / "out"
+    gain = tree_module(fresh, out, "gain")                                         # a module of the PL level
+    monkeypatch.setitem(P.PRODUCT_RULES, "empty-view", lambda inp: [(gain, f"{gain}: a made-up failure")])
+    empty = {"replies": [{"yaml": {"items": []}}] * 2}
+    fk = fake_level(tmp_path, "ps", {"ps-corrective-empty-view": empty})
+    assert main(["run", "ps", "--project", str(fresh), "--out", str(out), "--backend", f"fake:{fk}"]) == 0
+    assert "ps-corrective-empty-view" not in names(tmp_path, "widget-run-ps-1")      # not the PS level's item
+    pl = load_yaml(out / "syr/graph/widget-pl.yaml")["items"]
+    hold = [i for i in pl if i.get("check") == ["empty-view"]]
+    assert len(hold) == 1 and hold[0]["concerns"] == [gain] and "held at once" in hold[0]["text"]
+    assert hold[0].get("status") != "superseded"
+    fk = fake_level(tmp_path, "pl", {"pl-corrective-empty-view": empty})
+    assert main(["run", "pl", "--project", str(fresh), "--out", str(out), "--backend", f"fake:{fk}"]) == 0
+    assert "pl-corrective-empty-view" in names(tmp_path, "widget-run-pl-1")          # its own level corrects it
+    pl = {i["id"]: i for i in load_yaml(out / "syr/graph/widget-pl.yaml")["items"]}
+    assert pl[hold[0]["id"]].get("status") == "superseded"                          # lifted when the PL level started
+    own = [i for i in pl.values() if i.get("check") == ["empty-view"] and "held at once" not in i["text"]]
+    assert own and gain in own[0]["concerns"]                                       # still failing: the PL level's hold

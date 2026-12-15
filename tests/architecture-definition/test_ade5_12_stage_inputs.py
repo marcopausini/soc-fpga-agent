@@ -4,7 +4,9 @@ each level run by one command on the `fake` backend, which ignores the inputs; t
 back.
 
 Each request holds a non-empty `items.yaml`, but that of a `design` unit whose passages no item cites (unit 1 of the
-fixture), which works on its passages alone; at the system level, where the source is the passage records of the
+fixture), which works on its passages alone, and that of the `struct` call of a module no live item names (the module
+`gain` of the fixture: the holds of the system level's checks that named it are held at once in the PL file and lifted
+when the PL level starts, ADA.R59 as amended by CA-14 of WI-033), which works on its element of the product tree (also the call of an instance of the module `tone`); at the system level, where the source is the passage records of the
 thread, a non-empty `passages.yaml`; at every level the passages its items cite; a unit that works on a list of items
 or pieces names them in `work`, and each of them is in exactly one call of its stage."""
 import re
@@ -125,6 +127,9 @@ def test_every_call_of_every_call_stage_carries_its_items_and_passages(ran):
                 pas = {p["id"] for p in (r["passages.yaml"] or {}).get("passages") or []}
                 if st == "design" and not its:          # a unit whose passages no item cites: the passages alone
                     assert r["passages.yaml"]["passages"] and name == "system-design-u1", name
+                elif st == "struct" and not its:        # a module no live item names: its tree element (CA-14)
+                    assert name in ("pl-struct-gain", "pl-struct-tone-WJD873"), name
+                    assert (r["product-tree.yaml"] or {}).get("items"), name
                 else:
                     assert its, f"{name}: empty items.yaml"
                 assert {p for it in its for p in cited_passages(it)} <= pas, f"{name}: a cited passage missing"
