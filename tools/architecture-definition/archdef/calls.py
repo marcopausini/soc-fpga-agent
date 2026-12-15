@@ -451,21 +451,25 @@ class Issuer:
         for c in calls:
             parts = self.plan(c)
             planned.append((c, parts))
-        if self.dry:
-            for c, parts in planned:
-                for p in parts:
-                    self.dry_one(p)
-            return {}
         flat = [p for _, parts in planned for p in parts]
+        names = [p.name for p in flat]
+        dup = sorted({n for n in names if names.count(n) > 1})
+        if dup:                             # one request, reply and record per name (ADA.R6, ADA.R31)
+            raise ValueError(f"more than one call named {', '.join(dup)}")
+        built = {p.name: self.build(p) for p in flat}    # every request rendered before any is issued, in order
+        if self.dry:
+            for p in flat:
+                self.dry_one(p, built[p.name])
+            return {}
         with ThreadPoolExecutor(max_workers=max(1, min(self.cfg.parallel, 10))) as ex:
-            futs = [ex.submit(self.issue_one, p) for p in flat]
+            futs = [ex.submit(self.issue_one, p, built[p.name]) for p in flat]
             results = [f.result() for f in futs]
         by = dict(zip([p.name for p in flat], results))
         return {c.name: merge_replies([by[p.name] for p in parts], [p.name.rsplit(".", 1)[1] for p in parts])
                 if len(parts) > 1 else by[parts[0].name] for c, parts in planned}
 
-    def issue_one(self, call):
-        task, inputs, msg = self.build(call)
+    def issue_one(self, call, built=None):
+        task, inputs, msg = built or self.build(call)
         model, effort = self.cfg.model(call.kind), self.cfg.effort(call.kind)
         req = sha256_text("\n".join([Path(call.system).read_text(encoding="utf-8"), model, effort, msg]))
         st = self.run.data["calls"].get(call.name)
@@ -548,8 +552,8 @@ class Issuer:
         (self.run.dir / "stop.md").write_text("\n".join(o) + "\n", encoding="utf-8")
 
     # ---- dry run (ADA.R33)
-    def dry_one(self, call):
-        task, inputs, msg = self.build(call)
+    def dry_one(self, call, built=None):
+        task, inputs, msg = built or self.build(call)
         d = self.run.dir / "dry-run"
         d.mkdir(parents=True, exist_ok=True)
         (d / f"{call.name}.request.md").write_text(msg, encoding="utf-8")

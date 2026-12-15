@@ -732,6 +732,7 @@ class Level:
             res = self.resolved()
             pieces = self.placed_pieces(m, "pl") if stage == "derive" else []
             taken = set()
+            keys = [e.get("key") for e in mods]
             for e in mods:
                 ids = {e["id"]} | {x["id"] for x in t.instances_of(e["id"])}
                 ifs = [i["id"] for i in t.interfaces() if set(i.get("ends") or []) & ids]
@@ -743,7 +744,10 @@ class Level:
                             and set(x) & set(its)]
                     taken |= {p["id"] for p, _ in mine}
                     unit.update({"work": [p["id"] for p, _ in mine], "pieces": [piece_view(*q) for q in mine]})
-                one(e["key"], unit, uniq(its), (), sorted(ids) + ifs)
+                # two modules of one key (a model defect the checks report) get two calls of distinct names: one
+                # name per call, else the requests and replies of the two overwrite each other (ADA.R6)
+                one(e["key"] if keys.count(e["key"]) == 1 else f"{e['key']}-{e['id']}", unit, uniq(its), (),
+                    sorted(ids) + ifs)
             if stage == "derive":
                 mine = [(p, x) for p, x in pieces if p["id"] not in res and p["id"] not in taken]
                 its = [i for _, x in mine for i in x] + self.naming(m, roots, ("system",))
@@ -902,6 +906,9 @@ class Level:
             out.append(Call(reply_schema=reply_schema(kind), name=f"{self.level}-{stage}-{name}", kind=kind,
                             level=self.level, stage=stage, system=system, render=render,
                             work=list(work) if work else [None], bound_item=bound))
+        dup = sorted({c.name for c in out if [x.name for x in out].count(c.name) > 1})
+        if dup:
+            raise Refused(f"stage {stage}: more than one call named {', '.join(dup)} (ADA.R6)")
         return out
 
     def call_model(self):
@@ -1206,19 +1213,20 @@ class Level:
         from archdef.cli import spec_dir
         ex = self.cfg.get("existing") or {}
         t = m.tree
-        mods = []
+        mods, els = [], []
         for e in t.elements():
             if t.is_pl_module(e) and (ex.get("copy") or ex.get("layout")):
                 placed = placed_spec_path(self.store.project, ex, e["key"])
                 gen = self.paths.eff(spec_dir(self.cfg, e["key"]) + "/spec.yaml")
                 if placed.is_file() and (gen is not None or dry):
                     mods.append((e["key"], placed, gen))
+                    els.append(e)
         task, kinds = task_text("compare")
         calls, before = [], {}
-        for key, placed, gen in mods:
+        keys = [k for k, _, _ in mods]
+        for (key, placed, gen), e in zip(mods, els):
             before[key] = (load_yaml(gen) or {}) if gen is not None else {}
             lost = CMP.losses(load_yaml(placed) or {}, before[key])
-            e = t.by_key[key]
             ids = {e["id"]} | {x["id"] for x in t.instances_of(e["id"])}
             ifs = [i["id"] for i in t.interfaces() if set(i.get("ends") or []) & ids]
             its = self.naming(m, ids | set(ifs), ("system", "pl"), keys={key})
@@ -1227,7 +1235,8 @@ class Level:
             ins = [("losses.yaml", dump_yaml({"module": key, "element": e["id"], "losses": lost})),
                    ("placed-spec.yaml", placed.read_text(encoding="utf-8")),
                    ("generated-spec.yaml", gen.read_text(encoding="utf-8") if gen is not None else "{}\n")] + model
-            calls.append(Call(reply_schema=reply_schema("compare"), name=f"{self.level}-compare-{key}", kind="compare",
+            name = key if keys.count(key) == 1 else f"{key}-{e['id']}"      # one name per call (ADA.R6)
+            calls.append(Call(reply_schema=reply_schema("compare"), name=f"{self.level}-compare-{name}", kind="compare",
                               level=self.level, stage="compare", system=PKG / "prompts/system.md",
                               render=lambda _w, ins=ins: (task + "\n" + forms_text(kinds), ins)))
         return mods, calls, before

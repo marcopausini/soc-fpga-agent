@@ -232,8 +232,12 @@ def test_10_hsi_struct_and_drivers_get_the_register_lists_by_reference(ran):
         assert calls, st
         got = {n: (r.get("registers.yaml") or {}).get("register_lists") or [] for n, r in calls.items()}
         assert any(got.values()), st                  # an interface with a module at an end; every module
-        if st != "hsi":
-            assert all(got.values()), got
+        if st != "hsi":                               # every module with a register list: the fixture also has a
+            for n, r in calls.items():                # module of the same key, placed, without one
+                tree = {e["id"]: e for e in r["product-tree.yaml"]["items"]}
+                want = tree[r["unit.yaml"]["element"]].get("register_list")
+                lists = [x["register_list"] for x in got[n]]      # with those of the modules it interfaces
+                assert (want in lists) if want else r["unit.yaml"]["element"] not in [x["element"] for x in got[n]], n
         for regs in got.values():
             assert all(x["registers"] and all("#" in y for y in x["registers"]) for x in regs), st
 
@@ -411,3 +415,47 @@ def test_every_section_and_field_the_driver_reads_is_shown_in_a_form_the_kind_na
                 if not re.search(rf"(?<![\w-]){re.escape(f)}(?![\w-])", body):
                     bad.append(f"{kind}: {sec}.{f} not shown in {shown}")
     assert not bad, bad
+
+
+# ---- ADA.R6: the requests of a stage are the same, byte for byte, however and how often they are rendered
+def test_requests_rendered_deterministically_one_name_per_call_serial_and_parallel_alike(placed, tmp_path):
+    """The lead's finding on 5bf447d: test_10 failed about 1 run in 3. The placed fixture has two PL modules of the key
+    `tone` (the tree element of the system level and one the placement adds); `struct` built two calls named
+    `pl-struct-tone`, whose request files and replies the issuer's worker threads overwrote in the order they ran."""
+    from concurrent.futures import ThreadPoolExecutor
+    from archdef import config as CF, levels as LV
+    from archdef.store import Store
+    project, pieces = placed
+    out = tmp_path / "out"
+    assert run_system(project, out, f"fake:{fake_of(write_map(tmp_path, replies_of(pieces)), tmp_path, 's')}") == 0
+    g1_applied(project, out)
+    cfg = CF.Config(project, CF.load(project), out)
+    store = Store(project, cfg, out)
+    (tmp_path / "f.yaml").write_text("calls: {}\n")
+    seen = 0
+    for lv in ("pl", "ps"):
+        run = K.RunFolder(tmp_path / "rc", "widget", f"run-{lv}")
+        iss = K.Issuer(run, cfg, K.Backends.from_option(f"fake:{tmp_path / 'f.yaml'}"), f"run-{lv}", "test", dry=True)
+        level = LV.Level(cfg, store, iss, lv)
+        for stage in [s for s in LV.STAGES[lv] if s not in LV.SCRIPT and s not in ("proposals", "compare")]:
+            m = level.call_model()
+            cs = level.calls(stage, m)
+            names = [c.name for c in cs]
+            assert len(names) == len(set(names)), f"{lv} {stage}: {sorted(names)}"
+            serial = [iss.build(c)[2] for c in cs]
+            again = [iss.build(c)[2] for c in level.calls(stage, level.call_model())]
+            with ThreadPoolExecutor(max_workers=8) as ex:
+                parallel = list(ex.map(lambda c: iss.build(c)[2], level.calls(stage, level.call_model())))
+            assert serial == again == parallel, f"{lv} {stage}"
+            seen += len(cs)
+    assert seen
+
+
+def test_the_issuer_refuses_two_calls_of_one_name(tmp_path):
+    run = K.RunFolder(tmp_path, "t", "run-pl")
+    (tmp_path / "f.yaml").write_text("calls: {}\n")
+    iss = K.Issuer(run, None, K.Backends.from_option(f"fake:{tmp_path / 'f.yaml'}"), "run-pl", "test")
+    iss.plan = lambda c: [c]
+    c = K.Call(name="c", kind="x", level="pl", stage="s", system=tmp_path / "f.yaml", render=lambda w: ("t", []))
+    with pytest.raises(ValueError, match="more than one call named c"):
+        iss.issue_all([c, c])
