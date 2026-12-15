@@ -2,6 +2,9 @@
 
 - QA, AD §5 "Outcome at a level" (taken up, "kept with its identifier"), ADA.R118: an outcome `taken-up` that names an
   item other than the piece's own is refused; the piece keeps no outcome and goes to the `takeup` stage.
+- QB, AD §3 PL ("the registers by reference by script"), AD §7 Instances, ADA.R34: the `prepare` stage of the PL level
+  sets the register list of each PL module of the thread that has none.
+- AD §7 Instances, ADA.R63: the `struct` task puts the clocks of a module used more than once on its instance elements.
 
 Made-up fixtures only.
 """
@@ -94,3 +97,12 @@ def test_where_no_module_specification_names_one_the_configuration_list_is_set(f
     assert run("pl", fresh, out) == 0
     _, got = _gain_list(tmp_path, out)
     assert got == ["existing/rtl/gain/regs/gain_cfg.yaml"]
+
+
+# ---- the clocks of a module used more than once: on its instance elements (AD §7 Instances, ADA.R63)
+
+def test_the_struct_task_puts_the_clocks_of_a_module_used_more_than_once_on_its_instance_elements():
+    from archdef.levels import task_text
+    text = " ".join(task_text("struct")[0].split())
+    assert "a module used more than once" in text
+    assert "`clocks` and `resets` on each instance element" in text
