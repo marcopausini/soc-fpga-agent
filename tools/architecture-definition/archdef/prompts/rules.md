@@ -156,7 +156,7 @@ A piece of the thread's selection of the existing design has no outcome
 
 ## doubt-form
 
-A doubt in the doubts file of a gate lacks its question, two options, its recommendation or its reason, holds a part cut short, or names an item it changes that the last assembly does not hold
+A doubt in the doubts file of a gate not yet answered lacks its question, two options, its recommendation or its reason, holds a part cut short, or names an item it changes that the last assembly does not hold, unless the gate marked it lacking (§9, "shown as lacking it"; reported as information)
 
 ## ledger-coverage
 

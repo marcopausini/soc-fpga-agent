@@ -599,7 +599,7 @@ class Gate:
         new = {k: v for k, v in new.items() if v not in ([], None) or k in ("doubts", "raised")}
         inp.doubts = [("doubts", new)]
         lack = {}
-        for _, msg in P.check_doubt_form(inp) or []:                  # ADA.R76: marked as lacking
+        for _, msg in P.doubt_form_failures(inp, inp.doubts):         # ADA.R76: marked as lacking
             mt = re.match(r"doubts doubt (\d+): (.*)", msg)
             if mt:
                 lack.setdefault(int(mt.group(1)), []).append(mt.group(2))

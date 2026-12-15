@@ -90,6 +90,7 @@ def _empty_view(f):
 
 
 def _doubt(f, n):
+    f.doubts["gate"] = "g2"     # the doubts file of a gate not yet answered (AD §8 "Doubt form", CA-14 of WI-033)
     return next(d for d in f.doubts["doubts"] if d["number"] == n)
 
 

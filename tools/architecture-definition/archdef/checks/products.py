@@ -223,14 +223,35 @@ def _strings_of(x):
             yield from _strings_of(v)
 
 
+def answered_gates(inp):
+    """The gates whose answers are applied: an applied ledger names them (ADA.R84)."""
+    return {str(a.get("gate")).lower() for a in inp.applied or [] if isinstance(a, dict) and a.get("gate")}
+
+
 def check_doubt_form(inp):
+    """AD §8 "Doubt form" (as amended by CA-14 of WI-033): the doubts file of a gate not yet answered; a doubt the gate
+    marked lacking (ADA.R76) is reported as information (`info_doubts_lacking`), not failed."""
     if not inp.doubts:
         return None
+    done = answered_gates(inp)
+    docs = [(n, doc) for n, doc in inp.doubts if str(doc.get("gate") or "").lower() not in done]
+    return doubt_form_failures(inp, docs, skip_lacking=True)
+
+
+def info_doubts_lacking(inp):
+    done = answered_gates(inp)
+    return [f"{name} doubt {d.get('number')}: marked lacking at the gate ({'; '.join(map(str, d['lacking']))})"
+            for name, doc in inp.doubts or [] if str(doc.get("gate") or "").lower() not in done
+            for d in doc.get("doubts") or [] if isinstance(d, dict) and not d.get("withdrawn") and d.get("lacking")]
+
+
+def doubt_form_failures(inp, docs, skip_lacking=False):
+    """The parts the Doubt form row asks of each doubt of `docs`; the gate marks a doubt lacking from these (ADA.R76)."""
     known = set(inp.model.by) | set(inp.model.tree.by)
     out = []
-    for name, doc in inp.doubts:
+    for name, doc in docs:
         for d in doc.get("doubts") or []:
-            if not isinstance(d, dict) or d.get("withdrawn"):
+            if not isinstance(d, dict) or d.get("withdrawn") or (skip_lacking and d.get("lacking")):
                 continue
             w = f"{name} doubt {d.get('number')}"
             miss = [k for k in ("question", "recommendation", "reason") if blank(d.get(k))]

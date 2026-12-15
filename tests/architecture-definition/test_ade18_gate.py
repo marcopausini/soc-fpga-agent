@@ -193,11 +193,12 @@ def test_gate_merges_consolidates_ranks_and_writes_every_file(gated, capsys):
     assert ins["gate"] == "G1" and ins["bound"]["full_form"] == 12 and len(ins["proposals"]) == 3
     # ADA.R78: words and major doubts against the bound, the warning when over
     assert "Words to read:" in summ and "major" in summ and "WARNING load bound" in summ
-    # Doubt form passes on the doubts file (the lacking one is marked, ADA.R76)
+    # Doubt form passes on the doubts file: the lacking one is marked (ADA.R76) and reported as information
+    # (AD §8 "Doubt form" as amended by CA-14 of WI-033)
     from archdef.checks import products as P
     inp = check_inputs(gated["project"], CF.Config(gated["project"], CF.load(gated["project"]), out), out)
-    fails = P.check_doubt_form(inp)
-    assert [f for f in fails if "without a prepared edit" not in f[1]] == []
+    assert P.check_doubt_form(inp) == []
+    assert any("without a prepared edit" in x for x in P.info_doubts_lacking(inp))
 
 
 def test_gate_again_gives_the_same_files(gated, tmp_path):

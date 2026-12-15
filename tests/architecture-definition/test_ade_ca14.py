@@ -5,6 +5,8 @@
   the proposals answered c, Q0 n approves none. The hash lines are checked against the request files (D-11).
 - ADA.R57, ADA.R59: a level's corrective call carries the failing items of the level; a failure on an item of another
   level is held at once by the issue of its rule at the level of its items, lifted when that level starts.
+- AD §8 "Doubt form": a doubt the gate marked lacking is information, not a failure; the doubts file of a gate already
+  answered is not checked.
 
 Made-up fixtures only.
 """
@@ -136,3 +138,30 @@ def test_a_failure_on_an_item_of_another_level_is_held_at_once_and_lifted_when_t
     assert pl[hold[0]["id"]].get("status") == "superseded"                          # lifted when the PL level started
     own = [i for i in pl.values() if i.get("check") == ["empty-view"] and "held at once" not in i["text"]]
     assert own and gain in own[0]["concerns"]                                       # still failing: the PL level's hold
+
+
+# ---- AD §8 "Doubt form" as amended (CA-14): a gate not yet answered; a doubt marked lacking is information
+
+def _doubt3(fx):
+    return next(d for d in fx.doubts["doubts"] if d["number"] == 3)
+
+
+def test_doubt_form_does_not_check_the_doubts_file_of_a_gate_already_answered(fx, tmp_path):
+    from archdef.checks import run as CR
+    _doubt3(fx).pop("recommendation")                       # the fixture's G1 is answered: applied-g1 is in the ledgers
+    assert fx.doubts["gate"] == "g1" and [a["gate"] for a in fx.applied] == ["g1"]
+    assert CR.failing_rules(fx.run(tmp_path)) == []
+    fx.doubts["gate"] = "g2"                                # a gate not yet answered: checked
+    assert CR.failing_rules(fx.run(tmp_path)) == ["doubt-form"]
+
+
+def test_a_doubt_the_gate_marked_lacking_is_information_not_a_failure(fx, tmp_path):
+    from archdef.checks import run as CR
+    fx.doubts["gate"] = "g2"
+    d = _doubt3(fx)
+    d.pop("recommendation")
+    d["lacking"] = ["lacks recommendation"]
+    res = fx.run(tmp_path)
+    assert CR.failing_rules(res) == [], CR.report(res)
+    assert res["info"]["doubt marked lacking"] == ["g1-doubts.yaml doubt 3: marked lacking at the gate "
+                                                   "(lacks recommendation)"]

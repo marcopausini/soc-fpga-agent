@@ -104,7 +104,8 @@ def run(inp, only=None):
                 fail[rule].append(msg)
                 items[rule].append(item)
     info = {"same-question": P.info_same_question(inp), "changed-after-use": P.info_changed_after_use(inp),
-            "specification-marks": P.info_specification_marks(inp), "stand-in approval": P.info_stand_in(inp)}
+            "specification-marks": P.info_specification_marks(inp), "stand-in approval": P.info_stand_in(inp),
+            "doubt marked lacking": P.info_doubts_lacking(inp)}
     info.update({f"case: {k}": v for k, v in P.info_cases(inp).items()})
     return {"fail": fail, "held": held, "info": info, "items": items, "every": every, "held_items": held_items}
 
