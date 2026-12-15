@@ -5,16 +5,25 @@
   run before the stop).
 - ADA.R16: exit 1 is an error before any call or write; the gate G1 that cannot write the answers template of the
   proposals refuses before its consolidation call and before the doubts file and the answers file.
+- ADA.R47, ADA.R48, ADA.R77 (ADE32; interface agreement P6): in evaluation mode with `stand_in` proposals no
+  questions file of the syr agent exists; the gate G1 writes the answers template of the proposals from the
+  proposals the match calls gave each request, in the agreed line forms (D-10, D-11), and shows each proposal with its
+  text on the page.
 
 Made-up fixtures only.
 """
+import hashlib
 import json
 
 import yaml
 
 from archdef import calls as K, config as CF
 from archdef.cli import main
+from archdef.answers import parse_proposals
 from archdef.common import load_yaml
+from archdef.store import Store
+from archdef import gate as G
+from test_ade13_requests import with_stand_in
 from test_ade18_gate import configure
 from test_ade5_6_7_12_levels import fresh, run_system  # noqa: F401  (fixture)
 
@@ -78,3 +87,59 @@ def test_g1_refused_for_its_proposals_before_any_call_or_write(fresh, tmp_path, 
     assert {p: p.read_bytes() for p in gd.rglob("*") if p.is_file()} == before        # nothing written
     assert not (gd / "answers/g1.md").exists()
     assert not (tmp_path / "calls/widget-gate-1/calls/usage.jsonl").exists()           # no call
+
+
+# ---------------------------------------------------------------------------------------------- ADA.R47, ADA.R48
+
+def gate_g1(project, out, tmp_path):
+    fake = tmp_path / "consolidate.yaml"
+    fake.write_text(yaml.safe_dump({"calls": {"g1-consolidate": {"replies": [{"yaml": {}}]}}}))
+    return main(["gate", "G1", "--project", str(project), "--out", str(out), "--backend", f"fake:{fake}"])
+
+
+def test_g1_in_stand_in_mode_writes_the_proposals_template_from_the_matched_proposals(fresh, tmp_path, capsys):
+    with_stand_in(fresh)
+    out = tmp_path / "out"
+    assert run_system(fresh, out) == 0
+    configure(fresh, tmp_path)                                 # syr.review configured, no questions file in it
+    req = out / "architecture/widget/requests"
+    before = {p.name: p.read_bytes() for p in req.glob("*.yaml")}
+    assert gate_g1(fresh, out, tmp_path) == 0, capsys.readouterr().err
+    text = (out / "architecture/widget/answers/g1-proposals.md").read_text()
+    secs, answered, every, bad = parse_proposals(text)
+    assert bad == [] and not answered and not every                       # D-10 line forms, nothing pre-filled
+    assert secs == {u: hashlib.sha256((req / f"{u}.yaml").read_bytes()).hexdigest()[:12] for u in ("2", "3", "4")}
+    qs = [ln for ln in text.splitlines() if ln.startswith("### ")]
+    assert [q.split(":")[0] for q in qs] == ["### 3 Q1", "### 3 Q2", "### 3 Q0"]
+    assert "PRPAAB" in qs[0] and "stop the test tone while the sample link is lost" in qs[0]
+    assert "PRPAAC" in qs[1] and "raise an alarm to the host" in qs[1]
+    assert {p.name: p.read_bytes() for p in req.glob("*.yaml")} == before   # the request files unchanged
+    # the page: each proposal with its text and the question that answers it
+    ins = load_yaml(tmp_path / "calls/widget-gate-1/explorer-inputs.yaml")
+    shown = [p for f in ins["proposals"] for r in load_yaml(f)["requests"] for p in r.get("proposals") or []]
+    assert [(p["id"], p["number"]) for p in shown] == [("PRPAAB", "3 Q1"), ("PRPAAC", "3 Q2")]
+    assert all("sample link is lost" in p["text"] for p in shown)
+    assert (out / "architecture/widget/gate/g1.html").is_file()
+
+
+def test_stand_in_proposal_named_by_an_identifier_of_several_units(fresh, tmp_path):
+    """Identifiers of the stand-in file given per unit: read in the request's unit; one held by several other units
+    is shown as ambiguous, never resolved by a guess."""
+    with_stand_in(fresh)
+    sp = fresh / "syr/stand-in/proposals.yaml"
+    sp.write_text(yaml.safe_dump({"proposals": [
+        {"id": "P1", "unit": "3", "text": "Proposal one of unit 3."},
+        {"id": "P1", "unit": "4", "text": "Proposal one of unit 4."}]}))
+    out = tmp_path / "out"
+    rq = out / "architecture/widget/requests"
+    rq.mkdir(parents=True)
+    for u in ("3", "2"):
+        (rq / f"{u}.yaml").write_text(yaml.safe_dump({"unit": u, "requests": [
+            {"id": f"RQ{u}AAA", "passages": ["PSGAAK"], "need": "x", "waiting": [], "proposals": ["P1"]}]}))
+    cfg = CF.Config(fresh, CF.load(fresh), out)
+    text, secs = G.proposals_template(cfg, Store(fresh, cfg, out), ["2", "3"])
+    assert secs == ["2", "3"]
+    q2 = next(ln for ln in text.splitlines() if ln.startswith("### 2 Q1"))
+    q3 = next(ln for ln in text.splitlines() if ln.startswith("### 3 Q1"))
+    assert "Proposal one of unit 3." in q3
+    assert "units 3, 4" in q2 and "Proposal one" not in q2
