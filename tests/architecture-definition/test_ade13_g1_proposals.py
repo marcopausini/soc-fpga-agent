@@ -143,6 +143,21 @@ def test_ada_r104_per_request_from_syrs_statuses(g1p, capsys):
     assert issue_of(g, g["req"]["2"])["answer"]["text"] == a2["answer"]["text"]
 
 
+@pytest.mark.parametrize("cover,released", [("PRPAAB", True), ("PRPAAC", False), ("PRPZZZ", False)])
+def test_covered_by_an_approved_proposal_releases_the_request(g1p, cover, released):
+    """ADA.R104: `covered_by` names a live stated row or an approved proposal; any other id leaves the request open."""
+    g = g1p
+    review(g["project"], "4", [{"id": g["req"]["4"], "need": "n", "passages": ["P"],
+                                "answer": {"covered_by": {"id": cover, "sid": "4.1"}}}], proposals=())
+    g1_file(g, ["2 Q1a", "2 Q0y", "3 Q1b", "3 Q0y", "4 Q0y"])           # PRPAAB approved, PRPAAC rejected
+    assert run(g) == 0
+    a4 = issue_of(g, g["req"]["4"])
+    if released:
+        assert a4["answer"]["text"] == f"Answered at G1: covered by the approved proposal {cover}."
+    else:
+        assert "answer" not in a4
+
+
 def test_a_rejected_proposal_loses_its_allocation(g1p):
     g = g1p
     sysg = g["out"] / "syr/graph/widget-system.yaml"

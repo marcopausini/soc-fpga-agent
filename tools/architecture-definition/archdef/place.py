@@ -144,7 +144,7 @@ class Placement:
                     mg.levels[want]["items"].append(it)
         self.fixes(mg, rows, placed_items)
         self.placed_callees(mg)
-        nums = A.IssueNumbers(self.store.project, cfg, branch_texts=[] if not self.project_run else None)
+        nums = A.IssueNumbers(self.store.project, cfg, branch_texts=[] if not self.project_run else None, out=self.store.out)
         for (lv, el, cause), items in sorted(holds.items(), key=lambda x: tuple(str(y) for y in x[0])):   # ADA.R38
             text = f"Placement holds these items: {cause}" + (f" ({el})" if el else "") + "."
             iss = nums.raise_issue(self.store, text, "archdef place")

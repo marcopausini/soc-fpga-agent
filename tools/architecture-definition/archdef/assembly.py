@@ -175,17 +175,19 @@ class IssueNumbers:
     """The issue numbers in use: every issues file the configuration names (`issues`), the thread's issues list, the
     `syr` agent's namespace files, and the same files on the open run branches of the configuration."""
 
-    def __init__(self, root, cfg, branch_texts=None):
+    def __init__(self, root, cfg, branch_texts=None, out=None):
         self.root, self.cfg = Path(root), cfg
+        self.out = Path(out) if out else None
         th = (cfg.get("thread") or {}).get("name")
         self.list_path = f"architecture/{th}/issues.md"
         ns = cfg.get("namespace") or {}
         self.files = list(dict.fromkeys([*(cfg.get("issues") or []), self.list_path, *(ns.get("syr") or [])]))
         self.used = {}
         for rel in self.files:
-            p = self.root / rel
-            if p.is_file():
-                self._add(p.read_text(encoding="utf-8"), rel)
+            for base in [self.root] + ([self.out] if self.out else []):     # the issues list is written under `--out`
+                p = base / rel
+                if p.is_file():
+                    self._add(p.read_text(encoding="utf-8"), rel)
         if branch_texts is None:
             branch_texts = self._branches(ns.get("open_runs") or [])
         for where, text in branch_texts:

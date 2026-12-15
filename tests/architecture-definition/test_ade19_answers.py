@@ -135,6 +135,19 @@ def test_in_evaluation_mode_an_approval_row_not_a_stand_ins_changes_no_status(ga
     assert main(["run", "pl", "--project", str(gated["project"]), "--out", str(out)]) == 1   # ADA.R42
 
 
+def test_a_consent_row_that_is_not_a_plain_affirmative_is_refused(gated, capsys):
+    out, doc = gated["out"], gated["doc"]
+    rows = {d["number"]: d["recommendation"] for d in doc["doubts"] if d["form"] == "full"}
+    for bad in ("yes except 4, 7", "no"):
+        write_answers(out, rows, consent=bad)
+        assert main(["answers", "G1", "--project", str(gated["project"]), "--out", str(out)]) == 1
+        err = capsys.readouterr().err
+        assert "row `consent`" in err and "its own row" in err
+        assert not (out / TH / "ledgers/applied-g1.yaml").exists()
+    write_answers(out, rows, consent="Yes.")
+    assert main(["answers", "G1", "--project", str(gated["project"]), "--out", str(out)]) == 0
+
+
 def test_no_status_is_set_by_a_call(answered):
     led = load_yaml(answered["out"] / TH / "ledgers/applied-g1.yaml")
     amended = {i for r in led["rows"] if r["applied"] == "amendment" for i in r.get("changed") or []}
