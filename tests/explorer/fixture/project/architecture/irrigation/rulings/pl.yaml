@@ -1,0 +1,10 @@
+# Made-up fixture of the explorer (evaluation §3): a greenhouse irrigation controller. No project content.
+level: pl
+rulings:
+- gate: G1
+  id: D-2
+  items:
+  - RPA2Y3
+  question: Allocation of the open command
+  answer: 'Change: allocate the open command to each valve driver instance, not to the type.'
+  date: '2026-12-10'

@@ -1,0 +1,69 @@
+# Made-up fixture of the explorer (evaluation §3): a greenhouse irrigation controller. No project content.
+# Seeded case: a doubts file in the trial's form, without spread, class, group, rank and form.
+gate: G1
+doubts:
+- number: X-1
+  question: Should two bench requirements leave the programmable logic?
+  items:
+  - PLE8D9
+  - QXA2A2
+  - QXA3B2
+  options:
+  - a. Keep them in the programmable logic.
+  - b. Move them to the PS software.
+  recommendation: a. Keep them in the programmable logic.
+  reason: The bench build needs them there.
+- number: X-2
+  question: Should the ten unused bench constants be removed?
+  items:
+  - UPA2A7
+  - UPB3F7
+  - UPC4L7
+  - UPD5R7
+  - UPE6W7
+  - UPF7B7
+  - UPG8G7
+  - UPH9M7
+  - UPJ2S7
+  - UPK3X7
+  options:
+  - a. Remove them.
+  - b. Keep them for the next bench build.
+  recommendation: a. Remove them.
+  reason: No item uses them.
+- number: X-3
+  question: Should the operator console be treated as a safety device?
+  items:
+  - OPC4K5
+  - IFO4P5
+  options:
+  - a. Yes, add a safety requirement on the operator link.
+  - b. No, keep the console a plain external.
+  recommendation: a. Yes, add a safety requirement on the operator link.
+  reason: The console now starts flushes, which the earlier ruling did not foresee.
+  against_ruling:
+    gate: items gate of requirements analysis
+    row: ISS-3
+    text: 'No: the console is not a safety device.'
+    date: '2026-11-30'
+    why: The recommendation makes the console a safety device, which the ruling excluded.
+- number: X-4
+  question: Should the manual flush be kept although the source does not state it?
+  items:
+  - OSB3W4
+  cause: unstated-scenario
+  options:
+  - a. Keep it as a scenario of the thread.
+  - b. Remove it.
+  recommendation: a. Keep it as a scenario of the thread.
+  reason: The operators use it on every bench.
+- number: X-5
+  question: Should the sensor register bus carry the sampling period?
+  items:
+  - IFR2N3
+  - PAR3Q4
+  options:
+  - a. Yes.
+  - b. No, the PS software keeps it.
+  recommendation: b. No, the PS software keeps it.
+  reason: The period is a setting of the software.

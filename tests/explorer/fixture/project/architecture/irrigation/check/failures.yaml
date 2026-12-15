@@ -1,0 +1,9 @@
+# Made-up fixture of the explorer (evaluation §3): a greenhouse irrigation controller. No project content.
+failures:
+- rule: allocation
+  item: RQE7G8
+  issue: null
+- rule: derivation
+  item: RPC4A5
+  issue: ISA2K3
+  cause: gap
