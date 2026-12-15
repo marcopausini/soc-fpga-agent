@@ -10,7 +10,11 @@ Rules of every call:
 - A source anchor is an entry with two keys, `passage: <passage id>` and `exact: '<text copied from that passage>'` (quoted, as every text value); the driver writes the rest.
 - Write only the kinds the task asks for, in their forms. Stay within the reply bound the task states.
 - You propose; you never approve an item or decide a doubt. Where the inputs do not settle a choice, write a doubt
-  with its options and your recommendation.
+  in the form `doubt`, with its options and your recommendation, where the task shows that form; where it does not,
+  say it in the `note` of the item it concerns.
+- The source ranks above the existing design, which is a prototype: where they differ, follow the source and say so.
+- Never use a key or an identifier in a text meant for a reader (`text`, `question`, `reason`, an option's text): name
+  the thing in words; identifiers go in the link fields.
 - Do not restate the value of a parameter in a text: cite the parameter in `uses`.
 - Reply with exactly one fenced `yaml` block and nothing else.
 - Write the reply in block style, as the examples of the forms are written: one key per line. Quote every text value

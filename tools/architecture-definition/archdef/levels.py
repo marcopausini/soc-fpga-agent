@@ -78,12 +78,63 @@ TYPE_SYNONYMS = {"design constraint": "design-constraint", "designconstraint": "
 KEYREF = re.compile(r"^key:(.+)$")
 
 
+def schema_shape(node, defs, depth=0):
+    """A short text of the shape a JSON schema node accepts: `{a*, b}` (`*` required), `[x]`, `a|b`, a type name."""
+    if "$ref" in node:
+        ref = node["$ref"].split("/")
+        node = defs[ref[2]] if len(ref) == 3 else defs[ref[2]]["properties"][ref[4]]
+        return schema_shape(node, defs, depth)
+    if "enum" in node:
+        return "|".join(str(x) for x in node["enum"])
+    for k in ("anyOf", "oneOf"):
+        if k in node and all(set(x) == {"required"} for x in node[k]):      # a constraint on an object's fields
+            rest = {a: b for a, b in node.items() if a != k}
+            return schema_shape(rest, defs, depth) + " (with at least one of: " + \
+                ", ".join("+".join(x["required"]) for x in node[k]) + ")"
+        if k in node:
+            return " or ".join(schema_shape(x, defs, depth) for x in node[k] if x.get("type") != "null")
+    if "if" in node:
+        return schema_shape(node["then"], defs, depth) + " or " + schema_shape(node["else"], defs, depth)
+    t = node.get("type")
+    if t == "array":
+        return "[" + schema_shape(node.get("items") or {}, defs, depth) + "]"
+    if t == "object" or "properties" in node:
+        props = node.get("properties") or {}
+        if not props:
+            return "{<key>: " + schema_shape(node.get("additionalProperties") or {}, defs, depth) + "}" \
+                if isinstance(node.get("additionalProperties"), dict) else "mapping"
+        if depth >= 3:
+            return "{" + ", ".join(props) + "}"
+        req = set(node.get("required") or [])
+        return "{" + ", ".join(f"{k}{'*' if k in req else ''}: {schema_shape(v, defs, depth + 1)}"
+                               for k, v in props.items()) + "}"
+    if isinstance(t, list):
+        return "|".join(t)
+    return t or "value"
+
+
+def tree_fields_text():
+    """CA-9, finding 10: the fields of an element or interface of the product tree, generated from
+    `schemas/product-tree.schema.json` (`$defs/fields`), so that the `tree` form cannot drift from the schema that
+    refuses an unknown field at every level."""
+    from archdef.forms import schema
+    defs = schema("product-tree")["$defs"]
+    lines = ["Fields of an element or interface (in `tree.items` and in `tree.fields`), generated from the schema of "
+             "the product tree; `*` marks a required field, `a|b` the values allowed; no other field is accepted:"]
+    item = defs["item"]["properties"]
+    for k, v in defs["fields"]["properties"].items():
+        what = (item.get(k) or {}).get("description") or ""
+        lines.append(f"- `{k}`: {schema_shape(v, defs)}" + (f" ({what.split(' (')[0].rstrip('.')})" if what else ""))
+    return "\n".join(lines) + "\n"
+
+
 def forms_text(kinds):
-    """The forms of the kinds named, each with its fields and one example (ADA.R28)."""
+    """The forms of the kinds named, each with its fields and one example (ADA.R28); the `tree` form with the field
+    list of the product-tree schema."""
     text = (PKG / "prompts/forms.md").read_text(encoding="utf-8")
     parts = re.split(r"(?m)^## ", text)
     by = {p.split("\n", 1)[0].strip(): "## " + p for p in parts if p.strip()}
-    return "\n".join(by[k].rstrip() + "\n" for k in kinds if k in by)
+    return "\n".join(by[k].rstrip() + "\n" + (tree_fields_text() if k == "tree" else "") for k in kinds if k in by)
 
 
 def task_text(kind):
@@ -102,8 +153,17 @@ def norm_type(t):
     return s
 
 
+def subtype_kinds():
+    """{subtype: kind} of the vocabularies of subtypes of the graph schema (`vocab-subtype-<kind>`)."""
+    from archdef.forms import schema
+    return {v: name[len("vocab-subtype-"):] for name, d in schema("graph")["$defs"].items()
+            if name.startswith("vocab-subtype-") for v in d.get("enum") or []}
+
+
 def normalise(item, merged_into=None):
-    """ADA.R30: type spelling, empty fields dropped, links to an item merged into another moved to it."""
+    """ADA.R30: type spelling, empty fields dropped, links to an item merged into another moved to it; a subtype
+    written as the kind (`kind: design`) spelt as its kind with that subtype (CA-9, finding 3 c: ADA.R58 lets no call
+    change a kind afterwards)."""
     out = {}
     for k, v in item.items():
         if v in (None, "", [], {}):
@@ -113,6 +173,12 @@ def normalise(item, merged_into=None):
         if isinstance(v, list) and merged_into:
             v = uniq([merged_into.get(x, x) if isinstance(x, str) else x for x in v])
         out[k] = v
+    kind = out.get("kind")
+    if isinstance(kind, str) and kind not in vocab("vocab-kind"):
+        sub = norm_type(kind)
+        if sub in subtype_kinds():
+            out["kind"] = subtype_kinds()[sub]
+            out.setdefault("subtype", sub)
     return out
 
 
@@ -279,6 +345,8 @@ class Merger:
         reply = reply or {}
         for raw in reply.get("items") or []:
             it = self.anchors(normalise(self.resolve(scope, raw)))
+            if it.get("id") and it.get("key") and self.find(it["id"])[1] is not None:
+                it.pop("key")                       # an existing item named by its id: a change, not a new item
             if it.get("id") and not it.get("key"):
                 lv, old = self.find(it["id"])
                 if old is None:
@@ -352,6 +420,8 @@ class Merger:
             o = {**self.resolve(scope, o), "level": self.level, "stage": stage}
             if stage == "opscen":
                 self.opscen_outcome(scope, o)
+            elif o.get("outcome") == "merged":
+                self.merged_outcome(scope, o)
             self.outcomes["outcomes"] = [x for x in self.outcomes["outcomes"] if x.get("piece") != o.get("piece")] + [o]
         for s in reply.get("statements") or []:
             s = self.resolve(scope, s)
@@ -371,10 +441,7 @@ class Merger:
         `prompts/forms.md` gives `piece` and, for `same`, the system item in `item`)."""
         if o.get("piece_item") or o.get("item_placed"):
             return o.get("piece_item") or o.get("item_placed")
-        if not hasattr(self, "_pieces"):
-            led = self.paths.load(self.paths.lay.placement("pieces.yaml"), {}) or {}
-            self._pieces = {p.get("id"): p for p in led.get("pieces") or []}
-        its = (self._pieces.get(o.get("piece")) or {}).get("items") or []
+        its = self.piece_items(o)
         return its[0] if its else ""
 
     def opscen_outcome(self, scope, o):
@@ -389,15 +456,7 @@ class Merger:
             _, sysop = self.find(o.get("item"))
             if sysop is None:
                 return
-            sysop["replaces"] = sorted(set(sysop.get("replaces") or []) | {placed["id"]})
-            sysop["source"] = list(sysop.get("source") or []) + [s for s in placed.get("source") or []
-                                                                  if isinstance(s, dict) and s.get("role") == "placed"]
-            for doc in self.levels.values():
-                for it in doc["items"]:
-                    for k in ("concerns", "derives-from", "realizes"):
-                        if placed["id"] in (it.get(k) or []):
-                            it[k] = uniq([sysop["id"] if x == placed["id"] else x for x in it[k]])
-            placed["status"] = "superseded"
+            self.replace_item(placed, sysop)
         elif o.get("outcome") == "another":
             self.levels[lv]["items"].remove(placed)
             placed["status"] = "draft"
@@ -408,6 +467,49 @@ class Merger:
                 "options": [{"name": "a", "text": "Keep it at level system."}, {"name": "b", "text": "Remove it."}],
                 "recommendation": "a", "reason": o.get("reason") or "No system scenario is the same.",
                 "raised_by": scope})
+
+    def replace_item(self, old, new):
+        """AD §5 "Replaced items" (ADA.R37): `new` `replaces` `old`, which is superseded; its placed anchors carried to
+        `new`; every link that points at it (`concerns`, `derives-from`, `realizes`, `satisfies`, the trace of a
+        driver method) moved to `new`."""
+        if old is new or old.get("id") == new.get("id"):
+            return
+        new["replaces"] = sorted(set(new.get("replaces") or []) | {old["id"]})
+        have = [s for s in new.get("source") or []]
+        new["source"] = have + [s for s in old.get("source") or [] if isinstance(s, dict) and s.get("role") == "placed"
+                                and s not in have]
+        if not new["source"]:
+            new.pop("source")
+        for doc in self.levels.values():
+            for it in doc["items"]:
+                for k in ("concerns", "derives-from", "realizes", "satisfies"):
+                    if old["id"] in (it.get(k) or []):
+                        it[k] = uniq([new["id"] if x == old["id"] else x for x in it[k]])
+        for f in (self.tree.get("fields") or {}).values():
+            for meth in f.get("methods") or []:
+                if isinstance(meth, dict) and old["id"] in (meth.get("derives-from") or []):
+                    meth["derives-from"] = uniq([new["id"] if x == old["id"] else x for x in meth["derives-from"]])
+        old["status"] = "superseded"
+
+    def piece_items(self, o):
+        """The items of the piece of an outcome, from the placement ledger."""
+        if not hasattr(self, "_pieces"):
+            led = self.paths.load(self.paths.lay.placement("pieces.yaml"), {}) or {}
+            self._pieces = {p.get("id"): p for p in led.get("pieces") or []}
+        return list((self._pieces.get(o.get("piece")) or {}).get("items") or [])
+
+    def merged_outcome(self, scope, o):
+        """ADA.R118, AD §5 "Outcome at a level": a reuse candidate merged into an item of the level is removed (set
+        superseded), its anchor carried and its links moved to that item, which `replaces` it (CA-9, finding 14)."""
+        _, into = self.find(o.get("item"))
+        if into is None:
+            self.refused.append(f"{scope}: piece {o.get('piece')} merged into {o.get('item')}, which is not in the "
+                                "level files; its outcome is kept, its items not changed")
+            return
+        for iid in self.piece_items(o):
+            _, old = self.find(iid)
+            if old is not None and old.get("status") not in DEAD:
+                self.replace_item(old, into)
 
     def write(self):
         written = []
@@ -539,8 +641,30 @@ class Level:
             units = [str(u) for u in th.get("units") or []]
             groups = [(f"u{u}", u, [p["id"] for p in m.passages if str(p.get("unit")) == u]) for u in units]
             other = [p["id"] for p in m.passages if str(p.get("unit")) not in units]
+            # CA-9, findings 3 b, 3 d: the answered SYR issues of the unit (each gets one outcome, a `ruling` row) and
+            # the decisions of level system already in the model (placed or written), against which a design
+            # statement is the same or contradicts
+            answered = [i for i in m.items if i.get("_syr") and i.get("kind") == "issue" and i.get("answer")]
+            decs = [i["id"] for i in m.items if i.get("kind") == "decision" and lvl(i) == "system" and live(i)
+                    and not i.get("_syr")]
+
+            def unit_of(i):                         # the unit of an issue: its own, else that of its cited passage
+                if i.get("unit") is not None:
+                    return str(i["unit"])
+                ps = [m.passage_by[x] for x in cited_passages(i) if x in m.passage_by]
+                return str(ps[0].get("unit")) if ps else None
             for name, u, pas in groups + ([("other", "other", other)] if other else []):
-                one(name, {"unit": u, "passages": pas}, self.citing(m, set(pas)), pas)
+                rul = [i["id"] for i in answered if (unit_of(i) == u if u != "other" else unit_of(i) not in units)]
+
+                def build(w, u=u, pas=pas, rul=rul):
+                    part = list(w) if w else pas            # a cut reply splits the unit by its passages (ADA.R24)
+                    return ({"unit": u, "passages": part, "rulings": rul if part == pas or part[:1] == pas[:1] else []},
+                            uniq(self.citing(m, set(part)) + rul + decs), part, [])
+                if len(pas) > 1:
+                    batch(name, pas, None, build)
+                else:
+                    one(name, {"unit": u, "passages": pas, "rulings": rul}, uniq(self.citing(m, set(pas)) + rul + decs),
+                        pas)
         elif stage == "elements":
             stated = [i["id"] for i in m.items if i.get("_syr") and i.get("basis") == "stated" and live(i)]
             design = [i["id"] for i in m.items if not i.get("_syr") and lvl(i) == "system" and live(i)
@@ -566,9 +690,15 @@ class Level:
             one("all", {"work": [p["id"] for p, _ in work], "pieces": [piece_view(p, its) for p, its in work]},
                 [i for _, its in work for i in its] + ctx, source)
         elif stage == "scen":
+            # CA-9, finding 1: a step performs a requirement, child or decision of the system level, so the call gets
+            # the stated requirements with their leaves and the decisions of level system, as the trial did
+            stated = [i["id"] for i in m.items if i.get("_syr") and i.get("basis") == "stated" and live(i)]
+            leaves = [x["id"] for r in stated for x in m.leaves(r)]
+            decs = [i["id"] for i in m.items if i.get("kind") == "decision" and lvl(i) == "system" and live(i)]
+            ifs = [i["id"] for i in t.interfaces() if t.is_ps_pl(i)]
             for c in m.of_kind("context"):
                 if c.get("subtype") == "operational-scenario" and lvl(c) == "system" and live(c):
-                    one(c["id"], {"scenario": c["id"]}, hop(m, [c["id"]]))
+                    one(c["id"], {"scenario": c["id"]}, uniq(hop(m, [c["id"]]) + stated + leaves + decs), (), ifs)
         elif stage in ("oldec", "pldec", "psdec"):
             decs = [i["id"] for i in m.items if i.get("kind") == "decision" and lvl(i) == lv and is_placed(i)
                     and live(i)]
@@ -587,8 +717,12 @@ class Level:
                     and not (lv == "ps" and plan_piece(m, its))}
 
             def build(w):
-                return {"work": list(w), "pieces": [piece_view(*work[x]) for x in w]}, \
-                    hop(m, [i for x in w for i in work[x][1]]), source, []
+                its = hop(m, [i for x in w for i in work[x][1]])
+                if lv in ("pl", "ps"):          # CA-9 (report §4): the items of the level the pieces may merge into
+                    els = {work[x][0].get("container") for x in w} - {None}
+                    els |= {y["id"] for e in list(els) for y in t.instances_of(e)}
+                    its += [i for i in self.naming(m, els, (lv,)) if not is_placed(m.by[i])]
+                return {"work": list(w), "pieces": [piece_view(*work[x]) for x in w]}, uniq(its), source, []
             batch("all", list(work), "piece", build)
         elif stage in ("derive", "struct", "drivers"):
             inside = {x.get("key") for x in th.get("modules") or []}     # the modules of the thread (ADA.R49)
@@ -719,9 +853,40 @@ class Level:
         full = set(elements)
         tree = [{k: v for k, v in e.items() if not k.startswith("_")} if e.get("id") in full else
                 {k: e.get(k) for k in TREE_FIELDS if e.get(k) is not None} for e in m.tree.items]
-        return [("unit.yaml", dump_yaml(json.loads(json.dumps(unit, default=str)))),
-                ("product-tree.yaml", dump_yaml({"items": tree})),
-                ("passages.yaml", dump_yaml({"passages": pas})), ("items.yaml", dump_yaml({"items": its}))]
+        out = [("unit.yaml", dump_yaml(json.loads(json.dumps(unit, default=str)))),
+               ("product-tree.yaml", dump_yaml({"items": tree})),
+               ("passages.yaml", dump_yaml({"passages": pas})), ("items.yaml", dump_yaml({"items": its}))]
+        regs = self.registers_of(m, elements)
+        if regs:
+            out.append(("registers.yaml", dump_yaml({"register_lists": regs})))
+        rul = self.rulings_input()
+        if rul:
+            out.append(("rulings.yaml", rul))
+        return out
+
+    def registers_of(self, m, elements):
+        """CA-9, finding 10: the register list of each PL module among `elements` (or the module of an instance
+        element or of an interface end among them), by reference: `<list>#<block>.<register>` per register, names
+        only (AD §2, MF-35), as `hsi.registers` and a driver method's `registers` cite them."""
+        from archdef.generate.listings import register_names
+        t, mods = m.tree, []
+        for i in elements or ():
+            e = t.by.get(i) or {}
+            cands = [e] + [t.by.get(x) or {} for x in e.get("ends") or []]
+            for c in cands:
+                c = t.by.get(c.get("instance-of")) or c if c.get("instance-of") else c
+                if c.get("register_list") and c not in mods:
+                    mods.append(c)
+        return [{"module": c.get("key") or c["id"], "element": c["id"], "register_list": c["register_list"],
+                 "registers": register_names(self.store.project, c["register_list"])} for c in mods]
+
+    def rulings_input(self):
+        """CA-9, finding 9: at the PL and PS levels, the rulings of the gates for the level (`rulings/<level>.yaml`,
+        ADA.R83), which every call of the level reads."""
+        if self.level not in ("pl", "ps"):
+            return None
+        p = self.paths.eff(self.paths.lay.ruling(self.level))
+        return p.read_text(encoding="utf-8") if p is not None else None
 
     def calls(self, stage, m):
         kind = stage
@@ -794,6 +959,7 @@ class Level:
                                                       "call": "assemble"})
         mg.write()
         self.gap_holds(mg)
+        self.held_outcomes(mg)
         m = self.paths.model()
         A.write_held(m)
         A.place_issues(m)
@@ -858,6 +1024,38 @@ class Level:
                         raise_gap(f"The driver method {meth.get('name')} is declared under {e.get('key') or e['id']}, "
                                   "a module outside the thread; it stays draft until that module's thread runs.",
                                   [e["id"]])
+        mg.write()
+
+    def held_outcomes(self, mg):
+        """ADA.R118, AD §5 "Outcome at a level": the reuse candidates of the level that a stage held, held by one
+        issue of the level per element and cause, that states the cause and concerns their items (CA-9, finding
+        14)."""
+        rows = [o for o in mg.outcomes["outcomes"] if o.get("outcome") == "held" and o.get("level") == self.level]
+        if not rows:
+            return
+        from archdef.assembly import IssueNumbers
+        m = self.paths.model()
+        pieces = {p.get("id"): p for p in self.ledger()}
+        groups = {}
+        for o in rows:
+            p = pieces.get(o.get("piece")) or {}
+            el = p.get("container") or self.cfg["thread"].get("pl") or ""
+            cause = str(o.get("cause") or "no cause given").strip()
+            its = [i for i in p.get("items") or [] if i in m.by and live(m.by[i])]
+            groups.setdefault((el, cause), []).extend(its or ([el] if el else []))
+        have = {it.get("text") for doc in mg.levels.values() for it in doc["items"] if it.get("kind") == "issue"}
+        nums = IssueNumbers(self.store.project, self.cfg, branch_texts=[] if not self.project_run else None,
+                            out=self.store.out)
+        for (el, cause), its in sorted(groups.items()):
+            name = (m.tree.by.get(el) or {}).get("name") or el or "the level"
+            text = f"Reuse candidates of {name} held at level {self.level}: {cause}"
+            if text in have or not its:
+                continue
+            have.add(text)
+            iss = nums.raise_issue(self.store, text, f"archdef run {self.level} (assemble)")
+            mg.levels[self.level]["items"].append({"id": mg.ident("held", text[:80]), "kind": "issue",
+                                                   "subtype": "gap", "iss": iss, "text": text,
+                                                   "concerns": sorted(set(its))})
         mg.write()
 
     def check(self, mg):
@@ -942,10 +1140,15 @@ class Level:
             ins = self.files_digest()
             call_stage = stage not in SCRIPT and stage not in ("proposals", "compare")
             if self.iss.dry:
+                cs = []
                 if call_stage:
-                    m = self.call_model()
-                    cs = self.calls(stage, m)
-                    self.iss.issue_all([c for c in cs if not only or c.name in only])
+                    cs = self.calls(stage, self.call_model())
+                elif stage == "compare":                     # CA-9, finding 15: the script stages' calls rendered
+                    cs = self.compare_calls(self.paths.model(), dry=True)[1]
+                elif stage == "proposals":
+                    from archdef import requests as Q
+                    cs = Q.match_calls(self)
+                self.iss.issue_all([c for c in cs if not only or c.name in only])
                 continue
             m = self.call_model() if call_stage else self.paths.model()
             if not call_stage:
@@ -993,6 +1196,42 @@ class Level:
             return self.compare_stage(mg, m)
         return {}
 
+    def compare_calls(self, m, dry=False):
+        """ADA.R65: one compare call per module with a placed specification -> (modules, calls, generated spec
+        before). CA-9, finding 15: each call carries, besides the losses and the two specifications, the items of
+        levels system and pl that name the module, its instances or their interfaces, and the tree with every field
+        of these, so that a loss can be fixed in the model the generator reads. `dry`: a module whose
+        specification is not generated yet is rendered with an empty one (the size estimate of `--dry-run`)."""
+        from archdef import compare as CMP
+        from archdef.cli import spec_dir
+        ex = self.cfg.get("existing") or {}
+        t = m.tree
+        mods = []
+        for e in t.elements():
+            if t.is_pl_module(e) and (ex.get("copy") or ex.get("layout")):
+                placed = placed_spec_path(self.store.project, ex, e["key"])
+                gen = self.paths.eff(spec_dir(self.cfg, e["key"]) + "/spec.yaml")
+                if placed.is_file() and (gen is not None or dry):
+                    mods.append((e["key"], placed, gen))
+        task, kinds = task_text("compare")
+        calls, before = [], {}
+        for key, placed, gen in mods:
+            before[key] = (load_yaml(gen) or {}) if gen is not None else {}
+            lost = CMP.losses(load_yaml(placed) or {}, before[key])
+            e = t.by_key[key]
+            ids = {e["id"]} | {x["id"] for x in t.instances_of(e["id"])}
+            ifs = [i["id"] for i in t.interfaces() if set(i.get("ends") or []) & ids]
+            its = self.naming(m, ids | set(ifs), ("system", "pl"), keys={key})
+            model = [x for x in self.inputs_of({"module": key, "element": e["id"]}, m, its, (), sorted(ids) + ifs)
+                     if x[0] != "unit.yaml"]
+            ins = [("losses.yaml", dump_yaml({"module": key, "element": e["id"], "losses": lost})),
+                   ("placed-spec.yaml", placed.read_text(encoding="utf-8")),
+                   ("generated-spec.yaml", gen.read_text(encoding="utf-8") if gen is not None else "{}\n")] + model
+            calls.append(Call(reply_schema=reply_schema("compare"), name=f"{self.level}-compare-{key}", kind="compare",
+                              level=self.level, stage="compare", system=PKG / "prompts/system.md",
+                              render=lambda _w, ins=ins: (task + "\n" + forms_text(kinds), ins)))
+        return mods, calls, before
+
     def compare_stage(self, mg, m):
         """ADA.R65: one call per module with a placed specification (`placed_spec_path`: `existing.layout`, else
         `existing.copy`/spec/<key>/spec.yaml), its reply
@@ -1000,27 +1239,9 @@ class Level:
         regenerated `spec.yaml` holds it (`compare.count`), written to `compare/losses.yaml`."""
         from archdef import compare as CMP
         from archdef.cli import spec_dir
-        ex = self.cfg.get("existing") or {}
-        mods = []
-        for e in m.tree.elements():
-            if m.tree.is_pl_module(e) and (ex.get("copy") or ex.get("layout")):
-                placed = placed_spec_path(self.store.project, ex, e["key"])
-                gen = self.paths.eff(spec_dir(self.cfg, e["key"]) + "/spec.yaml")
-                if placed.is_file() and gen is not None:
-                    mods.append((e["key"], placed, gen))
+        mods, calls, before = self.compare_calls(m)
         if not mods:
             return {"compare": "no placed specification"}
-        task, kinds = task_text("compare")
-        calls, before = [], {}
-        for key, placed, gen in mods:
-            before[key] = load_yaml(gen) or {}
-            lost = CMP.losses(load_yaml(placed) or {}, before[key])
-            ins = [("losses.yaml", dump_yaml({"module": key, "losses": lost})),
-                   ("placed-spec.yaml", placed.read_text(encoding="utf-8")),
-                   ("generated-spec.yaml", gen.read_text(encoding="utf-8"))]
-            calls.append(Call(reply_schema=reply_schema("compare"), name=f"{self.level}-compare-{key}", kind="compare", level=self.level, stage="compare",
-                              system=PKG / "prompts/system.md",
-                              render=lambda _w, ins=ins: (task + "\n" + forms_text(kinds), ins)))
         replies = self.iss.issue_all(calls)
         for c in calls:
             mg.merge(c.name, replies.get(c.name), "compare")

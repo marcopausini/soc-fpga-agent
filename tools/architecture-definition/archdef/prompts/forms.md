@@ -20,7 +20,7 @@ items:
 ```
 ## parameter
 An entry of the top-level section `items` (never a section named `parameter`). Fields: key, kind (parameter), text (its name), value {all: <value>} or per variant, unit, range {min, max},
-derives-from or source, clock {name} for a clock domain, budget {quantity, unit, limit, allocations [{element, share}]}.
+derives-from or source, clock {name} for a clock domain, budget {quantity, unit, limit, allocations [{element, value}]} (`value` the share of the element, in the budget's unit).
 ```yaml
 items:
   - key: p1
@@ -34,7 +34,11 @@ items:
 ## decision
 An entry of the top-level section `items` (never a section named `decision`). Fields: key, kind (decision), subtype (architecture, design, allocation), text, summary (In the context of ..., facing ..., we chose ... over ...), question, criteria [names], options
 [{name, evaluation {criterion: text}, evidence: 'passage:<id>' or 'item:<id>', chosen: true on one}], choice,
-rationale, consequences [texts], confirmation, governs [ids], realizes [ids], derives-from [ids].
+rationale, consequences [texts], confirmation, governs [ids], realizes [ids], derives-from [ids], project_wide
+(true where the whole project carries the decision). A decision has at least two options, a project-wide one at least
+three; the evidence of an option is a passage, an item, or a public practice named precisely in words (a standard and
+its clause, a handbook and its section, a public repository and its file). An allocation that the source does not
+state is an allocation decision (subtype allocation) that `governs` the elements it allocates to.
 ```yaml
 items:
   - key: d1
@@ -88,8 +92,13 @@ items:
 ```
 ## scenario
 An entry of the top-level section `items` (never a section named `scenario`). Fields: key, kind (scenario), text, derives-from [the operational scenario], realizes [requirement ids], trigger,
-instances (as for an operational scenario: `[{name, elements: {<module key>: <instance element id>}}]`), steps [{id, element, item, via, guard} at level system; {id, call: '<module or component key>.<name>',
-args, wait {predicate, deadline, on_expiry}} at level ps].
+preconditions (modes, states), outcome (what is observable at the system boundary), test_case (the integration test
+it becomes), scope [the participants of its steps], instances (as for an operational scenario: `[{name, elements: {<module key>: <instance element id>}}]`), steps [{id, element, item, via, guard} at level system; {id, call: '<module or component key>.<name>',
+args, wait {predicate, deadline, on_expiry}} at level ps]. At level system every step has `element` (its participant)
+and `item` (the requirement, child or decision of `items.yaml` it performs; never a text), and `via` where it crosses an
+interface; a step states no value, names no register and calls no driver method. Where no item states what a step
+performs, write a request for the missing obligation (its `waiting` the scenario's key) and give the step the nearest
+item with a `note` naming what is missing.
 ```yaml
 items:
   - key: s1
@@ -100,6 +109,11 @@ items:
       - name: downlink
         elements:
           gain: GAINDL
+    trigger: 'The host asks for a tone.'
+    preconditions: 'The data path is running.'
+    outcome: 'The tone is present on the output.'
+    test_case: 'Start a tone and measure it on the output.'
+    scope: [PSSOFT, TONEPL]
     steps:
       - id: s1
         element: PSSOFT
@@ -159,24 +173,43 @@ compare:
     '/clocks[clk]/freq': 'key:i1'
 ```
 ## outcome
-`outcomes: [{piece: <piece id>, outcome: taken-up, merged or held, item: <id or key:...>, cause: <for held>}]`.
+`outcomes: [{piece: <piece id>, outcome: taken-up, merged or held, item: <id or key:...>, cause: <for held>, reason}]`.
+`taken-up`: `item` the item the piece becomes (its own item, completed or changed, or a new one); `merged`: `item` the
+item of the level it merges into (the driver removes the piece's item, carries its anchor and moves its links);
+`held`: `cause`, one of: system-level (it belongs to the system level), outside-thread, micro-architecture (inside a
+module, left to its design), not-a-decision, no-options (a decision that cannot be completed for want of options),
+needs-answer (a question the inputs do not settle), or another cause in a few words. Keep the existing options and
+choice of a decision; where you would choose another, write a doubt.
 ```yaml
 outcomes:
   - piece: P02
     outcome: taken-up
     item: PLRAAA
 ```
-For a placed operational scenario of another level (task `opscen`): `outcome` is `same` (`item`: the system operational scenario it equals), `another` or `rewrite`; the piece names the placed item.
+For a placed operational scenario of another level (task `opscen`): `outcome` is `same` (`item`: the system operational scenario it equals), `another` (with its `reason`) or `rewrite`; the piece names the placed item.
 ## statement
-`statements: [{passage: <passage id>, outcome: decision, context, covered, rejected, item: <id or key>, reason}]`.
+`statements: [{passage: <passage id>, outcome: decision, requirement, context, covered or rejected, item: <id or key>, reason}]`,
+and one entry per answered issue of SYR in `items.yaml`: `{ruling: <the issue's id>, outcome, item, reason}`, outcome
+`decision` where its answer holds a part of a stated requirement as a decision (`item` that decision), else `covered`.
+A design statement that a decision of `items.yaml` already states (same question, same choice): outcome `decision`,
+`item` that decision's id. One that contradicts a decision of `items.yaml`: the same, and a doubt with cause
+`contradiction with the source` (the source counts). A passage that states no design (an obligation, a reference, a
+heading, context) is `context` with its context item, `covered` with the item that covers it, or `rejected` with its
+`reason`.
 ```yaml
 statements:
   - passage: PSGAAB
     outcome: decision
     item: 'key:d1'
+  - ruling: RULAAA
+    outcome: covered
+    item: REQAAD
+    reason: 'The answer keeps the row as written.'
 ```
 ## request
-`requests: [{passages: [passage ids], need: <what is missing>, waiting: [ids or keys]}]`.
+`requests: [{passages: [passage ids], need: <what is missing>, waiting: [ids or keys], row: <id>}]`; `row` only where a
+stated requirement or an approved proposal of `items.yaml` already covers the need (the driver then closes the
+request, citing it).
 ```yaml
 requests:
   - passages: [PSGAAP]
@@ -220,7 +253,8 @@ doubts:
 ```
 
 ## consolidation
-`clusters: [{id, question, doubts [numbers]}]`, `verdicts: [{number, verdict confirm|rewrite|withdraw, reason, question, options, recommendation}]` (a rewrite gives the new parts), `against: [{number, gate, row, text}]` (the earlier ruling a recommendation goes against), `merges: {issues: [{keep, merge [ids]}], parameters: [{keep, merge [ids]}]}`.
+`clusters: [{id, question, doubts [numbers]}]`, `verdicts: [{number, verdict confirm|rewrite|withdraw, reason, question, options, recommendation}]` (a rewrite gives the new parts), `against: [{number, gate, row, text}]` (the earlier ruling a recommendation goes against: `row` the `issue` of the
+ruling in `rulings.yaml`, `text` its answer); `verdicts` only for the doubts of `stale.yaml`, `merges: {issues: [{keep, merge [ids]}], parameters: [{keep, merge [ids]}]}`.
 ```yaml
 clusters:
   - id: C1
@@ -240,4 +274,18 @@ merges:
     - keep: ISSAAA
       merge: [ISSAAB]
   parameters: []
+```
+## change
+An existing item or element changed, never added: an entry of `items` with its `id` and no `key`, holding only the
+fields that change, never `kind` or `type`; a field you write replaces the whole field (give a list in full). A field
+of an element or interface of the product tree: `tree: {fields: {<id>: {<field>: <value>}}}`.
+```yaml
+items:
+  - id: REQAAC
+    text: 'The module shall apply a new step at the next sample.'
+    derives-from: [CHDAAA, DECAAA]
+tree:
+  fields:
+    TONEPL:
+      register_list: regs/tone_cfg.yaml
 ```

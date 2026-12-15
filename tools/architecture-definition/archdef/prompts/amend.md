@@ -1,4 +1,4 @@
-<!-- forms: requirement, parameter, decision, context, scenario, tree -->
+<!-- forms: change, requirement, parameter, decision, context, scenario, tree -->
 # Task: amend
 
 Apply the answers given, which give new wording or whose prepared edit was invalidated, to the items of their doubts only.

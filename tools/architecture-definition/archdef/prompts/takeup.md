@@ -1,4 +1,4 @@
-<!-- forms: requirement, parameter, context, scenario, outcome -->
+<!-- forms: change, requirement, parameter, context, scenario, outcome, doubt -->
 # Task: takeup
 
 Give each placed piece of the level given one outcome: taken up as an item of the level, merged into an item, or held with its cause.
