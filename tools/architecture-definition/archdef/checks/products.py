@@ -230,7 +230,8 @@ def answered_gates(inp):
 
 def check_doubt_form(inp):
     """AD §8 "Doubt form" (as amended by CA-14 of WI-033): the doubts file of a gate not yet answered; a doubt the gate
-    marked lacking (ADA.R76) is reported as information (`info_doubts_lacking`), not failed."""
+    marked lacking (ADA.R76) is reported as information (`info_doubts_lacking`), not failed, for its missing parts
+    only: one that changes an item the last assembly does not hold still fails."""
     if not inp.doubts:
         return None
     done = answered_gates(inp)
@@ -251,9 +252,14 @@ def doubt_form_failures(inp, docs, skip_lacking=False):
     out = []
     for name, doc in docs:
         for d in doc.get("doubts") or []:
-            if not isinstance(d, dict) or d.get("withdrawn") or (skip_lacking and d.get("lacking")):
+            if not isinstance(d, dict) or d.get("withdrawn"):
                 continue
             w = f"{name} doubt {d.get('number')}"
+            if skip_lacking and d.get("lacking"):       # the exemption covers the missing parts only (acceptance of WI-033)
+                gone = [x for x in d.get("changes") or [] if x not in known]
+                if gone:
+                    out.append((None, f"{w}: changes {gone}, absent at the last assembly"))
+                continue
             miss = [k for k in ("question", "recommendation", "reason") if blank(d.get(k))]
             opts = [o for o in d.get("options") or [] if isinstance(o, dict)]
             if len(opts) < 2:

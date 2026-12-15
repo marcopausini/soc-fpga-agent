@@ -220,3 +220,15 @@ def test_a_doubt_the_gate_marked_lacking_is_information_not_a_failure(fx, tmp_pa
     assert CR.failing_rules(res) == [], CR.report(res)
     assert res["info"]["doubt marked lacking"] == ["g1-doubts.yaml doubt 3: marked lacking at the gate "
                                                    "(lacks recommendation)"]
+
+
+def test_a_doubt_marked_lacking_that_changes_a_vanished_item_still_fails(fx, tmp_path):
+    """The exemption covers the missing parts only (the architect's answer at the acceptance of WI-033)."""
+    from archdef.checks import run as CR
+    fx.doubts["gate"] = "g2"
+    d = _doubt3(fx)
+    d.pop("recommendation")
+    d["lacking"] = ["lacks recommendation"]
+    d["changes"] = list(d.get("changes") or []) + ["ZZZZZZ"]
+    res = fx.run(tmp_path)
+    assert CR.failing_rules(res) == ["doubt-form"], CR.report(res)
