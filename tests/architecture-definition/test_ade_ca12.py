@@ -112,6 +112,7 @@ def test_outcomes_of_one_piece_at_two_levels_are_both_kept(fresh, tmp_path):
     rf = K.RunFolder(tmp_path / "calls", "widget", "run-x", 7)
     for lvl, stage, item in (("ps", "takeup", "ITMPSA"), ("pl", "pldec", "ITMPLA"), ("pl", "derive", "ITMPLB")):
         mg = LV.Merger(cfg, store, rf, lvl, False)
+        mg._pieces = {"p-mixed": {"id": "p-mixed", "items": ["ITMPSA", "ITMPLA", "ITMPLB"]}}  # a mixed piece (CA-16)
         mg.merge(f"{lvl}-{stage}-all", {"outcomes": [{"piece": "p-mixed", "outcome": "taken-up", "item": item}]}, stage)
         mg.write()
     rows = [o for o in load_yaml(out / "architecture/widget/ledgers/placed-outcomes.yaml")["outcomes"]

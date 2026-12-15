@@ -431,6 +431,12 @@ class Merger:
             o = {**self.resolve(scope, o), "level": self.level, "stage": stage}
             if stage == "opscen":
                 self.opscen_outcome(scope, o)
+            elif o.get("outcome") == "taken-up" and o.get("item") and o["item"] not in self.piece_items(o):
+                # AD §5 "Outcome at a level": taken up is "kept with its identifier"; a piece that becomes another
+                # item is merged. Refused, the piece keeps no outcome and goes to the `takeup` stage (CA-16, QA)
+                self.refused.append(f"{scope}: piece {o.get('piece')} taken up as {o['item']}, not an item of the "
+                                    "piece (taken up keeps its identifier, AD §5); no outcome, left to the takeup stage")
+                continue
             elif o.get("outcome") == "merged":
                 self.merged_outcome(scope, o)
             # AD §5 "Outcome at a level": the level a reuse candidate belongs to gives it one outcome; a mixed piece
