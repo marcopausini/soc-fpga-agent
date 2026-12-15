@@ -480,3 +480,17 @@ def test_scenarios_rendered(fx, open_page):
     assert "Off-nominal branches: none in the model for this scenario" in text(pg, "#card")
     order = pg.eval_on_selector_all("#card table.steps tr td:nth-child(2) a.id", "e => e.map(x => x.dataset.id)")
     assert order == ["PSW6C7", "VDN4F5", "VDS6G7"]
+
+
+def test_rulings_passed_to_the_level(fx, open_page):
+    """EXP.R47: a ruling passed to the level, verbatim with its date, on the doubt whose items it bears on and on the
+    item."""
+    page, _, d = fx.build("inputs-g2.yaml")
+    pg = open_page(page)
+    x = next(x for x in d["gate"]["doubts"] if "PPA2B4" in x["changes"])
+    pg.evaluate("(n) => window.__explorer.openDoubt(n)", x["n"])
+    pe = text(pg, "#pe")
+    assert "ruling passed to the level · gate G1, row D-2, 2026-12-10" in pe
+    assert "“Change: allocate the open command to each valve driver instance, not to the type.”" in pe
+    nav(pg, "trace", "RPA2Y3")
+    assert "Passed to the level as a ruling of gate G1, row D-2, 2026-12-10" in text(pg, "#card")

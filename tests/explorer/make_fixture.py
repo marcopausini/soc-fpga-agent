@@ -322,7 +322,7 @@ for k, (q, ch, ctx, g, c) in enumerate(g2q, 1):
         "changes": ch, "context": ctx, "spread": 10 - k, "class": c, "group": g, "rank": k, "form": "full",
         "evidence": [{"passage": "PSE6W7"}]})
 w(a + "gate/g2-doubts.yaml", g2, HDR)
-w(a + "rulings/pl.yaml", {"level": "pl", "rulings": [{"gate": "G1", "id": "D-2", "items": ["RPA2Y3"], "question": "Allocation of the open command",
+w(a + "rulings/pl.yaml", {"level": "pl", "rulings": [{"gate": "G1", "id": "D-2", "items": ["RPA2Y3", "PPA2B4"], "question": "Allocation of the open command",
    "answer": "Change: allocate the open command to each valve driver instance, not to the type.", "date": "2026-12-10"}]}, HDR)
 
 # ---------------------------------------------------------------- inputs files

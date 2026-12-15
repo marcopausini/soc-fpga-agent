@@ -5,6 +5,7 @@ rulings:
   id: D-2
   items:
   - RPA2Y3
+  - PPA2B4
   question: Allocation of the open command
   answer: 'Change: allocate the open command to each valve driver instance, not to the type.'
   date: '2026-12-10'

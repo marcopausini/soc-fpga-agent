@@ -77,9 +77,11 @@
     return s;
   }
   const holders = id => (I[id] && I[id].h ? `<div class="hb">Held by ${I[id].h.map(h => named(h)).join("; ")}</div>` : "");
+  const rulingHtml = r => `ruling of gate ${esc(r.gate)}, row ${esc(r.row)}, ${r.date ? esc(r.date) : "no date stated"}: “${rich(r.text)}”`;
   function answersOn(id) {
-    const a = (I[id] && I[id].ans) || [];
-    return a.map(x => `<div class="small">Answer of gate ${esc(x.gate)}, row ${esc(x.row)}, ${x.date ? esc(x.date) : "no date stated"}: “${rich(x.text)}”</div>`).join("");
+    const a = (I[id] && I[id].ans) || [], rl = (I[id] && I[id].rul) || [];
+    return a.map(x => `<div class="small">Answer of gate ${esc(x.gate)}, row ${esc(x.row)}, ${x.date ? esc(x.date) : "no date stated"}: “${rich(x.text)}”</div>`).join("") +
+      rl.map(r => `<div class="small">Passed to the level as a ${rulingHtml(r)}</div>`).join("");
   }
   const VIEWNAME = { decision: "Decision card", trace: "Trace", alloc: "Context and allocation", ifaces: "Interfaces", scen: "Scenarios" };
   function itemLine(id, opt = {}) {
@@ -270,9 +272,11 @@
     members.forEach(m => { nd += m.ndeps; m.deps.forEach(([k, l, c]) => { deps[k + "|" + l] = (deps[k + "|" + l] || 0) + c; }); });
     const ev = [];
     members.forEach(m => m.rulings.forEach(r => ev.push(`<div class="ev"><span class="w">ruling · gate ${esc(r.gate)}, row ${esc(r.row)}, ${r.date ? esc(r.date) : "no date stated"}</span> “${rich(r.text)}”</div>`)));
+    const passed = new Map(); changes.forEach(i => ((I[i] && I[i].rul) || []).forEach(r => passed.set(`${r.gate}|${r.row}`, r)));
+    passed.forEach(r => ev.push(`<div class="ev"><span class="w">ruling passed to the level · gate ${esc(r.gate)}, row ${esc(r.row)}, ${r.date ? esc(r.date) : "no date stated"}</span> “${rich(r.text)}”</div>`));
     members.forEach(m => m.evidence.forEach(e => ev.push(evHtml(e))));
     members.forEach(m => m.quotes.forEach(q => ev.push(`<div class="ev"><span class="w">§${esc(q.section)}${q.version ? " · source " + esc(q.version) : ""}</span> <q>${rich(q.quote)}</q> <span class="muted">(${named(q.item)}${q.passage ? ", passage " + idlink(q.passage) : ""})</span></div>`)));
-    const nq = members.reduce((a, m) => a + m.quotes.length, 0), nr = members.reduce((a, m) => a + m.rulings.length, 0), ne = members.reduce((a, m) => a + m.evidence.length, 0);
+    const nq = members.reduce((a, m) => a + m.quotes.length, 0), nr = members.reduce((a, m) => a + m.rulings.length, 0) + passed.size, ne = members.reduce((a, m) => a + m.evidence.length, 0);
     let h = `<h4>Items the answer changes <span class="via">${changes.length}</span></h4><div id="pi">${changes.slice(0, LIM.items).map(i => itemLine(i)).join("")}</div>` +
       (changes.length > LIM.items ? `<button class="moreb" data-x="pi">Show ${changes.length - LIM.items} more</button>` : "") +
       `<h4>Items that depend on them <span class="via">${nd}</span></h4>` +
