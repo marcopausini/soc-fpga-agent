@@ -203,7 +203,6 @@ def gate_data(g, m, inp, out_dir):
         d["words"] = sum(count_words(plain(t, m)) for t in [x["q"]] + [o["text"] for o in x["opts"]] + [x["rec"], x["why"]])
         doubts.append(d)
     total = count_words(asked) + count_words(how) + sum(words.values())
-    full = [e for e in entries if e["form"] == "full"]
     major = [x for x in g.doubts if x["cls"] == "major"]
     groups = []
     for key, name, view, mode in GROUPS:
@@ -212,8 +211,8 @@ def gate_data(g, m, inp, out_dir):
             ds = [x for x in g.doubts if x["group"] == key]
             groups.append({"key": key, "name": name, "view": view, "mode": mode, "entries": [e["n"] for e in es],
                            "doubts": len(ds), "major": sum(1 for x in ds if x["cls"] == "major"),
-                           "full": sum(1 for e in es if e["form"] == "full"),
-                           "consent": sum(1 for e in es if e["form"] == "consent"),
+                           "full": g.count_doubts(es, "full"),                  # doubts, a cluster its members
+                           "consent": g.count_doubts(es, "consent"),
                            "first": min(byn[e["n"]]["rank"] for e in es)})
     groups.sort(key=lambda gr: gr["first"])
     b = g.bound
@@ -233,7 +232,7 @@ def gate_data(g, m, inp, out_dir):
     return {"gate": g.gate, "asked": asked, "how": how, "answersFile": inp.answers.name if inp.answers else None,
             "doubts": doubts, "entries": entries, "clusters": g.cluster_list(), "groups": groups,
             "words": total, "wordsPer": words, "major": len(major), "minor": len(g.doubts) - len(major),
-            "full": len(full), "consent": len(entries) - len(full), "bound": b, "above": above, "aboveShort": short,
+            "full": g.count_doubts(entries, "full"), "consent": g.count_doubts(entries, "consent"), "bound": b, "above": above, "aboveShort": short,
             "derived": dict(g.derived), "withdrawn": g.withdrawn, "status": g.status_counts(),
             "failures": g.failures, "proposals": g.proposals, "propSet": g.prop_set,
             "propOneByOne": sum(1 for p in g.proposals if p["one_by_one"]),

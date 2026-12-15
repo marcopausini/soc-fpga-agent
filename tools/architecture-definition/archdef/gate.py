@@ -688,9 +688,9 @@ class Gate:
             total, n_major = int(report["words_to_read"]), int(report.get("major") or 0)
             longest, above = int(mw.get("max") or 0), [str(n) for n in mw.get("above") or []]
             fb = int((report.get("load") or {}).get("full_form_bound") or fb)
-            self.lines.append(f"- Explorer's report: {report.get('entries')} entries on the page, "
-                              f"{report.get('full_form')} answered one by one, {report.get('consent_list')} on the "
-                              f"consent list (a cluster one entry), {n_major} major")
+            self.lines.append(f"- Explorer's report: {report.get('entries')} entries on the page (a cluster one "
+                              f"entry); {report.get('full_form')} doubts answered one by one, "
+                              f"{report.get('consent_list')} on the consent list (a cluster its members), {n_major} major")
             how = "as the explorer counts them (EXP §4.3)"
         else:
             total, n_major = sum(words(x) for x in out), len(major)

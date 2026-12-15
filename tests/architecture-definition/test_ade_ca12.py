@@ -156,7 +156,7 @@ def test_the_gate_summary_states_the_explorer_counts_against_the_bound(explorer_
     assert "WARNING load bound: 7000 words to read, bound 50" in s
     assert "WARNING load bound: 13 major doubts, above the bound of 12 doubts answered one by one" in s
     assert "WARNING load bound: major doubts above 250 words: 4 (longest 300)" in s
-    assert "19 entries on the page, 11 answered one by one, 8 on the consent list" in s
+    assert "19 entries on the page (a cluster one entry); 11 doubts answered one by one, 8 on the consent list" in s
     assert "words of the major doubts" not in s
 
 

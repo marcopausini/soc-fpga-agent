@@ -555,6 +555,12 @@ class Gate:
             out.append({"n": x["n"], "cluster": cl.get(x["n"]), "form": x["form"], "group": x["group"]})
         return out
 
+    @staticmethod
+    def count_doubts(entries, form):
+        """The doubts of the entries of a form: a cluster counts its members (ADA.R109, EXP §4.3 "Count of the doubts
+        in full form"; CA-13), not one entry."""
+        return sum(len(e["cluster"]["members"]) if e.get("cluster") else 1 for e in entries if e["form"] == form)
+
     def words(self):
         """Words to read (specification §4.3): what is asked and how to answer; for each doubt, answered one by one
         or on the consent list, its question, options, recommendation and reason, as the page renders them."""
@@ -577,11 +583,11 @@ class Gate:
 
     def asked(self):
         lv = " and ".join(self.inp.levels) or "the"
-        full = sum(1 for e in self.entries() if e["form"] == "full")
+        full = self.count_doubts(self.entries(), "full")
         asked = (f"Answer the doubts of gate {self.gate} and approve the items of the {lv} "
                  f"level{'s' if len(self.inp.levels) > 1 else ''} as a set. The doubts are grouped by the part their "
-                 f"answer changes and ranked, major first: the first {full} are answered one by one, the others on the "
-                 f"consent list.")
+                 f"answer changes and ranked, major first: the first {full} doubts are answered one by one, the others "
+                 f"on the consent list.")
         how = (f"Answer on the row of each doubt in the answers file "
                f"{self.inp.answers.name if self.inp.answers else 'of the gate'}, in Plannotator or the chat: keep, change "
                f"with your wording, or reject with the reason. Consent to the consent list on its row, or answer a doubt "
