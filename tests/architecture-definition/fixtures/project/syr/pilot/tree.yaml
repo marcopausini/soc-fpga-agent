@@ -1,110 +1,92 @@
-# Made-up pilot output of SYR for the fixture (the form the reader pilot reads). No project content.
+# Made-up pilot output of SYR in the form WI-025 wrote it (the form the reader pilot reads). No project content.
+source:
+  version: widget-spec v2
+  sha256: 3b1f0c9e8d7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c
+level: system
+status: candidate
+note: Requirement tree of the pilot rows; each node's when and text are verbatim parts of its row's text.
 areas:
 - area: tone
   name: Test tone
-  units:
-  - '2'
   rows:
-  - id: REQAAA
-    sid: TW-01
+  - sid: TW-01
+    id: REQAAA
     text: The card shall emit a test tone at the configured step.
-    status: approved
+    value: test
+    apply: Static
+    source_cell: §2
+    anchor: {section: '2', prefix: 'TW-01 | ', suffix: ' | test'}
     tree:
-    - id: CHDAAA
+    - id: TW-01/1
       text: emit a test tone
-      source:
-      - section: '2'
-        exact: emit a test tone
-        prefix: 'TW-01 | The card shall '
-        role: requirement-table-row
-    - id: CHDAAB
+    - id: TW-01/2
       text: at the configured step
-      source:
-      - section: '2'
-        exact: at the configured step
-        prefix: ' shall emit a test tone '
-        role: requirement-table-row
-  - id: REQAAC
-    sid: TW-03
+    not_obligations: []
+  - sid: TW-03
+    id: REQAAC
     text: The processor software shall set the tone step through the register interface.
-    status: approved
+    value: test
+    apply: Static
+    source_cell: §2
+    anchor: {section: '2', prefix: 'TW-03 | ', suffix: ' | test'}
 - area: gain
   name: Channel gain
-  units:
-  - '2'
-  - '3'
   rows:
-  - id: REQAAB
-    sid: TW-02
+  - sid: TW-02
+    id: REQAAB
     text: The card shall scale the left and the right channel by their gains.
-    status: approved
+    value: test
+    apply: Static
+    source_cell: §2
+    anchor: {section: '2', prefix: 'TW-02 | ', suffix: ' | test'}
     tree:
-    - id: CHDAAC
-      text: scale the left channel by its gain
+    - id: TW-02/1
+      text: scale the left
       reworded: The card shall scale the left channel by its gain.
       reason: The cell names both channels in one clause.
-      source:
-      - section: '2'
-        exact: scale the left
-        prefix: 'TW-02 | The card shall '
-        role: requirement-table-row
-    - id: CHDAAD
-      text: scale the right channel by its gain
+    - id: TW-02/2
+      text: the right channel by their gains
       reworded: The card shall scale the right channel by its gain.
       reason: The cell names both channels in one clause.
-      source:
-      - section: '2'
-        exact: the right channel by their gains
-        prefix: 'hall scale the left and '
-        role: requirement-table-row
-  - id: REQAAE
-    sid: TW-05
+  - sid: TW-05
+    id: REQAAE
     text: The card shall keep the channel gains across a restart.
-    status: approved
+    value: demonstration
+    apply: Static
+    source_cell: §3
+    anchor: {section: '3', prefix: 'TW-05 | ', suffix: ' | demonstration'}
 - area: link
   name: Sample link
-  units:
-  - '3'
   rows:
-  - id: REQAAD
-    sid: TW-04
+  - sid: TW-04
+    id: REQAAD
     text: The card shall pass the samples to the host over the sample link.
-    status: approved
-  - id: REQAAF
-    sid: TW-06
+    value: test
+    apply: Static
+    source_cell: §3
+    anchor: {section: '3', prefix: 'TW-04 | ', suffix: ' | test'}
+  - sid: TW-06
+    id: REQAAF
     text: The card shall report the channel levels to the host.
-    status: draft
+    value: test
+    apply: Static
+    source_cell: §3
+    anchor: {section: '3', prefix: 'TW-06 | ', suffix: ' | test'}
     tree:
-    - id: CHDAAE
+    - id: TW-06/1
       text: report the channel levels
-      source:
-      - section: '3'
-        exact: report the channel levels
-        prefix: 'TW-06 | The card shall '
-        role: requirement-table-row
       children:
-      - id: CHDAAG
-        text: report the left level
+      - id: TW-06/1.1
+        text: channel levels
         reworded: The card shall report the level of the left channel.
         reason: The cell names the levels together.
-        source:
-        - section: '3'
-          exact: channel levels
-          prefix: 'e card shall report the '
-          role: requirement-table-row
-      - id: CHDAAH
-        text: report the right level
+      - id: TW-06/1.2
+        text: channel levels
         reworded: The card shall report the level of the right channel.
         reason: The cell names the levels together.
-        source:
-        - section: '3'
-          exact: channel levels
-          prefix: 'e card shall report the '
-          role: requirement-table-row
-    - id: CHDAAF
-      text: to the host
-      source:
-      - section: '3'
-        exact: to the host
-        prefix: 'port the channel levels '
-        role: requirement-table-row
+    - id: TW-06/2
+      when: to the host
+      text: report
+      reworded: The card shall report to the host.
+      reason: A made-up condition, to carry a when.
+    not_obligations: []

@@ -1,0 +1,21 @@
+# Made-up pilot output of SYR in the form WI-025 wrote it (the form the reader pilot reads). No project content.
+findings: []
+rows:
+- row: TW-01
+  type: functional
+  uses: [Tone step, coarse]
+  element: null
+  verification: test
+  anchors: [PSGAAE]
+- row: TW-02
+  type: functional
+  uses: []
+  element: null
+  verification: test
+  anchors: [PSGAAF]
+- row: TW-03
+  type: interface
+  uses: []
+  element: null
+  verification: Test
+  anchors: [PSGAAG]

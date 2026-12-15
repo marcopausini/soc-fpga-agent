@@ -1,5 +1,6 @@
 """ADE9: the input adapter (ADA.R12 to ADA.R15): the fixture SYR output in both forms, project-run gating, and no part
 but the adapter opening a SYR file."""
+import re
 import sys
 
 import yaml
@@ -9,8 +10,10 @@ from archdef.common import load_yaml
 
 PILOT = {"reader": "pilot", "files": {"tree": "syr/pilot/tree.yaml", "stated": "syr/pilot/stated.yaml",
                                       "passages": "syr/pilot/passages.yaml", "units": "syr/pilot/units",
-                                      "answers": "syr/pilot/answers.md"}}
+                                      "answers": "syr/pilot/answers.md", "review": "syr/pilot/review.md"}}
 FORM = "architecture/widget/inputs/requirements.yaml"
+MANIFEST = "architecture/widget/inputs/manifest.yaml"
+ID6 = re.compile(r"^[A-Z2-9]{6}$")
 
 
 def set_reader(project, syr):
@@ -20,27 +23,81 @@ def set_reader(project, syr):
     p.write_text(yaml.safe_dump(d, sort_keys=False))
 
 
-def records(form):
-    """The records of an input form, the file and row of an answer apart (each form's answers file differs)."""
-    for i in form["issues"]:
-        i.get("answer", {}).pop("file", None)
-        i.get("answer", {}).pop("row", None)
-    return form
+def walk(nodes):
+    for n in nodes or []:
+        yield n
+        yield from walk(n.get("children"))
 
 
-def test_same_records_from_both_forms(project, tmp_path, capsys):
+def pilot_form(project, tmp_path, name="out"):
+    set_reader(project, PILOT)
+    out = tmp_path / name
+    assert main(["inputs", "--project", str(project), "--out", str(out)]) == 0
+    return load_yaml(out / FORM), load_yaml(out / MANIFEST), out
+
+
+def test_pilot_reads_the_real_pilot_form(project, tmp_path, capsys):
+    """The pilot output as WI-025 wrote it: nodes by path and without anchors, per-unit `P<n>` and `F<n>`, findings
+    with marks, rows and quotes by sid, proposals by passage and exact (CA-3)."""
     assert main(["inputs", "--project", str(project), "--evaluation"]) == 0
     a = load_yaml(project / FORM)
-    assert a == load_yaml(project.parent / "project" / FORM)
-    set_reader(project, PILOT)
-    out = tmp_path / "out"
+    b, man, _ = pilot_form(project, tmp_path)
+    line = capsys.readouterr().out
+    assert "reader pilot:" in line and "identifiers drawn" in line and "anchors written" in line
+    m = man["map"]
+    # identifiers drawn for every node, proposal and finding, the map kept in the manifest
+    assert {"TW-01/1", "TW-06/1.1", "TW-06/2", "3/P1", "3/P2", "3/P3", "4/P1", "3/F1", "4/F1", "4/F2"} <= set(m)
+    assert all(ID6.match(v) for v in m.values()) and len(set(m.values())) == len(m)
+    assert m["3/P1"] != m["4/P1"] and m["3/F1"] != m["4/F1"]
+    # the rows: the same records as the syr-agent form's
+    def rows(form):
+        return {r["id"]: (r["sid"], r["text"], r.get("type"), r.get("verification"), r.get("uses"))
+                for ar in form["areas"] for r in ar["rows"]}
+    assert rows(a) == rows(b)
+    by = {r["sid"]: r for ar in b["areas"] for r in ar["rows"]}
+    assert by["TW-01"]["uses"] == ["PARAAA"]                  # a name cut at its comma joined, read as identifier
+    for r in by.values():
+        assert r["source"][0]["passage"]
+        for n in walk(r.get("tree")):
+            assert ID6.match(n["id"]) and n["source"] and all(s["passage"] for s in n["source"])
+    t6 = {n["id"]: n for n in walk(by["TW-06"]["tree"])}
+    assert [s["exact"] for s in t6[m["TW-06/2"]]["source"]] == ["report", "to the host"]
+    assert [n["text"] for n in walk(by["TW-02"]["tree"])] == ["scale the left", "the right channel by their gains"]
+    # proposals: status by the review page, type spelt, uses as identifiers, element dropped
+    props = {p["text"]: p for ar in b["areas"] for p in ar.get("proposals") or []}
+    exp = {p["text"]: p["status"] for ar in a["areas"] for p in ar.get("proposals") or []}
+    assert {t: props[t]["status"] for t in exp} == exp        # approved, withheld (draft), option d (draft)
+    p41 = props["The card shall start with the gains of its last configuration."]
+    assert p41["status"] == "rejected" and p41["type"] == "design-constraint" and p41["uses"] == ["PARAAB"]
+    assert all(p["source"][0]["passage"] for p in props.values()) and not any("element" in p for p in props.values())
+    # findings: subtype by mark, concerns as identifiers, quotes anchored, answer by the rule, no null row
+    iss = {i["question"]: i for i in b["issues"]}
+    for i in a["issues"]:
+        j = iss[i["question"]]
+        assert (j["subtype"], j["concerns"], j["answer"]["text"]) == (i["subtype"], i["concerns"], i["answer"]["text"])
+        assert "row" not in j["answer"] and all(s["passage"] for s in j["source"])
+    f2 = iss["Is each channel's level reported on its own?"]
+    assert f2["concerns"] == [m["TW-06/1"], "REQAAG"] and f2["subtype"] == "gap"
+    assert [s["passage"] for s in iss["Are the gains kept, or reset to their defaults, after a restart?"]["source"]] \
+        == ["PSGAAM", "PSGAAH"]
+    # the counts of the summary
+    s = man["summary"]
+    assert s["identifiers"] == len(m) and s["anchors written"] > 0
+    assert s["fields dropped"]["proposal.element"] == 1 and s["fields dropped"]["finding.reason"] == 3
+    assert s["values normalised"]["type 'design constraint' -> 'design-constraint'"] == 1
+    assert s["values normalised"]["role 'parameter-index-row' -> 'parameters-index-row'"] == 2
+    assert any("3/P2: withheld" in x for x in s["reported"])
+    assert all(len(v) == 64 for v in man["read"].values()) and man["reader"] == "pilot"
+
+
+def test_pilot_identifiers_kept_from_the_manifest(project, tmp_path, capsys):
+    b, man, out = pilot_form(project, tmp_path)
+    before = (out / FORM).read_bytes()
     assert main(["inputs", "--project", str(project), "--out", str(out)]) == 0
-    b = load_yaml(out / FORM)
-    assert records(a) == records(b)
-    for x in [r for ar in b["areas"] for r in ar["rows"]]:
-        assert x["id"] and x["source"] and all(s.get("passage") for s in x["source"])
-    man = load_yaml(out / "architecture/widget/inputs/manifest.yaml")
-    assert man["reader"] == "pilot" and all(len(v) == 64 for v in man["read"].values())
+    assert (out / FORM).read_bytes() == before
+    assert "0 identifiers drawn" in capsys.readouterr().out
+    c, _, _ = pilot_form(project, tmp_path, "other")             # a fresh folder draws the same sequence
+    assert c == b
 
 
 def test_the_adapter_writes_the_fixture_form(project):

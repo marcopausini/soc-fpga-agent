@@ -1,19 +1,33 @@
-# Made-up pilot output of SYR for the fixture (the form the reader pilot reads). No project content.
+# Made-up pilot output of SYR in the form WI-025 wrote it (the form the reader pilot reads). No project content.
 findings:
-- id: RULAAA
-  iss: ISS-3
-  kind: check
-  subtype: gap
-  rows:
-  - REQAAD
+- id: F1
+  rows: [TW-04]
+  kind: ambiguous
+  quotes:
+  - {ref: PSGAAK, exact: The sample link may be lost}
   question: Does the card stop the test tone when the sample link is lost?
   options:
-  - key: a
-    text: Yes. The tone stops while the link is lost and restarts when the host asks again.
-  - key: b
-    text: Another answer.
+  - {key: a, text: Yes. The tone stops while the link is lost and restarts when the host asks again.}
+  - {key: b, text: Another answer.}
   recommendation: a
-  source:
-  - section: '3'
-    exact: The sample link may be lost
-    role: text
+  reason: The passage names the loss, not what the tone does.
+  reworded: The card shall stop the test tone while the sample link is lost.
+rows:
+- row: TW-04
+  type: interface
+  uses: []
+  element: null
+  verification: test
+  anchors: [PSGAAI]
+- row: TW-05
+  type: functional
+  uses: []
+  element: null
+  verification: demonstration
+  anchors: [PSGAAH]
+- row: TW-06
+  type: functional
+  uses: []
+  element: null
+  verification: test
+  anchors: [PSGAAJ]

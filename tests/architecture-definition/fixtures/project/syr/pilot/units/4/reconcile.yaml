@@ -1,20 +1,26 @@
-# Made-up pilot output of SYR for the fixture (the form the reader pilot reads). No project content.
+# Made-up pilot output of SYR in the form WI-025 wrote it (the form the reader pilot reads). No project content.
 findings:
-- id: RULAAB
-  iss: ISS-4
-  kind: check
-  subtype: contradiction
-  rows:
-  - REQAAE
+- id: F1
+  rows: [TW-05]
+  kind: contradiction
+  quotes:
+  - {ref: PSGAAM, exact: return to their defaults}
+  - {ref: TW-05, exact: across a restart}
   question: Are the gains kept, or reset to their defaults, after a restart?
   options:
-  - key: a
-    text: Kept. The defaults apply only to a card never configured.
-  - key: b
-    text: Another answer.
+  - {key: a, text: Kept. The defaults apply only to a card never configured.}
+  - {key: b, text: Another answer.}
   recommendation: a
-  source:
-  - section: '4'
-    exact: return to their defaults
-    prefix: 'ter a restart the gains '
-    role: text
+  reason: The row and the passage disagree.
+- id: F2
+  rows: [TW-06/1, TW-02/s1]
+  kind: packed
+  quotes:
+  - {ref: PSGAAP, exact: reads back the level of each channel}
+  question: Is each channel's level reported on its own?
+  options:
+  - {key: a, text: 'Yes, one level per channel.'}
+  - {key: b, text: Another answer.}
+  recommendation: a
+  reason: The row names the levels together.
+rows: []

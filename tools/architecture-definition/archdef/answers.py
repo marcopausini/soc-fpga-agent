@@ -559,7 +559,7 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
         already = "already applied" in (r.stdout + r.stderr).lower()
         echo(f"syr answers proposals: {'already applied' if already else 'applied'}")
         # (3) ADA.R104 from the statuses syr recorded, read through the input adapter (ADA.R12)
-        form, _ = IN.run(cfg, store, project_run=project_run)
+        form, *_ = IN.run(cfg, store, project_run=project_run)
         status = {p["id"]: p.get("status") for a in form.get("areas") or [] for p in a.get("proposals") or []}
         live = {row["id"] for a in form.get("areas") or [] for row in a.get("rows") or []
                 if row.get("status") not in ("rejected", "superseded")}

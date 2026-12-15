@@ -1,91 +1,142 @@
-# Made-up pilot output of SYR for the fixture (the form the reader pilot reads). No project content.
+# Made-up pilot output of SYR in the form WI-025 wrote it (the form the reader pilot reads). No project content.
 source:
   version: widget-spec v2
   sha256: 3b1f0c9e8d7a6b5c4d3e2f1a0b9c8d7e6f5a4b3c2d1e0f9a8b7c6d5e4f3a2b1c
+level: system
+status: candidate
 items:
 - id: REQAAA
   kind: requirement
+  basis: stated
   sid: TW-01
   text: The card shall emit a test tone at the configured step.
-  type: functional
-  verification: test
-  uses:
-  - PARAAA
+  value: test
+  apply: Static
+  source_cell: §2
   source:
-  - section: '2'
-    exact: emit a test tone at the configured step
-    prefix: 'TW-01 | The card shall '
+  - version: widget-spec v2
+    section: '2'
+    exact: The card shall emit a test tone at the configured step.
+    prefix: 'TW-01 | '
+    suffix: ' | test'
     role: requirement-table-row
 - id: REQAAC
   kind: requirement
+  basis: stated
   sid: TW-03
   text: The processor software shall set the tone step through the register interface.
-  type: interface
-  verification: test
+  value: test
+  apply: Static
+  source_cell: §2
   source:
-  - section: '2'
-    exact: set the tone step through the register interface
-    prefix: 'rocessor software shall '
+  - version: widget-spec v2
+    section: '2'
+    exact: The processor software shall set the tone step through the register interface.
+    prefix: 'TW-03 | '
+    suffix: ' | test'
     role: requirement-table-row
 - id: REQAAB
   kind: requirement
+  basis: stated
   sid: TW-02
   text: The card shall scale the left and the right channel by their gains.
-  type: functional
-  verification: test
+  value: test
+  apply: Static
+  source_cell: §2
   source:
-  - section: '2'
-    exact: scale the left and the right channel by their gains
-    prefix: 'TW-02 | The card shall '
+  - version: widget-spec v2
+    section: '2'
+    exact: The card shall scale the left and the right channel by their gains.
+    prefix: 'TW-02 | '
+    suffix: ' | test'
     role: requirement-table-row
 - id: REQAAE
   kind: requirement
+  basis: stated
   sid: TW-05
   text: The card shall keep the channel gains across a restart.
-  type: functional
-  verification: demonstration
+  value: demonstration
+  apply: Static
+  source_cell: §3
   source:
-  - section: '3'
-    exact: keep the channel gains across a restart
-    prefix: 'TW-05 | The card shall '
+  - version: widget-spec v2
+    section: '3'
+    exact: The card shall keep the channel gains across a restart.
+    prefix: 'TW-05 | '
+    suffix: ' | demonstration'
     role: requirement-table-row
 - id: REQAAD
   kind: requirement
+  basis: stated
   sid: TW-04
   text: The card shall pass the samples to the host over the sample link.
-  type: interface
-  verification: test
+  value: test
+  apply: Static
+  source_cell: §3
   source:
-  - section: '3'
-    exact: pass the samples to the host over the sample link
-    prefix: 'TW-04 | The card shall '
+  - version: widget-spec v2
+    section: '3'
+    exact: The card shall pass the samples to the host over the sample link.
+    prefix: 'TW-04 | '
+    suffix: ' | test'
     role: requirement-table-row
 - id: REQAAF
   kind: requirement
+  basis: stated
   sid: TW-06
   text: The card shall report the channel levels to the host.
-  type: functional
-  verification: test
+  value: test
+  apply: Static
+  source_cell: §3
   source:
-  - section: '3'
-    exact: report the channel levels to the host
-    prefix: 'TW-06 | The card shall '
+  - version: widget-spec v2
+    section: '3'
+    exact: The card shall report the channel levels to the host.
+    prefix: 'TW-06 | '
+    suffix: ' | test'
+    role: requirement-table-row
+- id: REQAAG
+  kind: requirement
+  basis: sentence-child
+  derives-from: REQAAB
+  sid: TW-02/s1
+  text: The card shall scale the left and the right channel by their gains.
+  source:
+  - version: widget-spec v2
+    section: '2'
+    exact: The card shall scale the left and the right channel by their gains.
+    prefix: 'TW-02 | '
+    suffix: ' | test'
     role: requirement-table-row
 - id: PARAAA
   kind: parameter
-  name: Tone step
+  name: Tone step, coarse
   value: '1024'
+  resolution: '1'
   units: null
+  source_cell: §3
+  apply: Static
+  notes: ''
   source:
-  - section: '3'
-    exact: Tone step | 1024
-    role: parameters-index-row
+  - version: widget-spec v2
+    section: '3'
+    exact: Tone step, coarse | 1024
+    prefix: ''
+    suffix: ' | -'
+    role: parameter-index-row
 - id: PARAAB
   kind: parameter
   name: Start bound
   value: '10'
+  resolution: '1'
   units: ms
+  source_cell: §3
+  apply: Static
+  notes: made up
   source:
-  - section: '3'
+  - version: widget-spec v2
+    section: '3'
     exact: Start bound | 10 | ms
-    role: parameters-index-row
+    prefix: ''
+    suffix: ''
+    role: parameter-index-row
