@@ -37,6 +37,7 @@ LINKS = {  # link: (kinds it starts at, kinds it ends at) (AD §7; SYR §4.4)
     "assumptions": ({"decision"}, {"issue"}),
     "supersedes": ({"decision"}, {"decision"}),
     "superseded_by": ({"decision"}, {"decision"}),
+    "replaces": (ALL_KINDS, ALL_KINDS),
     "held": (ALL_KINDS, {"decision"}),
     "allocated-to": ({"requirement"}, {"element", "interface"}),
     "governs": ({"decision"}, ALL_KINDS | TREE_KINDS),

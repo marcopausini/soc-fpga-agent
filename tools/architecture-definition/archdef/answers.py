@@ -393,6 +393,17 @@ class Answers:
                     continue
                 self.apply_change(mgs, iid, fields)
                 rows[owner].setdefault("changed", []).append(iid)
+            tree = rep.get("tree") if isinstance(rep.get("tree"), dict) else {}
+            for iid, fields in (tree.get("fields") or {}).items():     # CA-9, finding 5 c: an element's fields
+                if not isinstance(fields, dict):
+                    continue
+                owner = next((n for n in ns if iid in (doubts[n].get("changes") or [])), ns[0])
+                why = self.guard(m, mgs, union, iid, fields, answers[owner][0])
+                if why:
+                    rows[owner].setdefault("refused", []).append(self.refuse(mgs, union, why, nums))
+                    continue
+                self.apply_change(mgs, iid, fields)
+                rows[owner].setdefault("changed", []).append(iid)
         for mg in mgs.values():
             mg.write()
 

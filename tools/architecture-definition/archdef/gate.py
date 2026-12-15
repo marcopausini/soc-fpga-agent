@@ -38,7 +38,7 @@ from pathlib import Path
 from archdef import inputs as IN
 from archdef.calls import Call, reply_schema
 from archdef.checks import products as P, run as CR
-from archdef.common import PKG, Refused, collapse, dump_yaml, item_hash, load_yaml
+from archdef.common import PKG, Refused, collapse, dump_yaml, item_hash, load_yaml, uniq
 from archdef.layout import Layout
 from archdef.model import Model
 
@@ -379,14 +379,16 @@ class Gate:
                         if kind == "issues":
                             it["answer"] = {"text": f"Merged into the issue {keep} at {self.gate.upper()} (same question).",
                                             "file": self.lay.gate_file(self.gate, "doubts")}
-                        else:
-                            it["status"] = "superseded"
-                            it["superseded-by"] = keep
+                        else:                   # AD §5 "Replaced items": the kept one `replaces` it (CA-9, 4)
+                            _, kept = mg.find(keep)
+                            if kept is not None:
+                                mg.replace_item(it, kept)
+                            it["status"] = "superseded"     # kept in the input form: no `replaces` written there
                             for doc in mg.levels.values():
                                 for y in doc["items"]:
                                     for k, v in list(y.items()):
-                                        if isinstance(v, list) and x in v:
-                                            y[k] = [keep if z == x else z for z in v]
+                                        if k != "replaces" and isinstance(v, list) and x in v:
+                                            y[k] = uniq([keep if z == x else z for z in v])
                         done.append(f"{kind[:-1]} {x} merged into {keep}")
             mg.write()
             level.assemble(Merger(self.cfg, self.store, self.iss.run, lv, self.project_run))

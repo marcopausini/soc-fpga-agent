@@ -3,7 +3,8 @@
 
   write(level, mg, m)      the `requests` stage: the requests that the calls of steps 2 to 5 wrote (kept in the run
                            folder, `requests-raised.yaml`), each with the unit of its cited passage (the section that
-                           holds it); the lookup of ADA.R112; one request file per unit with the requests left open
+                           holds it; a request whose passages are none of the index recorded as refused in
+                           `requests-closed.yaml` and raised as an issue of subtype gap, CA-9); the lookup of ADA.R112; one request file per unit with the requests left open
                            (`<unit>.yaml` in the layout's `requests` folder: `unit`, `requests` with `id`, `passages`,
                            `need`, `waiting`), validated before it is written (need non-empty, passages non-empty, ids
                            unique); one open-request issue of subtype gap per request on the items waiting, naming the unit and the request `id`
@@ -62,11 +63,15 @@ def write(level, mg, m):
     cfg, store = level.cfg, level.store
     rp = level.run_folder.dir / "requests-raised.yaml"
     raised = ((load_yaml(rp) or {}).get("requests") or []) if rp.is_file() else []
-    by_unit, closed = {}, []
+    by_unit, closed, unindexed = {}, [], []
     for n, r in enumerate(raised):
         u = unit_of(m, r.get("passages"))
-        if u is None:
-            raise Refused(f"request {n + 1} of {r.get('raised_by')}: no cited passage in the passage index")
+        if u is None:                       # CA-9, finding 8 a: recorded and raised as a gap, the level goes on
+            closed.append({"unit": None, "need": r.get("need"), "closed_by": None,
+                           "reason": "refused: no cited passage in the passage index", "raised_by": r.get("raised_by"),
+                           "passages": list(r.get("passages") or [])})
+            unindexed.append(r)
+            continue
         by, why = lookup(m, r)
         if by:
             closed.append({"unit": u, "need": r.get("need"), "closed_by": by, "reason": why})
@@ -90,6 +95,16 @@ def write(level, mg, m):
             mg.levels["system"]["items"].append({"id": mg.ident("requests", f"issue/{r['id']}"), "kind": "issue",
                                                  "subtype": "gap", "iss": iss, "text": q,
                                                  "concerns": r["waiting"] or [], "request": r["id"], "unit": u})
+    for n, r in enumerate(unindexed):
+        q = (f"A request of proposals of {r.get('raised_by')} cites no passage of the passage index "
+             f"({', '.join(map(str, r.get('passages') or [])) or 'none'}), so no analysis unit can take it: {r.get('need')}")
+        iss = nums.raise_issue(store, q, "archdef run system (requests)")
+        it = {"id": mg.ident("requests", f"unindexed/{n}/{str(r.get('need'))[:40]}"), "kind": "issue",
+              "subtype": "gap", "iss": iss, "text": q}
+        waiting = sorted(set(w for w in r.get("waiting") or [] if isinstance(w, str) and w in m.by))
+        if waiting:
+            it["concerns"] = waiting
+        mg.levels["system"]["items"].append(it)
     mg.write()
     (level.run_folder.dir / "requests-closed.yaml").write_text(dump_yaml({"closed": closed}), encoding="utf-8")
     return {"open": {u: len(v) for u, v in by_unit.items()}, "closed": closed, "written": [str(p) for p in written]}
@@ -106,6 +121,27 @@ def request_files(level):
     return [level.paths.eff(f"{lay.requests()}/{n}") for n in sorted(names)]
 
 
+def match_calls(level):
+    """ADA.R48: in evaluation mode with `stand_in` configured, one match call per request file; none otherwise (also
+    rendered by `--dry-run`, CA-9 finding 15)."""
+    cfg = level.cfg
+    if not (cfg.get("stand_in") and cfg.evaluation):
+        return []
+    from archdef.common import PKG
+    from archdef.calls import reply_schema
+    from archdef.levels import Call, forms_text, task_text
+    stand = level.store.project / (cfg["stand_in"].get("proposals") or next(iter(cfg["stand_in"].values())))
+    task, kinds = task_text("match")
+    calls = []
+    for f in request_files(level):
+        req = f.read_text(encoding="utf-8")
+        calls.append(Call(reply_schema=reply_schema("match"), name=f"system-match-{f.stem}", kind="match",
+                          level="system", stage="proposals", system=PKG / "prompts/system.md",
+                          render=lambda _w, req=req: (task + "\n" + forms_text(kinds),
+                                                      [("request.yaml", req), ("proposals.yaml", stand.read_text())])))
+    return calls
+
+
 def proposals(level, mg, m):
     """ADA.R47, ADA.R48: the proposals that answer a request allocated as `draft` items held by its open request.
 
@@ -117,20 +153,10 @@ def proposals(level, mg, m):
     files = request_files(level)
     if not files:
         return {"match calls": 0}
-    from archdef.common import PKG
-    from archdef.calls import reply_schema
-    from archdef.levels import Call, forms_text, task_text
     answers = {}                                               # unit -> {request id: {proposals, allocations}}
     calls = []
     if cfg.get("stand_in") and cfg.evaluation:
-        stand = level.store.project / (cfg["stand_in"].get("proposals") or next(iter(cfg["stand_in"].values())))
-        task, kinds = task_text("match")
-        for f in files:
-            req = f.read_text(encoding="utf-8")
-            calls.append(Call(reply_schema=reply_schema("match"), name=f"system-match-{f.stem}", kind="match", level="system", stage="proposals",
-                              system=PKG / "prompts/system.md",
-                              render=lambda _w, req=req: (task + "\n" + forms_text(kinds),
-                                                          [("request.yaml", req), ("proposals.yaml", stand.read_text())])))
+        calls = match_calls(level)
         replies = level.iss.issue_all(calls)
         for c, f in zip(calls, files):
             answers[f.stem] = {r.get("id"): r for r in (replies.get(c.name) or {}).get("requests") or []}
