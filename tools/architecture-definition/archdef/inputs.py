@@ -430,7 +430,8 @@ def syr_review(cfg, unit):
 def syr_issues(cfg):
     """The rows of the syr agent's issues list (`syr.files.issues_list`): [{number, text, status}]."""
     out = []
-    for rel in ((cfg.get("syr") or {}).get("files") or {}).get("issues_list") or []:
+    rels = ((cfg.get("syr") or {}).get("files") or {}).get("issues_list") or []
+    for rel in [rels] if isinstance(rels, str) else rels:
         p = cfg.project / rel
         if p.is_file():
             for ln in p.read_text(encoding="utf-8").splitlines():
