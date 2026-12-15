@@ -61,13 +61,17 @@ items:
     governs: [TONEPL]
 ```
 ## context
-An entry of the top-level section `items` (never a section named `context`). Fields: key, kind (context), subtype (operational-scenario, other), text, source [anchors], instances [{name, elements}].
+An entry of the top-level section `items` (never a section named `context`). Fields: key, kind (context), subtype (operational-scenario, other), text, source [anchors], instances: the instance sets the scenario runs on, each `{name, elements}`: `name` an identifier (a letter, then letters, digits, `_` or `-`; no space), `elements` a mapping from the key of each module used more than once to its instance element's id (never a list).
 ```yaml
 items:
   - key: c1
     kind: context
     subtype: operational-scenario
     text: 'The host starts a tone and reads the levels.'
+    instances:
+      - name: downlink
+        elements:
+          gain: GAINDL
     source:
       - passage: PSGAAP
         exact: 'The host starts a test tone'
@@ -84,7 +88,7 @@ items:
 ```
 ## scenario
 An entry of the top-level section `items` (never a section named `scenario`). Fields: key, kind (scenario), text, derives-from [the operational scenario], realizes [requirement ids], trigger,
-instances, steps [{id, element, item, via, guard} at level system; {id, call: '<module or component key>.<name>',
+instances (as for an operational scenario: `[{name, elements: {<module key>: <instance element id>}}]`), steps [{id, element, item, via, guard} at level system; {id, call: '<module or component key>.<name>',
 args, wait {predicate, deadline, on_expiry}} at level ps].
 ```yaml
 items:
@@ -92,6 +96,10 @@ items:
     kind: scenario
     text: 'Start a tone.'
     derives-from: [OPSAAA]
+    instances:
+      - name: downlink
+        elements:
+          gain: GAINDL
     steps:
       - id: s1
         element: PSSOFT

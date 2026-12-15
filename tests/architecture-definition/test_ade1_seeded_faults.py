@@ -262,3 +262,23 @@ def test_hold_only_by_an_open_issue_stating_the_check(fx, tmp_path):
     fx.item("ISSPAA")["check"] = ["derivation"]
     fx.item("ISSPAA")["answer"] = {"text": "It derives from the restart requirement.", "file": "answers/g1.md"}
     assert CR.failing_rules(fx.run(tmp_path)) == ["derivation"]
+
+
+def test_instance_set_as_a_list_fails_tree_form_without_a_crash(fx, tmp_path):
+    """L2 shakedown pass 1: the opscen and scen replies wrote `elements` as a list of ids; the rule `tree-form`
+    crashed (AttributeError) and the run exited 1 with no stop report. Now it is a failure of the rule."""
+    fx.item("OPSAAA")["instances"][0]["elements"] = ["TONEPL"]
+    res = fx.run(tmp_path)
+    assert "tree-form" in CR.failing_rules(res)
+    assert any("not a mapping" in m for m in res["fail"]["tree-form"])
+
+
+def test_a_rule_that_raises_is_reported_as_its_failure(fx, tmp_path, monkeypatch):
+    from archdef.checks import rules as R
+    rule = next(iter(R.GRAPH_RULES))
+
+    def boom(inp):
+        raise KeyError("x")
+    monkeypatch.setitem(R.GRAPH_RULES, rule, boom)
+    res = fx.run(tmp_path)
+    assert any("could not run" in m for m in res["fail"][rule])

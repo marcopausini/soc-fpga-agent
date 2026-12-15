@@ -79,10 +79,11 @@ def run(inp, only=None):
     raw["cycle"] = R.check_cycle(inp)
     raw["quote"] = R.check_quote(inp) if inp.model.passages or any(f == "input" for _, _, f in inp.model.files) else None
     raw["tree-ref"] = R.check_tree_ref(inp)
-    for name, fn in R.GRAPH_RULES.items():
-        raw[name] = fn(inp)
-    for name, fn in P.PRODUCT_RULES.items():
-        raw[name] = fn(inp)
+    for name, fn in list(R.GRAPH_RULES.items()) + list(P.PRODUCT_RULES.items()):
+        try:
+            raw[name] = fn(inp)
+        except Exception as ex:            # a model shape the rule did not foresee is a failure, never a crash
+            raw[name] = [(None, f"rule {name} could not run on the model: {type(ex).__name__}: {ex}")]
     hold = holders(inp.model)
     fail, held, items, every = {}, {}, {}, {}
     for rule in RULES:

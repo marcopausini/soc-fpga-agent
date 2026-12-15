@@ -311,6 +311,11 @@ def check_tree_form(inp):
         w = it.get("id")
         for s in it.get("instances") or []:
             if not isinstance(s, dict):
+                out.append((w, f"{w}: an instance set is not a mapping {{name, elements}}"))
+                continue
+            if not isinstance(s.get("elements") or {}, dict):
+                out.append((w, f"{w} instance set {s.get('name')}: elements is not a mapping from module to instance "
+                               "element"))
                 continue
             for mod, ref in (s.get("elements") or {}).items():
                 e = instance_ref(t, mod, ref)
