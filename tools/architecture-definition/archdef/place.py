@@ -130,7 +130,7 @@ class Placement:
                 continue
             it["status"] = "draft"
             src = [s for s in it.get("source") or [] if not (isinstance(s, dict) and s.get("role") == "placed")]
-            it["source"] = src + [{"anchor": p["anchor"], "revision": rev, "role": "placed"}]
+            it["source"] = src + [{"ref": p["anchor"], "rev": rev, "role": "placed", "piece": p["id"]}]  # placed-anchor
             if iid not in level_given:
                 el = m0.tree.by.get(p.get("container")) if p.get("container") else None
                 want = p.get("level") or ((el.get("level") if el.get("level") in ("pl", "ps") else "system")

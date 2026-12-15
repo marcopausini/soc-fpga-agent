@@ -56,7 +56,7 @@ def test_placement_of_the_fixture(fresh, tmp_path):
         for iid in r.get("items") or []:
             it = its[iid]
             assert it.get("status", "draft") == "draft"
-            assert {"anchor": r["anchor"], "revision": "a1b2c3d", "role": "placed"} in it["source"]
+            assert {"ref": r["anchor"], "rev": "a1b2c3d", "role": "placed", "piece": r["id"]} in it["source"]
     # ADA.R117: the level of the item from its piece's element; none named: held
     assert its[rows["P12"]["items"][0]]["_lv"] == "pl"
     assert its[rows["P01"]["items"][0]]["_lv"] == "system"
@@ -105,3 +105,14 @@ def test_the_brief_lists_every_kind_and_asks_the_level(fresh, tmp_path):
     for k in ("requirement", "parameter", "decision", "context", "issue", "scenario"):
         assert k in req
     assert "level" in req
+
+
+def test_a_placed_item_passes_the_check_schema(fresh, tmp_path):
+    """CA-3 defect 1: a placed item's anchor in the graph schema's form `{ref, rev, role}` (placed-anchor)."""
+    assert place(fresh, tmp_path / "out") == 0
+    its = items(tmp_path)
+    placed = [i for i in its.values() if any(s.get("role") == "placed" for s in i.get("source") or [])]
+    assert placed
+    res = CR.run(check_inputs(fresh, config(fresh), tmp_path / "out"), only={"schema"})
+    bad = [f for f in res["fail"]["schema"] if "/source/" in str(f)]
+    assert not bad, bad

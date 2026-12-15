@@ -403,7 +403,7 @@ class Gate:
                 if not isinstance(a, dict):
                     continue
                 if a.get("role") == "placed":
-                    ev.append({"placed": a.get("anchor") or a.get("doc") or i, "text": a.get("exact") or a.get("quote")})
+                    ev.append({"placed": a.get("ref") or a.get("anchor") or a.get("doc") or i, "text": a.get("exact") or a.get("quote")})
                 elif a.get("passage"):
                     p = m.passage_by.get(a["passage"]) or {}
                     ev.append({"passage": a["passage"], "section": str(p.get("section") or a.get("section")),

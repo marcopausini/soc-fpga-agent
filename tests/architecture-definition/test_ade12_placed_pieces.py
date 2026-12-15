@@ -91,7 +91,7 @@ def test_placed_operational_scenarios_same_and_another(placed, tmp_path):
     other = next(p for p in scen_pieces(pieces) if p["level"] == "pl")
     sysop = next(i for i in its.values() if i.get("replaces") == [same["items"][0]])
     assert (sysop["subtype"], sysop.get("level", "system")) == ("operational-scenario", "system")
-    assert {"anchor": same["anchor"], "revision": "a1b2c3d", "role": "placed"} in sysop["source"]
+    assert {"ref": same["anchor"], "rev": "a1b2c3d", "role": "placed", "piece": same["id"]} in sysop["source"]
     assert its[same["items"][0]]["status"] == "superseded"
     moved = items_of(tmp_path / "out", "system")[other["items"][0]]
     assert moved.get("status", "draft") == "draft" and other["items"][0] not in items_of(tmp_path / "out", "pl")
