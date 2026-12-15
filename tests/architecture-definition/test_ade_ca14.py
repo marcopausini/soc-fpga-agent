@@ -96,6 +96,61 @@ def test_stand_in_q0_n_approves_none(stand_in_g1, capsys):
     assert not issue[req["PRPAAB"]].get("answer") and not issue[req["PRPAAC"]].get("answer")
 
 
+
+def statuses(g, text):
+    """The per-proposal statuses ADA.R104 reads by script from the answers `text` (the hash lines of the file kept)."""
+    from archdef import answers as A, config as CF
+    from archdef.store import Store
+    cfg = CF.Config(g["project"], CF.load(g["project"]), g["out"])
+    store = Store(g["project"], cfg, g["out"])
+    secs = A.parse_proposals(text)[0]
+    return {p: st for (_, _, p), st in A.stand_in_statuses(cfg, store, secs, text).items()}
+
+
+def ledger(g):
+    from archdef import config as CF
+    from archdef.layout import Layout
+    cfg = CF.Config(g["project"], CF.load(g["project"]), g["out"])
+    return load_yaml(g["out"] / Layout(cfg).applied("g1-proposals"))["rows"]
+
+
+def test_stand_in_answer_c_keeps_the_proposal_draft_and_its_request_issue_open(stand_in_g1, capsys):
+    g = stand_in_g1
+    req = unit3(g)
+    answer(g, "3 Q1c", "3 Q2a", "3 Q0y")
+    text = (g["out"] / TH / "answers/g1-proposals.md").read_text()
+    assert statuses(g, text) == {"PRPAAB": "draft", "PRPAAC": "approved"}       # c: draft, outside the set of Q0 y
+    assert proposals(g) == 0, capsys.readouterr().err
+    sysm = load_yaml(g["out"] / "syr/graph/widget-system.yaml")
+    issue = {i["request"]: i for i in sysm["items"] if i.get("request")}
+    assert not issue[req["PRPAAB"]].get("answer")                                  # the request's issue stays open
+    assert "PRPAAB" in {a["id"] for a in sysm.get("allocated") or []}             # a draft keeps its allocation
+    assert {"answer": f"Request {req['PRPAAB']} left open: a proposal stays draft.", "applied": "answer"} in ledger(g)
+
+
+def test_stand_in_q0_y_approves_the_set_except_the_proposals_answered_c(stand_in_g1):
+    g = stand_in_g1
+    sha = (g["out"] / TH / "answers/g1-proposals.md").read_text()
+    assert statuses(g, sha + "3 Q1a\n3 Q2a\n3 Q0y\n") == {"PRPAAB": "approved", "PRPAAC": "approved"}
+    assert statuses(g, sha + "3 Q1a\n3 Q2c\n3 Q0y\n") == {"PRPAAB": "approved", "PRPAAC": "draft"}
+    assert statuses(g, sha + "3 Q1b\n3 Q2c\n3 Q0y\n") == {"PRPAAB": "rejected", "PRPAAC": "draft"}
+
+
+def test_stand_in_q0_n_approves_none_of_the_set(stand_in_g1, capsys):
+    g = stand_in_g1
+    req = unit3(g)
+    sha = (g["out"] / TH / "answers/g1-proposals.md").read_text()
+    assert statuses(g, sha + "3 Q1a\n3 Q2a\n3 Q0n\n") == {"PRPAAB": "draft", "PRPAAC": "draft"}
+    assert statuses(g, sha + "3 Q1a\n3 Q2c\n3 Q0n\n") == {"PRPAAB": "draft", "PRPAAC": "draft"}
+    answer(g, "3 Q1a", "3 Q2a", "3 Q0n")
+    assert proposals(g) == 0, capsys.readouterr().err
+    sysm = load_yaml(g["out"] / "syr/graph/widget-system.yaml")
+    issue = {i["request"]: i for i in sysm["items"] if i.get("request")}
+    assert not issue[req["PRPAAB"]].get("answer")                                  # left open
+    assert {"PRPAAB", "PRPAAC"} <= {a["id"] for a in sysm.get("allocated") or []}  # none rejected: allocations kept
+    assert {"answer": f"Request {req['PRPAAB']} left open: a proposal stays draft.", "applied": "answer"} in ledger(g)
+
+
 # ---------------------------------------------------------------------------------------------- ADA.R57, ADA.R59
 
 def fake_level(tmp_path, level, extra):
