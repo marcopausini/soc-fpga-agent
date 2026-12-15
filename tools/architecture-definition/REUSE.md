@@ -41,6 +41,7 @@ Where the trial and the specification differ, the specification wins.
 10. **Comparison.** The trial generated judgement tables. The package lists each difference with its reason and generates no judgement (ADA.R68).
 11. **Graph format.** The trial also read the WI-029 one-file format. The package reads level files only; an item in the other form fails `schema` (ADA-05, evaluation §3.2).
 12. **Exit statuses.** The trial exited 1 on any failure. The package exits 0 when done, 1 on an error and 2 on a check failure (ADA.R16).
+13. **Corrective actions of WI-033 (AEP.R11, ADA.R90).** `answers` refuses with exit 1 a `consent` row that is not a plain affirmative token (`yes except 4, 7`) and, in a project run, an `approval` row that is not one and names no stand-in (`not yet`); both took any text that began or held a token or any non-empty text. `answers G1-proposals` also releases a request whose syr answer is `covered_by` an approved proposal (ADA.R104).
 
 ## 3. Left for part 2: state
 
