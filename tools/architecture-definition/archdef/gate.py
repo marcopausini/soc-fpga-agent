@@ -583,8 +583,10 @@ class Gate:
         written = [self.store.write(self.lay.gate_file(self.gate, "doubts"), dump_yaml(new))]
         written += self.write_answers(out)
         written.append(self.write_sample(m))
-        self.summary(out, withdrawn, notes, merged, lack)
-        page = self.explorer(m)
+        try:                                    # ADA.R78: the counts against the explorer's bound, from its report
+            page = self.explorer(m)
+        finally:
+            self.summary(out, withdrawn, notes, merged, lack, self.explorer_report())
         if page:
             written.append(page)
         return {"doubts": len(out), "withdrawn": len(withdrawn), "notes": len(notes), "merged": merged,
@@ -639,30 +641,60 @@ class Gate:
                                                         if str(p.get("unit") or p.get("section")) == s]} for s in secs]}
         return self.store.write(self.lay.gate_file(self.gate, "sample"), dump_yaml(doc))
 
-    def summary(self, out, withdrawn, notes, merged, lack):
-        """ADA.R78: words to read, full form, consent list, major doubts against the explorer's load bound."""
+    def explorer_report(self):
+        """The explorer's generation report of this run (JSON), or None where it holds no gate counts."""
+        p = self.iss.run.dir / "explorer-report.yaml"
+        try:
+            rep = json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
+        except ValueError:
+            return None
+        return rep if isinstance(rep, dict) and "words_to_read" in rep else None
+
+    def summary(self, out, withdrawn, notes, merged, lack, report=None):
+        """ADA.R78: words to read, full form, consent list, major doubts against the explorer's load bound: the words
+        to read as EXP §4.3 counts them and each major doubt against its bound (EXP §4.3 "One major doubt"), the
+        major doubts against the bound of the doubts answered one by one (EXP.R17). The explorer's report gives the
+        counts of the page; without it the driver counts question, options, recommendation and reason (CA-12)."""
         def words(x):
             parts = [x["question"], x.get("reason") or "", x.get("recommendation") or ""] + [o["text"] for o in x["options"]]
             return sum(len(str(p).split()) for p in parts)
-        total = sum(words(x) for x in out)
-        major = [x for x in out if x["class"] == "major"]
-        mw = sum(words(x) for x in major)
-        full = [x for x in out if x["form"] == "full"]
         g = self.g
-        self.lines += [f"- Doubts: {len(out)}, {len(full)} in full form, {len(out) - len(full)} on the consent list, "
-                       f"{len(major)} major; {len(withdrawn)} withdrawn; {len(notes)} notes",
-                       f"- Words to read: {total} (bound {g.get('words', 6000)}); words of the major doubts: {mw} "
-                       f"(bound {g.get('major_words', 250)})"]
+        wb, mb, fb = int(g.get("words") or 6000), int(g.get("major_words") or 250), int(g.get("full_form") or 20)
+        major = [x for x in out if x["class"] == "major"]
+        full = [x for x in out if x["form"] == "full"]
+        self.lines.append(f"- Doubts: {len(out)}, {len(full)} in full form, {len(out) - len(full)} on the consent list, "
+                          f"{len(major)} major; {len(withdrawn)} withdrawn; {len(notes)} notes")
+        if report:
+            mw = report.get("major_doubt_words") or {}
+            total, n_major = int(report["words_to_read"]), int(report.get("major") or 0)
+            longest, above = int(mw.get("max") or 0), [str(n) for n in mw.get("above") or []]
+            fb = int((report.get("load") or {}).get("full_form_bound") or fb)
+            self.lines.append(f"- Explorer's report: {report.get('entries')} entries on the page, "
+                              f"{report.get('full_form')} answered one by one, {report.get('consent_list')} on the "
+                              f"consent list (a cluster one entry), {n_major} major")
+            how = "as the explorer counts them (EXP §4.3)"
+        else:
+            total, n_major = sum(words(x) for x in out), len(major)
+            mws = {str(x["number"]): words(x) for x in major}
+            longest, above = max(mws.values(), default=0), [n for n, w in mws.items() if w > mb]
+            how = "as the driver counts them: question, options, recommendation and reason (no explorer's report)"
+        self.lines += [f"- Words to read: {total} (bound {wb}), {how}",
+                       f"- Longest major doubt: {longest} words (bound {mb}); major doubts: {n_major} (bound of the "
+                       f"doubts answered one by one {fb})"]
         if merged:
             self.lines.append(f"- Merged by the consolidation call: {'; '.join(merged)}; assembled, checked and "
                               "generated again")
         if lack:
             self.lines.append(f"- Doubts marked lacking (ADA.R76): {', '.join(map(str, sorted(lack)))}")
-        if total > int(g.get("words", 6000)):
-            self.warnings.append(f"WARNING load bound: {total} words to read, bound {g.get('words', 6000)}")
-        if mw > int(g.get("major_words", 250)):
-            self.warnings.append(f"WARNING load bound: {mw} words of major doubts, bound {g.get('major_words', 250)}")
-        if len(full) > int(g.get("full_form", 20)):
+        if total > wb:
+            self.warnings.append(f"WARNING load bound: {total} words to read, bound {wb}")
+        if n_major > fb:
+            self.warnings.append(f"WARNING load bound: {n_major} major doubts, above the bound of {fb} doubts "
+                                 "answered one by one")
+        if above:
+            self.warnings.append(f"WARNING load bound: major doubts above {mb} words: {', '.join(above)} "
+                                 f"(longest {longest})")
+        if len(full) > int(g.get("full_form") or 20):
             self.warnings.append(f"WARNING load bound: {len(full)} doubts in full form")
 
     def explorer(self, m):

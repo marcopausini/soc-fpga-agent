@@ -6,9 +6,16 @@ defects.
   level's file moved to its own level was written twice.
 - AD §5 "Outcome at a level": the level a reuse candidate belongs to gives it one outcome; the outcome another level
   gives a mixed piece neither replaces it in the ledger of placed outcomes nor resolves the piece for the level.
+- ADA.R78: the gate summary records the words to read and the major doubts against the explorer's load bound: the
+  words as EXP §4.3 counts them, the major doubts against the bound of the doubts answered one by one (EXP.R17), each
+  major doubt against 250 words; before, the summed words of the major doubts were held against 250.
 
 Made-up fixtures only.
 """
+import json
+import re
+
+import pytest
 import yaml
 
 from archdef import calls as K, config as CF, levels as LV
@@ -114,3 +121,47 @@ def test_outcomes_of_one_piece_at_two_levels_are_both_kept(fresh, tmp_path):
     mg.outcomes["outcomes"] = [o for o in mg.outcomes["outcomes"] if o.get("level") != "ps"]
     mg.write()
     assert "p-mixed" not in LV.Level(cfg, store, iss, "ps").resolved()   # the PL outcome resolves nothing at PS
+
+
+# ---------------------------------------------------------------------------------------------- ADA.R78, EXP §4.3
+
+import test_ade18_gate as T18                                     # noqa: E402
+from test_ade18_gate import gated                                 # noqa: E402,F401  (fixture)
+
+REPORT = {"doubts": 20, "entries": 19, "full_form": 11, "consent_list": 8, "major": 13, "words_to_read": 7000,
+          "words_bound": 50, "major_doubt_words": {"max": 300, "bound": 250, "above": ["4"]},
+          "load": {"major": 13, "full_form_bound": 12, "above_bound": True}}
+
+
+@pytest.fixture
+def explorer_report(monkeypatch):
+    """A fake explorer that writes a generation report in the explorer's form (JSON, `page.gate_report`)."""
+    monkeypatch.setattr(T18, "EXPLORER", T18.EXPLORER.replace(
+        'write_text("ok: true\\n")', f"write_text({json.dumps(json.dumps(REPORT))})"))
+
+
+def summary(gated):
+    return (gated["tmp"] / "calls/widget-gate-1/summary.md").read_text()
+
+
+def test_the_gate_summary_states_the_explorer_counts_against_the_bound(explorer_report, gated):
+    """ADA.R78 records the words to read and the major doubts "against the load bound of the explorer": the words as
+    EXP §4.3 counts them (the explorer's report), the major doubts against the bound of the doubts answered one by
+    one (EXP.R17), each major doubt against 250 words (EXP §4.3 "One major doubt")."""
+    assert gated["rc"] == 0
+    s = summary(gated)
+    assert "Words to read: 7000 (bound 50)" in s           # the gate fixture sets the bound 50
+    assert "WARNING load bound: 7000 words to read, bound 50" in s
+    assert "WARNING load bound: 13 major doubts, above the bound of 12 doubts answered one by one" in s
+    assert "WARNING load bound: major doubts above 250 words: 4 (longest 300)" in s
+    assert "19 entries on the page, 11 answered one by one, 8 on the consent list" in s
+    assert "words of the major doubts" not in s
+
+
+def test_without_a_report_each_major_doubt_is_held_against_250_words(gated):
+    """Without the explorer's report the driver counts the doubts itself, each major doubt against its bound, the
+    major doubts against the bound of the doubts answered one by one; never their summed words against 250."""
+    s = summary(gated)
+    assert "words of the major doubts" not in s
+    assert re.search(r"Longest major doubt: \d+ words \(bound 250\)", s)
+
