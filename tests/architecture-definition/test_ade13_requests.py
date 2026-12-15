@@ -107,3 +107,26 @@ def test_undeclared_callee_and_method_outside_the_thread_held_by_gap_issues(tmp_
     t = load_yaml(tmp_path / "out/syr/graph/widget-tree.yaml")
     assert t["fields"]["OTHRMD"]["methods"][0]["status"] == "draft"
     assert "ISS-" in (tmp_path / "out/architecture/widget/issues.md").read_text()
+
+
+def test_a_carried_draft_named_for_a_request_held_and_marked_earlier(fresh, tmp_path):
+    """D-15 (3), (6): from syr's questions file, a draft of the unit that the propose call carried (`earlier: true`)
+    and that a question names for a request is one of the request's proposals, held by its open-request issue as a
+    draft of this thread (ADA.R47), and listed under the request's `earlier` for the explorer's G1 page."""
+    from test_ade18_gate import review
+    p = fresh / "architecture/config.yaml"
+    c = load_yaml(p)
+    c["syr"]["review"] = "syr/review"
+    p.write_text(yaml.safe_dump(c, sort_keys=False))
+    assert run_system(fresh, tmp_path / "out") == 0
+    rid = reqs(tmp_path)["3"]["requests"][0]["id"]
+    review(fresh, "3", [{"id": rid, "need": "n", "passages": ["PSGAAK"], "answer": {"proposals": ["PRPAAB"]}}],
+           proposals=("PRPAAB", "PRPAAC"), earlier=("PRPAAC",))                          # PRPAAC carried, named for rid
+    assert run_system(fresh, tmp_path / "out", f"replay:{MAP}", "--from", "proposals") == 0
+    r3 = reqs(tmp_path)["3"]["requests"][0]
+    assert r3["proposals"] == ["PRPAAB", "PRPAAC"] and r3["earlier"] == ["PRPAAC"]
+    sysm = load_yaml(tmp_path / "out/syr/graph/widget-system.yaml")
+    iss = next(i for i in sysm["items"] if i.get("request") == rid)
+    assert {"PRPAAB", "PRPAAC"} <= set(iss["concerns"])
+    summary = (tmp_path / "calls/widget-run-system-2/summary.md").read_text()
+    assert "carried drafts held" in summary and "PRPAAC" in summary

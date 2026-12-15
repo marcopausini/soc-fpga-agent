@@ -576,6 +576,9 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
                 a = (got.get(rid) or {}).get("answer") or {}         # syr: {proposals} | {covered_by: {id, sid}} | {none}
                 props = list(a.get("proposals") or req.get("proposals") or [])
                 cov = a.get("covered_by")
+                # D-15 (2), (6): `{id, sid}`; `sid: null` names a proposal (approved in syr's graph files, any unit),
+                # a `sid` a stated row
+                cov_prop = isinstance(cov, dict) and "sid" in cov and cov.get("sid") is None
                 cov = cov.get("id") if isinstance(cov, dict) else cov
                 _, iss = mg.find(issues[rid]["id"]) if rid in issues else (None, None)
                 for p in props:
@@ -584,10 +587,10 @@ def apply_proposals(cfg, store, run, project_run, echo=print):
                         mg.levels["system"]["allocated"] = [x for x in al if x["id"] != p]
                 if props and all(status.get(p) == "approved" for p in props):
                     ans = f"Answered at G1: proposals {', '.join(props)} approved."
-                elif cov and cov in live:
+                elif cov and not cov_prop and cov in live:
                     ans = f"Answered at G1: covered by the live stated row {cov}."
-                elif cov and status.get(cov) == "approved":                  # a proposal's id, approved (ADA.R104)
-                    ans = f"Answered at G1: covered by the approved proposal {cov}."
+                elif cov and status.get(cov) == "approved" and (cov_prop or cov not in live):
+                    ans = f"Answered at G1: covered by the approved proposal {cov}."    # ADA.R104
                 else:
                     ans = None
                 if ans and iss is not None:

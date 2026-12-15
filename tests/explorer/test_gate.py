@@ -186,6 +186,24 @@ def test_proposals_at_g1(fx):
     assert all(p["request"]["unit"] == "2.3" and p["alloc"] == ["PSW6C7"] for p in ps.values())
 
 
+def test_proposals_in_the_drivers_request_form_with_earlier(fx):
+    """The driver's request file (`unit`, `requests` with proposals by identifier and `earlier`, D-15 of the interface
+    agreement with the syr agent): each proposal shown with its request, a carried draft marked `earlier`."""
+    inp = fx.load("inputs-g1.yaml")
+    rel = "project/architecture/irrigation/requests/9.9.yaml"
+    fx.dump(rel, {"unit": "9.9", "requests": [
+        {"id": "RQX2Y3", "need": "A made-up need of unit 9.9.", "passages": ["PSD5V6"], "waiting": ["CHC5E6"],
+         "proposals": ["PRA8H9", "PRZZ22"], "earlier": ["PRA8H9"]}]})
+    inp["proposals"] = [rel]
+    fx.dump("inputs-g1.yaml", inp)
+    _, _, d = fx.build()
+    ps = {p["id"]: p for p in d["gate"]["proposals"]}
+    assert set(ps) == {"PRA8H9", "PRZZ22"}
+    assert ps["PRA8H9"]["earlier"] is True and ps["PRZZ22"]["earlier"] is False
+    assert all(p["request"]["unit"] == "9.9" and p["request"]["text"] == "A made-up need of unit 9.9."
+               for p in ps.values())
+
+
 def test_status_counts_against_the_model(fx):
     _, _, d = fx.build()
     st = d["gate"]["status"]

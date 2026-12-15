@@ -143,12 +143,14 @@ def test_ada_r104_per_request_from_syrs_statuses(g1p, capsys):
     assert issue_of(g, g["req"]["2"])["answer"]["text"] == a2["answer"]["text"]
 
 
-@pytest.mark.parametrize("cover,released", [("PRPAAB", True), ("PRPAAC", False), ("PRPZZZ", False)])
+@pytest.mark.parametrize("cover,released", [("PRPAAB", True), ("PRPAAC", False), ("PRPZZZ", False), ("ROW", False)])
 def test_covered_by_an_approved_proposal_releases_the_request(g1p, cover, released):
-    """ADA.R104: `covered_by` names a live stated row or an approved proposal; any other id leaves the request open."""
+    """ADA.R104: `covered_by` names a live stated row or an approved proposal; any other id leaves the request open.
+    D-15 (2), (6): `{id, sid}`, `sid: null` for a proposal, read as a proposal (a stated row named so is not one)."""
     g = g1p
+    cover = g["row"] if cover == "ROW" else cover
     review(g["project"], "4", [{"id": g["req"]["4"], "need": "n", "passages": ["P"],
-                                "answer": {"covered_by": {"id": cover, "sid": "4.1"}}}], proposals=())
+                                "answer": {"covered_by": {"id": cover, "sid": None}}}], proposals=())
     g1_file(g, ["2 Q1a", "2 Q0y", "3 Q1b", "3 Q0y", "4 Q0y"])           # PRPAAB approved, PRPAAC rejected
     assert run(g) == 0
     a4 = issue_of(g, g["req"]["4"])

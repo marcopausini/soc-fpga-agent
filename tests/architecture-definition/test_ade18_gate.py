@@ -41,10 +41,12 @@ def configure(project, tmp_path, **gate):
     p.write_text(yaml.safe_dump(c, sort_keys=False))
 
 
-def review(project, unit, requests=(), q0=None, stale=False, proposals=("PRPAAA",)):
+def review(project, unit, requests=(), q0=None, stale=False, proposals=("PRPAAA",), earlier=()):
     """A fake questions file of the syr agent in its form (`syr/review/proposals-<unit>.yaml`: gate, unit,
-    request_file, requests with their answer, one question per proposal, then Q0 with no recommendation) and, with
-    `q0`, its applied record (`g1_sha256`, `q0`, `questions_sha256`)."""
+    request_file, requests with their answer (`proposals`, `covered_by: {id, sid}` with `sid: null` for a proposal,
+    or `none`), one question per proposal, a draft the propose call carried (`earlier`) with `earlier: true` and
+    `source: script` (D-15), then Q0 with no recommendation) and, with `q0`, its applied record (`g1_sha256`, `q0`,
+    `questions_sha256`)."""
     d = project / "syr/review"
     d.mkdir(parents=True, exist_ok=True)
     reqs = list(requests) or [{"id": "RQAAAA", "need": "A made-up need.", "passages": ["PASAAA"],
@@ -55,6 +57,9 @@ def review(project, unit, requests=(), q0=None, stale=False, proposals=("PRPAAA"
                        {"letter": "c", "text": "Raise an issue on the proposal", "effect": "issue"}],
            "recommendation": "a", "reason": "It answers the request.", "source": "call",
            "requests": [reqs[0]["id"]]} for k, p in enumerate(proposals, 1)]
+    for x in qs:
+        if x["items"][0] in earlier:
+            x.update({"source": "script", "earlier": True})
     qs.append({"id": "Q0", "category": "approval", "doubt": "Approve the set of the unit's proposals.",
                "items": list(proposals), "options": [{"letter": "y", "text": "Approve the gate's set of items"},
                                                      {"letter": "n", "text": "Approve none; the items stay draft"}]})

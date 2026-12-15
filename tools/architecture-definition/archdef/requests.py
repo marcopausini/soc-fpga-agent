@@ -10,7 +10,9 @@
                            (ADA.R46 as revised at 08e6f21, D-13).
   proposals(level, mg, m)  the `proposals` stage: in evaluation mode with `stand_in` configured, one match call per unit
                            with a request (ADA.R48); the proposals that answer a request allocated as `draft` items
-                           held by its open request (ADA.R47).
+                           held by its open request (ADA.R47). From syr's questions file, a carried draft of the unit
+                           named for a request (`earlier: true`, D-15) is one of its proposals, listed also under the
+                           request's `earlier` in the request file, which the explorer's G1 page marks.
 
 The lookup (ADA.R112): a request closes only where it names a candidate (`row`) that is a live stated row (a stated
 requirement of the input form, not rejected or superseded) or an approved proposal; the row is cited in the summary. A
@@ -133,13 +135,26 @@ def proposals(level, mg, m):
         for c, f in zip(calls, files):
             answers[f.stem] = {r.get("id"): r for r in (replies.get(c.name) or {}).get("requests") or []}
     elif (cfg.get("syr") or {}).get("review"):
+        from archdef import inputs as IN                   # the questions file read through the adapter (ADA.R12)
         for f in files:
-            p = level.store.project / cfg["syr"]["review"] / f"proposals-{f.stem}.yaml"
-            if p.is_file():                  # syr's form: `requests: [{id, need, passages, answer}]`
-                answers[f.stem] = {r.get("id"): {**r, **((r.get("answer") or {}) if isinstance(r.get("answer"), dict)
-                                                        else {})}
-                                   for r in (load_yaml(p) or {}).get("requests") or []}
-    allocated, held = 0, {}
+            q, _, _ = IN.syr_review(cfg, f.stem)
+            if q is None:
+                continue
+            # syr's form: `requests: [{id, need, passages, answer}]`; `questions` with `items`, `requests` and, for a
+            # draft of the unit that the propose call carried, `earlier: true` (D-15 (3), (4))
+            answers[f.stem] = {r.get("id"): {**r, **((r.get("answer") or {}) if isinstance(r.get("answer"), dict)
+                                                    else {})}
+                               for r in q.get("requests") or []}
+            for x in q.get("questions") or []:
+                for rid in x.get("requests") or []:
+                    if rid in answers[f.stem]:
+                        a = answers[f.stem][rid]
+                        if x.get("earlier"):     # a carried draft named for this request (D-15 (3), (6))
+                            a["proposals"] = list(a.get("proposals") or []) + [
+                                i for i in x.get("items") or [] if i not in (a.get("proposals") or [])]
+                            a.setdefault("earlier", [])
+                            a["earlier"] += [i for i in x.get("items") or [] if i not in a["earlier"]]
+    allocated, held, carried = 0, {}, {}
     for f in files:
         doc = load_yaml(f)
         for r in doc["requests"]:
@@ -147,6 +162,9 @@ def proposals(level, mg, m):
             if not got.get("proposals"):
                 continue
             r["proposals"] = sorted(set(got["proposals"]))
+            if got.get("earlier"):               # ADA.R47 (D-15 (6)): held by this request's issue, as a draft of
+                r["earlier"] = sorted(set(got["earlier"]))  # this thread, whatever another thread allocated
+                carried.setdefault(f.stem, set()).update(r["earlier"])
             for a in got.get("allocations") or []:
                 if a.get("id") in r["proposals"]:
                     mg.merge(f"system-match-{f.stem}", {"allocations": [a]}, "proposals")
@@ -160,4 +178,5 @@ def proposals(level, mg, m):
                     it["concerns"] = sorted(set(it.get("concerns") or []) | set(r["proposals"]))
     mg.write()
     return {"match calls": len(calls), "allocated": allocated,
-            "proposals held": {u: sorted(v) for u, v in held.items()}}
+            "proposals held": {u: sorted(v) for u, v in held.items()},
+            "carried drafts held": {u: sorted(v) for u, v in carried.items()}}

@@ -395,21 +395,38 @@ class Gate:
                     self.prop_answers[k] = v
         for p in self.inp.proposals:
             doc = self.reader.yaml(p, "proposals")
-            req = {"unit": doc.get("unit"), "text": doc.get("request") or doc.get("need") or "",
-                   "passages": [str(x) for x in as_list(doc.get("passages"))], "waits": self._ids(doc.get("waits")),
-                   "issue": self.m.resolve(str(doc.get("issue"))) if doc.get("issue") else None}
-            self.sc.scan(req["text"], f"request of unit {req['unit']}")
-            for pr in doc.get("proposals") or []:
-                if not isinstance(pr, dict):
-                    continue
-                pid = str(pr.get("id") or pr.get("number"))
-                it = self.m.items.get(pid) or {}
-                alloc = self._ids(pr.get("allocation") or pr.get("allocated-to")) or \
-                    as_list(it.get("allocated-to")) or as_list(it.get("element"))
-                ans = self.prop_answers.get(norm_row(pid)) or self.prop_answers.get(norm_row(pr.get("number") or ""))
-                self.proposals.append({"id": pid, "row": pr.get("number") or pid, "text": pr.get("text") or it.get("text") or "",
-                                       "in_model": pid in self.m.items, "alloc": alloc, "request": req,
-                                       "answer": ans, "one_by_one": bool(ans)})
+            # one request per file (`request`, `proposals` as entries), or the driver's form: `unit` and `requests`,
+            # each with `id`, `need`, `passages`, `waiting`, `proposals` by identifier and `earlier`, the carried drafts
+            # among them (D-15 of the interface agreement with the syr agent)
+            reqs = [dict(r, unit=doc.get("unit")) for r in doc.get("requests") or [] if isinstance(r, dict)] \
+                if isinstance(doc.get("requests"), list) else [doc]
+            for r in reqs:
+                self._request_proposals(r)
+
+    def _request_proposals(self, doc):
+        issue = doc.get("issue")
+        if not issue and doc.get("id"):                  # the open-request issue of the request (ADA.R46)
+            issue = next((i for i, it in self.m.items.items() if it.get("request") == doc["id"]), None)
+        req = {"unit": doc.get("unit"), "text": doc.get("request") or doc.get("need") or "",
+               "passages": [str(x) for x in as_list(doc.get("passages"))],
+               "waits": self._ids(doc.get("waits") or doc.get("waiting")),
+               "issue": self.m.resolve(str(issue)) if issue else None}
+        self.sc.scan(req["text"], f"request of unit {req['unit']}")
+        earlier = {str(x) for x in as_list(doc.get("earlier"))}
+        for pr in doc.get("proposals") or []:
+            if isinstance(pr, str):
+                pr = {"id": pr}
+            if not isinstance(pr, dict):
+                continue
+            pid = str(pr.get("id") or pr.get("number"))
+            it = self.m.items.get(pid) or {}
+            alloc = self._ids(pr.get("allocation") or pr.get("allocated-to")) or \
+                as_list(it.get("allocated-to")) or as_list(it.get("element"))
+            ans = self.prop_answers.get(norm_row(pid)) or self.prop_answers.get(norm_row(pr.get("number") or ""))
+            self.proposals.append({"id": pid, "row": pr.get("number") or pid, "text": pr.get("text") or it.get("text") or "",
+                                   "in_model": pid in self.m.items, "alloc": alloc, "request": req,
+                                   "earlier": bool(pr.get("earlier")) or pid in earlier,
+                                   "answer": ans, "one_by_one": bool(ans)})
 
     def _checks(self):
         """Check outputs (`check/failures.yaml`): failures under `failures`, or under `list` beside their counts; each
