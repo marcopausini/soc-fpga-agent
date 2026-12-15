@@ -94,6 +94,44 @@ def test_a_reply_item_with_element_is_merged_without_it(tmp_path):
     assert not [m for m in every if "'element' was unexpected" in m]
 
 
+# ---------------------------------------------------------------------------------------------- the decision form
+
+ITEM_FORMS = ("requirement", "parameter", "decision", "context", "issue", "scenario")
+
+
+def form_sections():
+    import re
+    from archdef.common import PKG
+    text = (PKG / "prompts/forms.md").read_text(encoding="utf-8")
+    out = {}
+    for kind in ITEM_FORMS:
+        sec = re.search(rf"(?ms)^## {kind}\n(.*?)(?=^## |\Z)", text).group(1)
+        fields = sec.split("```yaml")[0]
+        example = sec.split("```yaml")[1].split("```")[0] if "```yaml" in sec else ""
+        out[kind] = (fields, example)
+    return out
+
+
+def test_each_item_form_shows_only_the_links_its_kind_may_start():
+    """ADA.R28: a request carries the form of a kind, its fields; the fields of a decision are those of AD §6, and the
+    links of AD §7 start at the kinds the link table names (`derives-from` at a requirement, a scenario or a parameter;
+    a premise of a decision is an issue of subtype assumption named in `assumptions`, AD §6). The L2 pass held 42
+    failures of `link-kind` on decisions that derive from an issue or a decision, the field the decision form showed."""
+    import re
+    import yaml
+    from archdef.checks.rules import LINKS
+    for kind, (fields, example) in form_sections().items():
+        for link, (frm, _) in LINKS.items():
+            if re.search(rf"(?<![\w-]){re.escape(link)} \[", fields):
+                assert kind in frm, f"the {kind} form shows the link {link}, which starts at {sorted(frm)} only"
+        for it in (yaml.safe_load(example) or {}).get("items") or []:
+            for link, (frm, _) in LINKS.items():
+                if link in it:
+                    assert kind in frm, f"the {kind} example carries the link {link}"
+    assert re.search(r"(?<![\w-])assumptions \[", form_sections()["decision"][0]), \
+        "the decision form shows `assumptions` (AD §6)"
+
+
 # ---------------------------------------------------------------------------------------------- the split of ADA.R61
 
 def test_a_held_failure_on_a_reuse_candidate_is_reported_apart_whatever_its_message(fx, tmp_path):

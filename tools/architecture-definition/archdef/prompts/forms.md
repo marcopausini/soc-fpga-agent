@@ -34,8 +34,9 @@ items:
 ## decision
 An entry of the top-level section `items` (never a section named `decision`). Fields: key, kind (decision), subtype (architecture, design, allocation), text, summary (In the context of ..., facing ..., we chose ... over ...), question, criteria [names], options
 [{name, evaluation {criterion: text}, evidence: 'passage:<id>' or 'item:<id>', chosen: true on one}], choice,
-rationale, consequences [texts], confirmation, governs [ids], realizes [ids], derives-from [ids], project_wide
-(true where the whole project carries the decision). A decision has at least two options, a project-wide one at least
+rationale, assumptions [ids of issues of subtype assumption: the premises it rests on], consequences [texts],
+confirmation, governs [ids], realizes [ids], project_wide (true where the whole project carries the decision); no
+`derives-from` (a requirement that follows from a decision derives from it). A decision has at least two options, a project-wide one at least
 three; the evidence of an option is a passage, an item, or a public practice named precisely in words (a standard and
 its clause, a handbook and its section, a public repository and its file). An allocation that the source does not
 state is an allocation decision (subtype allocation) that `governs` the elements it allocates to.
