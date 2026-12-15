@@ -296,6 +296,7 @@ class Merger:
         self.refused = []
         self.defer = False              # PL/PS call stages: tree changes kept in the run folder until `assemble`
         self.delta = {"items": [], "fields": {}}
+        self.also_write = set()         # CA-12: the other level's file, where the assembly moved items (ADA.R52)
 
     def pl_module(self, iid):
         from archdef.tree import Tree
@@ -426,7 +427,11 @@ class Merger:
                 self.opscen_outcome(scope, o)
             elif o.get("outcome") == "merged":
                 self.merged_outcome(scope, o)
-            self.outcomes["outcomes"] = [x for x in self.outcomes["outcomes"] if x.get("piece") != o.get("piece")] + [o]
+            # AD §5 "Outcome at a level": the level a reuse candidate belongs to gives it one outcome; a mixed piece
+            # holds items of several levels, so a row is the outcome of a piece at a level, never replaced by the
+            # outcome another level gives the same piece (CA-12)
+            self.outcomes["outcomes"] = [x for x in self.outcomes["outcomes"]
+                                         if (x.get("piece"), x.get("level")) != (o.get("piece"), o.get("level"))] + [o]
         for s in reply.get("statements") or []:
             s = self.resolve(scope, s)
             row = {"passage": s.get("passage"), "ruling": s.get("ruling"), "outcome": s.get("outcome"),
@@ -520,9 +525,9 @@ class Merger:
         for lv, doc in self.levels.items():
             if lv == "system" and self.level != "system":            # read from the snapshot (ADA.R43)
                 continue
-            if self.level in ("pl", "ps") and lv in ("pl", "ps") and lv != self.level:
-                continue                                              # each level writes its own file (ADA.R120)
-            if doc["items"] or doc.get("allocated"):
+            if self.level in ("pl", "ps") and lv in ("pl", "ps") and lv != self.level and lv not in self.also_write:
+                continue                      # each level writes its own file, and the other where ADA.R52 moved items
+            if doc["items"] or doc.get("allocated") or lv in self.also_write:   # emptied by a move: written empty
                 doc["items"] = sorted(doc["items"], key=lambda x: x["id"])
                 if doc.get("allocated"):
                     doc["allocated"] = sorted(doc["allocated"], key=lambda x: x["id"])
@@ -811,11 +816,13 @@ class Level:
         return out
 
     def resolved(self):
-        """The pieces a stage other than `takeup` gave an outcome (`placed-outcomes.yaml`); a `rewrite` is left to
-        the stage of its level that rewrites it (ADA.R40)."""
+        """The pieces a stage other than `takeup` of this level, or the `opscen` stage, gave an outcome
+        (`placed-outcomes.yaml`); a `rewrite` is left to the stage of its level that rewrites it (ADA.R40). The outcome
+        another level gave a mixed piece resolves nothing here (AD §5 "Outcome at a level", CA-12)."""
         rows = (self.paths.load(self.paths.lay.ledger("placed-outcomes.yaml"), {}) or {}).get(
             "outcomes") or []
-        return {r.get("piece") for r in rows if r.get("stage") != "takeup" and r.get("outcome") != "rewrite"}
+        return {r.get("piece") for r in rows if r.get("stage") != "takeup" and r.get("outcome") != "rewrite"
+                and (r.get("level") in (None, self.level) or r.get("stage") == "opscen")}
 
     def citing(self, m, passages):
         """The live items of the system level that cite one of the passages given."""
@@ -976,20 +983,40 @@ class Level:
         A.place_issues(m)
         A.set_basis(m)
         alloc = A.allocate_from_leaves(m)
+        # ADA.R52: an issue in the graph file of its level. At the PL or PS level the two level files are read
+        # fresh under the lock (ADA.R120) and both written where an item moved between them. An item of a level
+        # file that the assembly levels `system` (a hold on the thread's PL element) stays in the file that holds
+        # it: the level reads the system level from the snapshot (ADA.R43) and G2 shows the PL and PS levels; where
+        # it belongs is put to the lead (CA-12). Before CA-12 the level wrote its own file only: an item moved out
+        # of it was lost, an item moved into it from the other level's file was written twice. One entry per
+        # identifier in a file.
+        file_level = {str(p): lv for lv in ("system", "pl", "ps") if (p := self.paths.eff(self.paths.graph(lv)))}
         own = {lv: [] for lv in ("system", "pl", "ps")}
         for it in m.own():
-            own[it.get("level") or "system"].append(it)
+            lv = it.get("level") or "system"
+            src = file_level.get(str(it.get("_file") or ""))
+            if lv == "system" and self.level != "system" and src in ("pl", "ps"):
+                lv = src
+            own[lv].append(it)
+        before = {lv: [x["id"] for x in mg.levels[lv]["items"]] for lv in ("pl", "ps")}
         for lv in own:
             doc = mg.levels[lv]
             keep = {k: v for k, v in doc.items() if k != "items"}
-            items = []
+            items, seen = [], set()
             for it in sorted(own[lv], key=lambda x: x["id"]):
+                if it["id"] in seen:
+                    continue
+                seen.add(it["id"])
                 x = {k: v for k, v in it.items() if not k.startswith("_") and k != "level"}
                 if x.get("status") == doc.get("status"):
                     x.pop("status")
                 items.append(x)
             doc.clear()
             doc.update({**keep, "items": items})
+        if self.level in ("pl", "ps"):
+            for lv in ("pl", "ps"):                          # a level file whose items moved: written, also empty
+                if sorted(before[lv]) != [x["id"] for x in mg.levels[lv]["items"]]:
+                    mg.also_write.add(lv)
         if alloc:
             al = {a["id"]: a for a in mg.levels["system"].get("allocated") or []}
             for a in alloc:
