@@ -16,9 +16,21 @@ from archdef.checks import run as CR
 from archdef.common import PKG, dump_yaml
 
 
+# Reading (REUSE.md): the checks of the products of the PL level (its `spec.yaml` and the views of its clocks and
+# modes) are not run at the `check` stage of the system level, where those products cannot yet have content; the
+# `check` stage of the PL and PS levels and `archdef check` run them.
+NOT_AT = {"system": {"spec-schema", "spec-trace", "specification-marks", "empty-view"}}
+
+
 def inputs(level):
     from archdef.cli import check_inputs
     return check_inputs(level.store.project, level.cfg, level.store.out)
+
+
+def run_checks(level):
+    from archdef.checks.run import RULES
+    skip = NOT_AT.get(level.level, set())
+    return CR.run(inputs(level), only={r for r in RULES if r not in skip} if skip else None)
 
 
 def placed(m, iid):
@@ -26,62 +38,117 @@ def placed(m, iid):
     return any(isinstance(s, dict) and s.get("role") == "placed" for s in it.get("source") or [])
 
 
+def rule_text(rule):
+    """The text of a rule (AD §8 "Fails when"), from `prompts/rules.md` (ADA.R57)."""
+    text = (PKG / "prompts/rules.md").read_text(encoding="utf-8")
+    m = re.search(rf"(?m)^## {re.escape(rule)}\n\n(.*?)\n", text)
+    return m.group(1) if m else rule
+
+
+HOLD = "The check {rule} fails on these items after its corrective call."
+
+
+def hold_issues(mg):
+    """{rule: issue} of the hold issues of ADA.R59 written by this process."""
+    out = {}
+    for doc in mg.levels.values():
+        for it in doc["items"]:
+            if it.get("kind") == "issue" and len(it.get("check") or []) == 1 and \
+                    str(it.get("text", "")).startswith("The check "):
+                out[it["check"][0]] = it
+    return out
+
+
+def prune(mg, res):
+    """ADA.R59: each hold issue pruned to the items that fail its rule now; one whose items all pass superseded."""
+    for rule, h in hold_issues(mg).items():
+        if h.get("status") in ("superseded", "rejected"):
+            continue
+        now = set(res.get("every", {}).get(rule) or [])
+        keep = sorted(set(h.get("concerns") or []) & now)
+        if keep:
+            h["concerns"] = keep
+        else:
+            h["status"] = "superseded"
+
+
+def failures(level, res, m):
+    """ADA.R61: failures by rule and by the holding issue's cause, placed pieces apart; information cases counted."""
+    issues = {str(i.get("iss") or i.get("id")): i for i in m.items if i.get("kind") == "issue"}
+
+    def cause(label):
+        i = issues.get(label) or {}
+        if str(i.get("text", "")).startswith("The check "):
+            return "hold after corrective call"
+        if i.get("request"):
+            return "open request"
+        return i.get("cause") or i.get("subtype") or "issue"
+    out = {"rules": {}}
+    for rule in sorted(set(res["fail"]) | set(res["held"])):
+        fails, hs = res["fail"].get(rule) or [], res["held"].get(rule) or []
+        if not fails and not hs:
+            continue
+        r = {"written": {"failing": [], "held": {}}, "placed": {"failing": [], "held": {}}}
+        items = res["items"].get(rule) or []
+        for n, msg in enumerate(fails):
+            iid = items[n] if n < len(items) else None
+            r["placed" if iid and placed(m, iid) else "written"]["failing"].append(msg)
+        for msg, by in hs:
+            iid = re.match(r"([A-Z2-9]{6})", str(msg))
+            part = "placed" if iid and placed(m, iid.group(1)) else "written"
+            for b in by:
+                r[part]["held"].setdefault(cause(b), []).append(f"{msg} ({b})")
+        out["rules"][rule] = {k: v for k, v in r.items() if v["failing"] or v["held"]}
+    out["information"] = {k: len(v) for k, v in res["info"].items()}
+    return out
+
+
 def check_stage(level, mg):
-    res = CR.run(inputs(level))
+    res = run_checks(level)
     failing = CR.failing_rules(res)
     from archdef.levels import forms_text, task_text
     task, kinds = task_text("corrective")
+    m = level.paths.model()
     calls = []
     for rule in failing:
         items = sorted({i for i in res["items"][rule] if i})
-        body = dump_yaml({"rule": rule, "messages": res["fail"][rule], "items": items})
+        body = dump_yaml({"rule": rule, "text": rule_text(rule), "messages": res["fail"][rule], "items": items})
+        ins = [x for x in level.inputs_of({"items": items}, m) if x[0] != "unit.yaml"]
 
-        def render(_w, body=body):
-            return task + "\n" + forms_text(kinds), [("failures.yaml", body)]
+        def render(_w, body=body, ins=ins):
+            return task + "\n" + forms_text(kinds), [("failures.yaml", body)] + ins
         calls.append(Call(name=f"{level.level}-corrective-{rule}", kind="corrective", level=level.level,
                           stage="check", system=PKG / "prompts/system.md", render=render))
     replies = level.iss.issue_all(calls) if calls else {}
     for c in calls:
         mg.merge(c.name, replies.get(c.name), "check")
     nums = IssueNumbers(level.store.project, level.cfg, branch_texts=[] if not level.project_run else None)
-    for msg in mg.refused:
+    for msg in mg.refused:                                               # ADA.R58: the change kept out, an issue
         iss = nums.raise_issue(level.store, msg, f"archdef run {level.level} (check)")
         mg.levels[level.level]["items"].append({"id": mg.ident("refused", msg[:40]), "kind": "issue",
                                                 "subtype": "gap", "iss": iss, "text": msg,
                                                 "concerns": re.findall(r"\b[A-Z2-9]{6}\b", msg)[:1]})
     mg.refused = []
     mg.write()
-    res = CR.run(inputs(level))
-    holds = {}
-    for doc in mg.levels.values():
-        for it in doc["items"]:
-            if it.get("kind") == "issue" and len(it.get("check") or []) == 1 and \
-                    str(it.get("text", "")).startswith("The check "):
-                holds[it["check"][0]] = it
-    for rule in set(CR.failing_rules(res)) | set(holds):
+    res = run_checks(level)
+    prune(mg, res)
+    holds = hold_issues(mg)
+    for rule in CR.failing_rules(res):
         now_failing = sorted({i for i in (res["items"].get(rule) or []) if i})
         h = holds.get(rule)
-        if h is not None:
-            h["concerns"] = sorted(set(h["concerns"]) & (set(now_failing) | set(h["concerns"]))) if not now_failing \
-                else sorted(set(now_failing) | (set(h["concerns"]) & set(now_failing)))
-            if not now_failing:
-                h["status"] = "superseded"
+        if h is not None and h.get("status") not in ("superseded", "rejected"):
+            h["concerns"] = sorted(set(h.get("concerns") or []) | set(now_failing))
             continue
-        if now_failing:
-            q = f"The check {rule} fails on these items after its corrective call."
-            iss = nums.raise_issue(level.store, q, f"archdef run {level.level} (check {rule})")
-            mg.levels[level.level]["items"].append({"id": mg.ident("hold", rule), "kind": "issue", "subtype": "gap",
-                                                    "iss": iss, "text": q, "concerns": now_failing,
-                                                    "check": [rule]})
+        q = HOLD.format(rule=rule)
+        iss = nums.raise_issue(level.store, q, f"archdef run {level.level} (check {rule})")
+        mg.levels[level.level]["items"].append({"id": mg.ident("hold", f"{rule}/{iss}"), "kind": "issue",
+                                                "subtype": "gap", "iss": iss, "text": q, "concerns": now_failing,
+                                                "check": [rule]})
     mg.write()
-    res = CR.run(inputs(level))
-    m = level.paths.model()
-    out = {"rules": {}}
-    for rule, hs in res["held"].items():
-        if res["fail"].get(rule) or hs:
-            out["rules"][rule] = {"failing": res["fail"].get(rule) or [],
-                                  "held": [{"message": msg, "by": by} for msg, by in hs]}
-    out["placed"] = sorted({i for r in res["items"].values() for i in r if i and placed(m, i)})
-    out["information"] = {k: len(v) for k, v in res["info"].items()}
+    res = run_checks(level)
+    out = failures(level, res, level.paths.model())
     level.store.write(f"architecture/{level.cfg.thread}/check/failures.yaml", dump_yaml(out))
-    return {"corrective calls": len(calls), "failing after": CR.failing_rules(res)}
+    for k, n in out["information"].items():
+        if n:
+            level.echo(f"information: {k}: {n}")
+    return {"corrective calls": len(calls), "failing after": CR.failing_rules(res), "information": out["information"]}
