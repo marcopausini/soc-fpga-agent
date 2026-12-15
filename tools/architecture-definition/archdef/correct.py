@@ -94,9 +94,14 @@ def failures(level, res, m):
         for n, msg in enumerate(fails):
             iid = items[n] if n < len(items) else None
             r["placed" if iid and placed(m, iid) else "written"]["failing"].append(msg)
-        for msg, by in hs:
-            iid = re.match(r"([A-Z2-9]{6})", str(msg))
-            part = "placed" if iid and placed(m, iid.group(1)) else "written"
+        hitems = (res.get("held_items") or {}).get(rule) or []
+        for n, (msg, by) in enumerate(hs):
+            # CA-10: the item the checker names, not one read from the message (a `schema` message names the file)
+            iid = hitems[n] if n < len(hitems) and hitems[n] else None
+            if iid is None:
+                mm = re.match(r"([A-Z2-9]{6})", str(msg))
+                iid = mm.group(1) if mm else None
+            part = "placed" if iid and placed(m, iid) else "written"
             for b in by:
                 r[part]["held"].setdefault(cause(b), []).append(f"{msg} ({b})")
         out["rules"][rule] = {k: v for k, v in r.items() if v["failing"] or v["held"]}

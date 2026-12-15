@@ -85,7 +85,7 @@ def run(inp, only=None):
         except Exception as ex:            # a model shape the rule did not foresee is a failure, never a crash
             raw[name] = [(None, f"rule {name} could not run on the model: {type(ex).__name__}: {ex}")]
     hold = holders(inp.model)
-    fail, held, items, every = {}, {}, {}, {}
+    fail, held, items, every, held_items = {}, {}, {}, {}, {}
     for rule in RULES:
         if only and rule not in only:
             continue
@@ -93,19 +93,20 @@ def run(inp, only=None):
         if fs is None:
             fail[rule] = None
             continue
-        fail[rule], held[rule], items[rule] = [], [], []
+        fail[rule], held[rule], items[rule], held_items[rule] = [], [], [], []
         every[rule] = sorted({i for i, _ in fs if i})
         for item, msg in fs:
             by = hold.get((item, rule))
             if by:
                 held[rule].append((msg, by))
+                held_items[rule].append(item)       # the item of each held failure (ADA.R61; CA-10)
             else:
                 fail[rule].append(msg)
                 items[rule].append(item)
     info = {"same-question": P.info_same_question(inp), "changed-after-use": P.info_changed_after_use(inp),
             "specification-marks": P.info_specification_marks(inp), "stand-in approval": P.info_stand_in(inp)}
     info.update({f"case: {k}": v for k, v in P.info_cases(inp).items()})
-    return {"fail": fail, "held": held, "info": info, "items": items, "every": every}
+    return {"fail": fail, "held": held, "info": info, "items": items, "every": every, "held_items": held_items}
 
 
 def failing_rules(result):

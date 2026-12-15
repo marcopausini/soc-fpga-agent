@@ -92,3 +92,24 @@ def test_a_reply_item_with_element_is_merged_without_it(tmp_path):
     res = CR.run(check_inputs(project, config(project), out), only={"schema"})
     every = [m for m in res["fail"]["schema"] or []] + [m for m, _ in res["held"]["schema"] or []]
     assert not [m for m in every if "'element' was unexpected" in m]
+
+
+# ---------------------------------------------------------------------------------------------- the split of ADA.R61
+
+def test_a_held_failure_on_a_reuse_candidate_is_reported_apart_whatever_its_message(fx, tmp_path):
+    """ADA.R61: the failures of reuse candidates apart from those of items the level wrote or took up. The L2 pass
+    reported its 1,322 held `schema` failures as written, 1,127 of them on reuse candidates of the PL and PS levels: the
+    split read the item from the message, which for `schema` names the file and the path, not the item."""
+    from archdef import correct
+    from archdef.checks import run as CR
+    placed = next(it for lv in ("system", "pl", "ps") for it in fx.graphs[lv]["items"]
+                  if any(isinstance(s, dict) and s.get("role") == "placed" for s in it.get("source") or []))
+    placed["bogus"] = "a field the graph schema does not hold"
+    fx.add("system", {"id": "HLDSCH", "kind": "issue", "subtype": "gap", "iss": "ISS-991", "check": ["schema"],
+                      "text": "The check schema fails on these items after its corrective call.",
+                      "concerns": [placed["id"]]})
+    res = CR.run(fx.inputs(tmp_path), only={"schema"})
+    assert any("'bogus' was unexpected" in msg for msg, _ in res["held"]["schema"])
+    out = correct.failures(None, res, fx.model())["rules"]["schema"]
+    held = [x for xs in out.get("placed", {}).get("held", {}).values() for x in xs]
+    assert any("'bogus' was unexpected" in x for x in held), out
