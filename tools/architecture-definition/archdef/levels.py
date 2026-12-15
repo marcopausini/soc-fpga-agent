@@ -345,6 +345,10 @@ class Merger:
         reply = reply or {}
         for raw in reply.get("items") or []:
             it = self.anchors(normalise(self.resolve(scope, raw)))
+            # CA-10, ADA.R30: AD §7 `element` "only where SYR writes it ...; this process does not write it", and the
+            # graph schema holds none on an item (ADA.R50): a reply's `element` on an item (the trial's field, which
+            # the L2 placement replay carried on 1,157 items) is dropped; `allocated-to` and `governs` stay as given
+            it.pop("element", None)
             if it.get("id") and it.get("key") and self.find(it["id"])[1] is not None:
                 it.pop("key")                       # an existing item named by its id: a change, not a new item
             if it.get("id") and not it.get("key"):

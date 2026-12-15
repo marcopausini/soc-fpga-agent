@@ -49,3 +49,46 @@ def test_the_checks_read_no_specification_of_a_module_outside_the_thread(project
     (project / "spec/mixer/spec.yaml").write_text(dump_yaml({"format": "spec/1"}), encoding="utf-8")
     names = [n for n, _, _ in check_inputs(project, config(project)).specs]
     assert names and not any("/mixer/" in n for n in names)
+
+
+# ---------------------------------------------------------------------------------------------- `element` on items
+
+def test_a_reply_item_with_element_is_merged_without_it(tmp_path):
+    """AD §7 `element`: "Only where `SYR` writes it ...; this process does not write it"; the graph schema holds no
+    `element` on an item (ADA.R50). A reply that carries it on an item (the L2 placement replay carried the trial's
+    field on 1,157 items, each a failure of the rule `schema`) is normalised before the merge (ADA.R30): the field is
+    dropped, and the item's `allocated-to` or `governs` is kept as the reply gives it."""
+    import shutil
+    from archdef.checks import run as CR
+    from test_ade5_6_7_12_levels import FIX, HERE
+    src = HERE / "fixtures/replies/place"
+    rep = tmp_path / "replies"
+    shutil.copytree(src, rep)
+    p = rep / "place-batch-1.yaml"
+    text = p.read_text(encoding="utf-8")
+    text = text.replace("- key: p02\n  level: pl\n  kind: requirement\n",
+                        "- key: p02\n  level: pl\n  kind: requirement\n  element: TONEPL\n  allocated-to: [TONEPL]\n")
+    text = text.replace("- key: p04\n  level: pl\n  kind: decision\n",
+                        "- key: p04\n  level: pl\n  kind: decision\n  element: GAINPL\n  governs: [GAINPL]\n")
+    assert text.count("element: ") == 2
+    p.write_text(text, encoding="utf-8")
+    project = tmp_path / "project"
+    shutil.copytree(FIX, project)
+    for lv in ("system", "pl", "ps"):
+        (project / f"syr/graph/widget-{lv}.yaml").unlink()
+    for d in ("ledgers", "gate", "answers", "views", "ral", "swc", "compare", "check"):
+        shutil.rmtree(project / "architecture/widget" / d, ignore_errors=True)
+    (project / "architecture/widget/issues.md").unlink()
+    shutil.rmtree(project / "spec")
+    out = tmp_path / "out"
+    assert main(["place", "--project", str(project), "--out", str(out), "--backend",
+                 f"replay:{rep / 'map.yaml'}"]) == 0
+    items = [it for lv in ("system", "pl", "ps")
+             for it in (load_yaml(out / f"syr/graph/widget-{lv}.yaml") or {}).get("items") or []]
+    assert items and not [it["id"] for it in items if "element" in it]
+    by_text = {it.get("text"): it for it in items}
+    assert by_text["The tone runs at the set step."]["allocated-to"] == ["TONEPL"]
+    assert "GAINPL" in by_text["The gain register is cleared on read."]["governs"]
+    res = CR.run(check_inputs(project, config(project), out), only={"schema"})
+    every = [m for m in res["fail"]["schema"] or []] + [m for m, _ in res["held"]["schema"] or []]
+    assert not [m for m in every if "'element' was unexpected" in m]
