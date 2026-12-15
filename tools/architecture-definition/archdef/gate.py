@@ -11,7 +11,9 @@ section of the proposals with its answers template (interface agreement with the
                        run on them; the summary lines of ADA.R78.
   proposals_template(cfg, store, units)  the G1 proposals template (D-12, D-13): one section per unit of a request
                        file, left out only where syr's `proposals-<unit>.applied.yaml` holds `q0: y` and its
-                       `questions_sha256` equals the SHA-256 of the current questions file.
+                       `questions_sha256` equals the SHA-256 of the current questions file. In evaluation mode with
+                       `stand_in` proposals (ADA.R48), no questions file of syr: one section per unit, its hash line
+                       the request file's, one question per proposal the match calls gave, then Q0 (CA-11).
 
 Inputs of the doubts: the doubts the calls raised (`gate/<gate>-doubts.yaml` `raised`, written by `levels.Merger`),
 the lead's doubts (`gate/<gate>-lead.yaml` `doubts`, cause `lead`, ADA.R79) and, at G1, one doubt per unit grouping
@@ -89,13 +91,69 @@ def proposals_sections(cfg, store, units):
     return out
 
 
+def stand_in(cfg):
+    """ADA.R48: evaluation mode with `stand_in` proposals, the match calls in place of the propose call of syr."""
+    return bool(cfg.get("stand_in")) and cfg.evaluation
+
+
+def request_path(cfg, store, u):
+    rel = Layout(cfg).requests(u)
+    base = store.out if store.out and (store.out / rel).is_file() else store.project
+    return base / rel
+
+
+def stand_in_questions(cfg, store, u):
+    """In stand-in mode (CA-11): -> (request doc, questions doc, sha256 of the request file). One question per
+    proposal a match call gave a request of the unit (ADA.R47, ADA.R48), its text from the stand-in proposals file read
+    in the request's unit, else in the one unit that holds its identifier, else shown as not found or ambiguous; then
+    Q0, the set of the unit (D-6). The request file is the file the page shows: the hash line binds it (D-11)."""
+    sp = store.project / (cfg["stand_in"].get("proposals") or next(iter(cfg["stand_in"].values())))
+    props = ((load_yaml(sp) or {}).get("proposals") or []) if sp.is_file() else []
+    rp = request_path(cfg, store, u)
+    doc = load_yaml(rp) or {}
+    qs = []
+    for r in doc.get("requests") or []:
+        for pid in r.get("proposals") or []:
+            pid = str(pid)
+            hits = [p for p in props if str(p.get("id")) == pid]
+            own = [p for p in hits if str(p.get("unit")) == str(u)]
+            hit = own[0] if len(own) == 1 else hits[0] if len(hits) == 1 else None
+            if hit:
+                text = collapse(hit.get("text") or "")
+                q = f"Approve the stand-in proposal {pid} for the request {r.get('id')}: {text}"
+            elif hits:
+                text = None
+                q = (f"Approve the stand-in proposal {pid} for the request {r.get('id')}? The stand-in proposals file "
+                     f"holds {pid} in units {', '.join(sorted({str(p.get('unit')) for p in hits}))}; the match reply "
+                     "does not say which")
+            else:
+                text = None
+                q = (f"Approve the stand-in proposal {pid} for the request {r.get('id')}? The stand-in proposals file "
+                     f"holds no proposal {pid}")
+            qs.append({"id": f"Q{len(qs) + 1}", "doubt": q, "items": [pid], "requests": [r.get("id")], "text": text,
+                       "options": [{"letter": "a", "text": "Approve the proposal"},
+                                   {"letter": "b", "text": "Reject the proposal"},
+                                   {"letter": "c", "text": "Raise an issue on the proposal"}]})
+    if qs:
+        qs.append({"id": "Q0", "doubt": "Approve the set of the unit's proposals.", "items": [x["items"][0] for x in qs],
+                   "options": [{"letter": "y", "text": "Approve the set"},
+                               {"letter": "n", "text": "Approve none; the proposals stay draft"}]})
+    return doc, {"questions": qs}, sha_file(rp)
+
+
 def proposals_template(cfg, store, units):
     """The answers template of the G1 proposals (D-10 line forms only, D-11 hash lines). -> (text, sections)."""
     L = [f"# Answers of the proposals of G1, thread {cfg.thread}", "",
          "# Answer each question as `<section> Q<k><option>` or `<section> Q<k>: <text>`, or write `all: "
          "recommendation`; an explicit answer wins. Do not change the sha256 lines.", ""]
+    if stand_in(cfg):
+        L += ["# Stand-in proposals of evaluation mode (ADA.R48): the proposals the match calls gave each request; "
+              "no recommendation.", ""]
+        rows = [(u, *stand_in_questions(cfg, store, u)[1:], True) for u in units]
+    else:
+        rows = proposals_sections(cfg, store, units)
     secs = []
-    for u, q, sha, keep in proposals_sections(cfg, store, units):
+    for u, q, sha, keep in rows:
         if not keep:
             continue
         if q is None:
@@ -104,6 +162,8 @@ def proposals_template(cfg, store, units):
         secs.append(u)
         L += [f"## Unit {u}", "", f"{u} sha256: {sha[:12]}", ""]
         qs = sorted(q.get("questions") or [], key=lambda x: (x.get("id") == "Q0", x.get("id")))
+        if not qs:
+            L += [f"# No proposal answers the requests of unit {u}: they stay open.", ""]
         for x in qs:
             opts = "; ".join(f"{o.get('letter') or o.get('key')} {o.get('text')}" for o in x.get("options") or [])
             rec = f"; recommended {x['recommendation']}" if x.get("recommendation") else ""
@@ -639,6 +699,18 @@ class Gate:
         ins["rulings"] = [eff(ly.ruling(x)) for x in ("system", "pl", "ps") if ok(ly.ruling(x))]
         if self.gate == "g1":
             ins["proposals"] = [eff(ly.requests(u)) for u in request_units(self.cfg, self.store)]
+            if stand_in(self.cfg):           # ADA.R47: each stand-in proposal shown with its text and its question
+                d = self.iss.run.dir / "explorer-requests"
+                d.mkdir(exist_ok=True)
+                ins["proposals"] = []
+                for u in request_units(self.cfg, self.store):
+                    doc, q, _ = stand_in_questions(self.cfg, self.store, u)
+                    qs = iter(x for x in q["questions"] if x["id"] != "Q0")
+                    for r in doc.get("requests") or []:
+                        r["proposals"] = [{"id": str(p), "number": f"{u} {x['id']}", "text": x["text"] or x["doubt"]}
+                                          for p, x in zip(r.get("proposals") or [], qs)]
+                    (d / f"{u}.yaml").write_text(dump_yaml(doc), encoding="utf-8")
+                    ins["proposals"].append(str(d / f"{u}.yaml"))
             if ok(ly.proposals()):
                 ins["proposals_answers"] = eff(ly.proposals())
         from archdef.generate import spec as S
