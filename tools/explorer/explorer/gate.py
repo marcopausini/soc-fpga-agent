@@ -27,6 +27,12 @@ from collections import Counter, defaultdict
 from explorer.model import TREE_KINDS, as_list
 from explorer.text import count_words, plain
 
+def _msg_item(msg):
+    """The item a failure message of the architecture-definition driver starts with (its identifier), or None."""
+    m = re.match(r"([A-Z0-9]{6})\b", str(msg))
+    return m.group(1) if m else None
+
+
 GROUPS = [  # key, name on the page, the view it leads to, the mode of that view (specification §4.1)
     ("requirements", "Requirements and allocation", "Context and allocation", "alloc"),
     ("elements", "Elements and interfaces", "Interfaces", "ifaces"),
@@ -430,11 +436,27 @@ class Gate:
 
     def _checks(self):
         """Check outputs (`check/failures.yaml`): failures under `failures`, or under `list` beside their counts; each
-        with its rule, its item or items, and the issue or issues that hold it."""
+        with its rule, its item or items, and the issue or issues that hold it. Or in the form of the
+        architecture-definition driver (ADA.R61): `rules: {rule: {placed|written: {failing: [message], held: {cause:
+        [message "(ISS-n)"]}}}}`, a message starting with its item (CA-12 of WI-033)."""
         self.failures = []
         if self.inp.checks:
             doc = self.reader.yaml(self.inp.checks, "checks")
-            if isinstance(doc, dict):
+            if isinstance(doc, dict) and isinstance(doc.get("rules"), dict):
+                fs = []
+                for rule, grp in doc["rules"].items():
+                    for part, g in (grp or {}).items():
+                        if not isinstance(g, dict):
+                            continue
+                        placed = part == "placed"
+                        for msg in g.get("failing") or []:
+                            fs.append({"rule": rule, "item": _msg_item(msg), "placed": placed})
+                        for cause, msgs in (g.get("held") or {}).items():
+                            for msg in msgs or []:
+                                iss = re.findall(r"\((ISS-\d+)\)\s*$", str(msg))
+                                fs.append({"rule": rule, "item": _msg_item(msg), "placed": placed, "cause": cause,
+                                           "issue": iss[-1] if iss else None})
+            elif isinstance(doc, dict):
                 fs = doc.get("failures") if isinstance(doc.get("failures"), list) else doc.get("list") or []
             else:
                 fs = doc or []
