@@ -9,6 +9,8 @@ defects.
 - ADA.R78: the gate summary records the words to read and the major doubts against the explorer's load bound: the
   words as EXP §4.3 counts them, the major doubts against the bound of the doubts answered one by one (EXP.R17), each
   major doubt against 250 words; before, the summed words of the major doubts were held against 250.
+- ADA.R70: the merges of the consolidation call are followed by the checks; before, the gate kept the check file of
+  the level runs.
 
 Made-up fixtures only.
 """
@@ -165,3 +167,19 @@ def test_without_a_report_each_major_doubt_is_held_against_250_words(gated):
     assert "words of the major doubts" not in s
     assert re.search(r"Longest major doubt: \d+ words \(bound 250\)", s)
 
+
+# ---------------------------------------------------------------------------------------------- ADA.R70
+
+def test_the_gate_runs_the_checks_again_after_its_merges(gated):
+    """ADA.R70: "the merges are followed by a new assembly, the checks and the generation". The check file after the
+    gate is the one the checks give on the merged model, and the summary says so."""
+    from archdef import correct
+    from archdef.checks import run as CR
+    from archdef.cli import check_inputs
+    assert gated["rc"] == 0
+    project, out = gated["project"], gated["out"]
+    cfg = CF.Config(project, CF.load(project), out)
+    inp = check_inputs(project, cfg, out)
+    want = correct.failures(None, CR.run(inp), inp.model)
+    assert load_yaml(out / "architecture/widget/check/failures.yaml") == want
+    assert "- Checks after the merges:" in summary(gated)

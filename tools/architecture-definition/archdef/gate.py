@@ -583,6 +583,8 @@ class Gate:
         written = [self.store.write(self.lay.gate_file(self.gate, "doubts"), dump_yaml(new))]
         written += self.write_answers(out)
         written.append(self.write_sample(m))
+        if merged:                              # ADA.R70: the checks after the merges, before the page (CA-12)
+            written.append(self.checks_after_merges())
         try:                                    # ADA.R78: the counts against the explorer's bound, from its report
             page = self.explorer(m)
         finally:
@@ -640,6 +642,23 @@ class Gate:
                "sections": [{"section": s, "passages": [p["id"] for p in m.passages
                                                         if str(p.get("unit") or p.get("section")) == s]} for s in secs]}
         return self.store.write(self.lay.gate_file(self.gate, "sample"), dump_yaml(doc))
+
+    def checks_after_merges(self):
+        """ADA.R70: the merges "are followed by a new assembly, the checks and the generation": the checks of ADA.R55
+        on the merged model and the gate's files, written to the check file as ADA.R61 states, no corrective call
+        (AD §9 step 2 runs the checks of §8). Before CA-12 the gate assembled and generated again but kept the check
+        file of the level runs: the page showed the failures before the merges (L2 G2: a step-call failure held by a
+        merged issue shown held)."""
+        from archdef import correct
+        from archdef.checks import run as CR
+        from archdef.cli import check_inputs
+        inp = check_inputs(self.store.project, self.cfg, self.store.out)
+        res = CR.run(inp)
+        p = self.store.write(self.lay.failures(), dump_yaml(correct.failures(None, res, inp.model)))
+        fails = CR.failing_rules(res)
+        self.lines.append(f"- Checks after the merges: {'failing ' + ', '.join(fails) if fails else 'every rule passes or is held'}"
+                          f" ({self.lay.failures()})")
+        return p
 
     def explorer_report(self):
         """The explorer's generation report of this run (JSON), or None where it holds no gate counts."""
