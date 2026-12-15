@@ -8,7 +8,10 @@ Readings the checks and generators share (AD §7):
   element) and the other in the subtree of a PL (or a pl element), at any level;
 - a PL module: a developed element at level pl with a `key`; a type element: a PL module that an element names by
   `instance-of`; an instance element: an element with `instance-of`;
-- a PS component: an element at level ps whose parent is at level ps (an element under the PS software).
+- a PS component: an element at level ps whose `class` is a class of a PS component, `service` or `given` (AD §1: a
+  part of the PS software other than a driver of a PL module or a flow; AD §7 Functions of a PS component). The flow
+  layer (`flow-layer`), the register access layer (`register-access-layer`) and a driver (`driver`) are not PS
+  components, whatever their position (ADA.R67, ADA.R108).
 
 Provenance: `trial/arch_rules.py` (`tree_items`, `ps_pl_roots`, `is_ps_pl`, `Modules`), changed: the joined tree with
 its additions; the subtree reading of a PS-PL interface at any level (AD §7 HSI); type and instance elements by
@@ -17,6 +20,8 @@ its additions; the subtree reading of a PS-PL interface at any level (AD §7 HSI
 import copy
 
 from archdef.common import load_yaml
+
+PS_COMPONENT_CLASSES = ("service", "given")  # AD §1, §7; the classes of the other PS elements are not components
 
 
 def level(x):
@@ -121,8 +126,7 @@ class Tree:
         return self.by.get(e.get("instance-of")) if e.get("instance-of") else e
 
     def is_ps_component(self, e):
-        p = self.by.get((e or {}).get("parent"))
-        return (e or {}).get("kind") == "element" and level(e) == "ps" and p is not None and level(p) == "ps"
+        return (e or {}).get("kind") == "element" and level(e) == "ps" and (e or {}).get("class") in PS_COMPONENT_CLASSES
 
     def method(self, mod, name):
         return next((m for m in (mod or {}).get("methods") or [] if isinstance(m, dict) and m.get("name") == name), None)

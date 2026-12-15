@@ -246,7 +246,7 @@ def write_instances(cfg, tree, additions, drawer):
             if len(pl) != 1:
                 raise Refused(f"module {mod['key']}: no single PL in the tree to place its type element under")
             typ = {"id": drawer.draw(), "kind": "element", "name": mod.get("name") or mod["key"], "level": "pl",
-                   "key": mod["key"], "origin": "developed", "parent": next(iter(pl))}
+                   "key": mod["key"], "origin": "developed", "owner": "PLA", "parent": next(iter(pl))}
             items.append(typ)
             new.append(typ["id"])
             t = Tree(tree.approved, [add])
@@ -255,7 +255,8 @@ def write_instances(cfg, tree, additions, drawer):
             if inst["name"] in have:
                 continue
             e = {"id": drawer.draw(), "kind": "element", "name": f"{typ.get('name')}, {inst['name']}", "level": "pl",
-                 "key": inst["name"], "origin": "developed", "parent": typ.get("parent"), "instance-of": typ["id"],
+                 "key": inst["name"], "origin": "developed", "owner": "PLA", "parent": typ.get("parent"),
+                 "instance-of": typ["id"],
                  "role": inst.get("role")}
             items.append({k: v for k, v in e.items() if v is not None})
             new.append(e["id"])

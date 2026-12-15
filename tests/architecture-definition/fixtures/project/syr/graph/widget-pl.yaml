@@ -34,6 +34,10 @@ items:
   type: functional
   basis: derived
   text: When the step is written, the tone generator shall apply it at the next sample.
+  verification: {method: test}
+  title: Step applied at the next sample
+  ears: {pattern: event, condition: When the step is written}
+  cycle_bound: PRMCYC
   allocated-to: [TONEPL]
   derives-from: [DECPAA, PLRAAA]
   held: [DECPAA]
@@ -43,6 +47,7 @@ items:
   type: interface
   basis: derived
   text: The tone stream to the left gain stage shall carry one sample in each cycle of the sample clock.
+  verification: {method: test}
   allocated-to: [TONGNL, TONEPL]
   derives-from: [CHDAAA]
 - id: PLRAAD
@@ -50,6 +55,7 @@ items:
   type: functional
   basis: derived
   text: The left gain stage shall scale its samples by the left gain.
+  verification: {method: test}
   allocated-to: [GAINLL]
   instance: GAINLL
   uses: [PRMGNL]
@@ -59,6 +65,7 @@ items:
   type: functional
   basis: derived
   text: The gain stage shall saturate a scaled sample at the sample width.
+  verification: {method: test}
   allocated-to: [GAINPL]
   uses: [PRMSWD]
   derives-from: [REQAAB, DECAAB]
@@ -68,6 +75,7 @@ items:
   type: functional
   basis: placed
   text: The gain stage shall clear its level register on read.
+  verification: {method: test}
   allocated-to: [GAINPL]
   source: [{ref: 'arch/modules/gain.md#limits', rev: a1b2c3d, role: placed}]
 - id: PLRAAG
@@ -75,6 +83,9 @@ items:
   type: functional
   basis: derived
   text: While the tone generator drains, it shall hold its output at zero.
+  verification: {method: test}
+  title: Output held at zero while draining
+  ears: {pattern: state, condition: While the tone generator drains}
   allocated-to: [TONEPL]
   derives-from: [CHDAAB]
 - id: PLRAAH
@@ -82,6 +93,7 @@ items:
   type: functional
   basis: derived
   text: The tone generator shall restart the tone when the sample link returns.
+  verification: {method: test}
   allocated-to: [TONEPL]
   derives-from: [DECPAA]
   held: [DECPAA]
@@ -90,6 +102,7 @@ items:
   type: performance
   basis: derived
   text: The tone generator and the gain stage together shall delay a sample by no more than the path delay bound.
+  verification: {method: test}
   allocated-to: [PLFABR]
   uses: [PRMLAT]
   derives-from: [REQAAA]

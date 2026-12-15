@@ -126,10 +126,36 @@ def test_absence_of_the_instances_section_reported(fx, tmp_path):
 
 def test_spec_never_reads_a_fact_from_a_requirement_text(fx):
     before, _ = S.generate(fx.model(), "tone", fx.plm)
-    fx.item("PLRAAA")["text"] = "The tone generator shall produce a 48 kHz tone over a 24-bit port."
+    for rid, text in (("PLRAAA", "The tone generator shall produce a 48 kHz tone over a 24-bit port."),
+                      ("PLRAAB", "If the step is written twice, the tone generator shall apply it within 9 cycles."),
+                      ("PLRAAG", "When the link drains, the tone generator shall stop.")):
+        fx.item(rid)["text"] = text
     after, _ = S.generate(fx.model(), "tone", fx.plm)
-    strip = lambda s: {k: v for k, v in s.items() if k not in ("requirements", "control", "interfaces")}
-    assert strip(before) == strip(after)
+    # the text is rendered whole and read for nothing else: only the field `text` of a rendered row changes
+    drop = lambda rows: [{k: v for k, v in r.items() if k != "text"} for r in rows]
+    for k in before:
+        if k in ("requirements", "control", "interfaces"):
+            assert drop(before[k]) == drop(after[k]), k
+        else:
+            assert before[k] == after[k], k
+    ctl = {r["title"]: r for r in after["control"]}
+    assert ctl["Step applied at the next sample"]["ears"] == {"pattern": "event", "condition": "When the step is written"}
+    assert ctl["Step applied at the next sample"]["cycle_bound"] == {"value": 1}
+    assert ctl["Output held at zero while draining"]["ears"]["pattern"] == "state"
+
+
+def test_a_control_row_is_one_with_the_field_ears(fx):
+    fx.item("PLRAAG").pop("ears")
+    spec, _ = S.generate(fx.model(), "tone", fx.plm)
+    assert "Output held at zero while draining" not in {r.get("title") for r in spec["control"]}
+
+
+def test_clocks_of_a_module_with_instances_from_its_instance_elements(fx):
+    spec, trace = S.generate(fx.model(), "gain", fx.plm)
+    assert spec["clocks"] and "GAINLL" in trace["fields"]["/clocks/0"]
+    fx.item("GAINLL").pop("clocks")
+    spec2, trace2 = S.generate(fx.model(), "gain", fx.plm)
+    assert not spec2["clocks"] and any("GAINLL holds no field `clocks`" in x for x in trace2["information"])
 
 
 # ---------------------------------------------------------------------------------------------- ADA.R65 losses
@@ -173,7 +199,7 @@ def test_no_register_attribute_in_a_listing(fx):
 def test_every_field_of_a_software_component_specification_traced(fx):
     m = fx.model()
     comps = listings.ps_components(m)
-    assert comps == sorted(["STORPS", "FLOWPS", "RALPSS"]), "the developed PS components; the given one is not"
+    assert comps == ["STORPS"], "the developed PS components by class; the given one, the flow layer and the RAL are not"
     for cid in comps:
         rows = listings.swc_rows(m, cid)
         assert rows and all(tr and all(x in m.by or x in m.tree.by for x in tr) for _, _, tr in rows), cid

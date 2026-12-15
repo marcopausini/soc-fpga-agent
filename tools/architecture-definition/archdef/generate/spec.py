@@ -20,9 +20,12 @@ Mapping (model -> spec.yaml):
                 bear on one instance rendered naming it; left out, and listed in the trace file under `left_out`: a
                 requirement of `basis: placed`, one that reaches no system item through derives-from and is held by an
                 open issue
-  control       the rendered requirements in an EARS form with a condition (When, While, If, Where): the form of the
-                requirement's sentence, which is rendered whole; the condition is the clause before its first comma
-  testplan      by reference, `tests/<key>_testplan.md` (the PLM convention)
+  control       the rendered requirements with the field `ears` (pattern and condition), their `title` and their
+                `cycle_bound` (a parameter of cycles) from fields; the text is rendered whole and never parsed
+  testplan      by reference, the field `testplan` of the type element
+
+A value that no field holds is not made up (no verification method by type, no protocol, direction or testplan by
+default): it is left out and listed under `information`, and `spec-schema` fails where the PLM schema requires it.
 
 The `PLM` schema lacks an instances section; while it does, a module with instance elements is rendered as above and
 the trace file says so (`information`); when the schema holds `instances`, the section is written: one entry per
@@ -43,8 +46,6 @@ from archdef.common import uniq
 
 TYPE = {"design-constraint": "design constraint"}
 STOP = {"of", "the", "a", "an", "per", "by", "to", "for", "in", "at", "on"}
-EARS = [(re.compile(r"^\s*When\b", re.I), "event"), (re.compile(r"^\s*While\b", re.I), "state"),
-        (re.compile(r"^\s*If\b", re.I), "unwanted"), (re.compile(r"^\s*Where\b", re.I), "optional")]
 
 
 def mid(x):
@@ -130,8 +131,7 @@ class SpecGen:
     def verification(self, r):
         v = (r.get("verification") or {}).get("method")
         if not v:
-            v = "inspection" if r.get("type") == "design-constraint" else "test"
-            self.info.append(f"{r['id']}: verification method not in the model; '{v}' by its type")
+            self.info.append(f"{r['id']}: no verification method in the model; left out")
         return v
 
     def grounds(self):
@@ -178,10 +178,13 @@ class SpecGen:
             src = ireq[0] if ireq else None
             entry = {"id": self.m_(f"{i['id']}/{end}"), "kind": "requirement", "type": "interface",
                      "text": src["text"] if src else f"The port {name} of {self.key} is an end of {i.get('name', i['id'])}.",
-                     "name": name, "protocol": p.get("protocol") or "unspecified",
-                     "direction": p.get("direction") or "inout", "signals": sig,
+                     "name": name, "protocol": p.get("protocol"), "direction": p.get("direction"), "signals": sig,
                      "derives-from": self.ms(src.get("derives-from") or []) if src else self.ms(gov),
-                     "verification": self.verification(src) if src else "inspection"}
+                     "verification": self.verification(src) if src else p.get("verification")}
+            for k in ("protocol", "direction", "verification"):
+                if entry[k] is None:
+                    entry.pop(k)
+                    self.info.append(f"interface {i['id']} port {name}: no {k} in the model; left out")
             self.fields[f"/interfaces/{len(spec_if)}"] = uniq([x for x in all_ifs] + [x[1] for x in ports[name]]
                                                              + ([src["id"]] if src else []))
             spec_if.append(entry)
@@ -195,11 +198,14 @@ class SpecGen:
             inst = self.instance_key(r)
             text = f"For the instance {inst}: {r['text']}" if inst else r["text"]
             base = {"id": self.m_(r["id"]), "kind": "requirement", "type": TYPE.get(r.get("type"), r.get("type") or "functional")}
-            pat = next((p for rx, p in EARS if rx.match(r["text"])), None)
+            ears = r.get("ears") if isinstance(r.get("ears"), dict) else None
+            pat = bool(ears)
             row = dict(base)
             if pat:
-                cond = r["text"].split(",", 1)[0].strip() if "," in r["text"] else r["text"].split(" shall", 1)[0]
-                row.update(title=" ".join(r["text"].split()[:6]).rstrip(",."), ears={"pattern": pat, "condition": cond},
+                if not r.get("title"):
+                    self.info.append(f"{r['id']}: control row without the field `title`; left out")
+                row.update({k: v for k, v in (("title", r.get("title")),) if v})
+                row.update(ears={"pattern": ears.get("pattern"), "condition": ears.get("condition")},
                            text=text, cycle_bound=self.bound(r))
             else:
                 row.update({"class": "budget" if r.get("budget") or (r.get("uses") and r.get("type") == "performance") else "function"},
@@ -207,7 +213,9 @@ class SpecGen:
             row["derives-from"] = self.ms(r.get("derives-from") or [])
             if r.get("uses"):
                 row["uses"] = self.ms(r["uses"])
-            row["verification"] = self.verification(r)
+            v = self.verification(r)
+            if v:
+                row["verification"] = v
             if pat:
                 self.fields[f"/control/{len(spec_ctl)}"] = [r["id"]]
                 spec_ctl.append(row)
@@ -215,22 +223,26 @@ class SpecGen:
                 self.fields[f"/requirements/{len(spec_req)}"] = [r["id"]]
                 spec_req.append(row)
 
-        # clocks and resets
+        # clocks and resets: of the type element, or, for a module with instance elements, of the first instance
+        # element (the others checked equal by "Specification marks"; ADA.R63)
         clocks, resets, clock_params = [], [], []
-        for u in e.get("clocks") or []:
+        clock_src = self.insts[0] if self.insts else e
+        if self.insts and not clock_src.get("clocks"):
+            self.info.append(f"clocks: the instance element {clock_src['id']} holds no field `clocks`")
+        for u in clock_src.get("clocks") or []:
             p = m.by.get(u.get("domain"))
             if not p or not isinstance(p.get("clock"), dict):
                 self.info.append(f"clock domain {u.get('domain')}: no parameter with `clock`; left out")
                 continue
             clock_params.append(p["id"])
-            self.fields[f"/clocks/{len(clocks)}"] = [p["id"], e["id"]]
+            self.fields[f"/clocks/{len(clocks)}"] = [p["id"], clock_src["id"]]
             clocks.append({"name": p["clock"]["name"], "period_from": self.m_(p["id"])})
             if u.get("reset"):
                 owner, _, name = u["reset"].rpartition(".")
                 decl = t.get(owner) or {}
                 rd = next((r for r in decl.get("resets") or [] if r.get("name") == name), None)
                 if rd and name not in [x["name"] for x in resets]:
-                    self.fields[f"/resets/{len(resets)}"] = [decl["id"], e["id"]]
+                    self.fields[f"/resets/{len(resets)}"] = [decl["id"], clock_src["id"]]
                     resets.append({"name": name, "active": rd.get("active", "high"),
                                    "synchronous": bool(rd.get("synchronous", True))})
 
@@ -303,8 +315,11 @@ class SpecGen:
         elif self.insts:
             self.info.append("instances: the PLM schema holds no instances section; the instances rendered in the "
                              "parameters, the requirements and the interfaces")
-        spec["testplan"] = {"file": f"tests/{self.key}_testplan.md"}
-        self.fields["/testplan"] = [e["id"]]
+        if e.get("testplan"):
+            spec["testplan"] = {"file": e["testplan"]}
+            self.fields["/testplan"] = [e["id"]]
+        else:
+            self.info.append("testplan: the module holds no field `testplan`; left out")
         # held items of the module, placed pieces among them
         mine = {r["id"] for r in m.items if set(r.get("allocated-to") or []) & self.scope} | self.scope
         for x in sorted(mine):
@@ -313,11 +328,11 @@ class SpecGen:
         return spec
 
     def bound(self, r):
-        for x in r.get("uses") or []:
-            p = self.m.by.get(x) or {}
-            if (p.get("unit") or "") in ("beats", "cycles"):
-                return {"value": single(p.get("value"))}
-        return None
+        """The cycle bound of a control row: the parameter its field `cycle_bound` names, else none."""
+        p = self.m.by.get(r.get("cycle_bound")) if r.get("cycle_bound") else None
+        if p is None:
+            return None
+        return {"value": single(p.get("value"))}
 
     def trace(self):
         return {"module": self.e["id"], "ids": dict(sorted(self.ids.items())), "fields": self.fields,

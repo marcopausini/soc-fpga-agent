@@ -124,7 +124,7 @@ def generate_all(project, cfg, out=None):
         d = spec_dir(cfg, key)
         store.write(f"{d}/spec.yaml", dump_yaml(spec))
         store.write(f"{d}/spec.trace.yaml", dump_yaml(trace))
-        store.write(f"architecture/{th}/ral/{key}.md", listings.ral_listing(m, key))
+        store.write(f"architecture/{th}/ral/{key}.md", listings.ral_listing(m, key, Path(project)))
     for cid in listings.ps_components(m):
         name = m.tree.by[cid].get("key") or cid
         store.write(f"architecture/{th}/swc/{name}.md", listings.swc_spec(m, cid))

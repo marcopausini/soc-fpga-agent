@@ -8,7 +8,7 @@ import copy
 
 import pytest
 
-from archdef.checks import run as CR
+from archdef.checks import products as P, run as CR
 from archdef.common import item_hash
 
 
@@ -123,7 +123,7 @@ FAULTS = [
     ("hsi", "a PS-PL interface with no HSI class (trial 12)", lambda f: f.item("HSIXBR").pop("hsi")),
     ("hsi", "class full without timing (trial 24)", lambda f: f.item("HSITNE")["hsi"].pop("timing")),
     ("hsi", "class full without timing at level system", lambda f: f.fields("PSPLIF")["hsi"].pop("timing")),
-    ("hsi", "class reference without the ext-ref", lambda f: f.item("HSIXBR")["hsi"].pop("ext_ref")),
+    ("hsi", "class reference without the ext-ref", lambda f: f.item("HSIXBR")["hsi"].pop("ext-ref")),
     ("hsi", "class none without its reason", lambda f: f.item("HSIMST")["hsi"].pop("reason")),
     ("tree-form", "two instance elements of one type with one name (trial 28, changed)",
      lambda f: f.item("GAINRR").update(name=f.item("GAINLL")["name"])),
@@ -228,6 +228,28 @@ def test_information_cases_printed_not_failed(fx, tmp_path):
     assert res["info"]["changed-after-use"], CR.report(res)
     rep = CR.report(res)
     assert "INFO same-question: " in rep and "INFO changed-after-use: 1" in rep
+
+
+def test_information_cases_of_ad7_seeded_once_each(fx, tmp_path):
+    """The information cases of AD §7, each seeded once: printed, not failed (ADA.R61, evaluation §3.2)."""
+    base = P.info_cases(fx.inputs(tmp_path))
+    # an operational scenario with no scenario of functions deriving from it
+    fx.add("system", {"id": "OPSZZZ", "kind": "context", "subtype": "operational-scenario",
+                      "text": "The host reads the tone state.", "source": [{"role": "placed", "anchor": "arch/main.md#poll"}]})
+    # a requirement conditioned on a state that no modes field names
+    fx.add("pl", {"id": "PLRZZZ", "kind": "requirement", "type": "functional", "basis": "derived", "level": "pl",
+                  "text": "While the gain stage is muted, it shall output zero.", "verification": {"method": "test"},
+                  "ears": {"pattern": "state", "condition": "While the gain stage is muted"}, "title": "Muted output",
+                  "allocated-to": ["GAINPL"], "derives-from": ["DECAAB"]})
+    cases = P.info_cases(fx.inputs(tmp_path))
+    assert base["requirement allocated to several elements"] and base["decision governing several elements"]
+    assert base["interface requirement also allocated to a module"]
+    assert "OPSZZZ" in cases["operational scenario without a scenario of functions"]
+    assert "PLRZZZ" in cases["requirement conditioned on a state that no modes field names"]
+    res = fx.run(tmp_path)
+    rep = CR.report(res)
+    for k in cases:
+        assert f"INFO case: {k}" in rep, k
 
 
 def test_hold_only_by_an_open_issue_stating_the_check(fx, tmp_path):

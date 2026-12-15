@@ -246,7 +246,7 @@ def check_hsi(inp):
             if level(i) == "pl" and blank(h.get("registers")):
                 miss.append("registers by reference (level pl)")
         elif c == "reference":
-            miss = ["ext_ref"] if blank(h.get("ext_ref")) else []
+            miss = ["ext-ref"] if blank(h.get("ext-ref")) else []
         else:
             miss = ["reason"] if blank(h.get("reason")) else []
         if miss:
@@ -401,13 +401,15 @@ def check_pointer_choice(inp):
 
 
 def check_evidence(inp):
+    """A passage reference is checked against the passage index where the model holds one; checked alone on graph
+    files without the input form (no passage index), the passage references are not judged, as `quote` is not."""
     m, out = inp.model, []
     known = set(m.by) | set(m.tree.by)
     for d in decisions(m):
         for o in options(d):
             for kind, ref in EVIDENCE_REF.findall(str(o.get("evidence") or "")):
                 ref = ref.rstrip(".,;")
-                if (kind == "passage" and ref not in m.passage_by) or (kind == "item" and ref not in known):
+                if (kind == "passage" and m.passages and ref not in m.passage_by) or (kind == "item" and ref not in known):
                     out.append((d.get("id"), f"{d.get('id')}: option '{o.get('name')}' evidence {kind}:{ref} names no "
                                              f"{'passage record' if kind == 'passage' else 'item'}"))
     return out

@@ -26,7 +26,8 @@ None.
 
 - `TONEPL` Tone generator: runs in clk_smp (`PRMSMP`) for datapath; reset PLFABR.rst_smp (control-path)
 - `TONEPL` Tone generator: runs in clk_bus (`PRMBUS`) for register interface; reset PLFABR.rst_bus (control-path)
-- `GAINPL` Gain stage: runs in clk_smp (`PRMSMP`) for datapath and registers; reset PLFABR.rst_smp (control-path)
+- `GAINLL` Gain stage, left: runs in clk_smp (`PRMSMP`) for datapath and registers; reset PLFABR.rst_smp (control-path)
+- `GAINRR` Gain stage, right: runs in clk_smp (`PRMSMP`) for datapath and registers; reset PLFABR.rst_smp (control-path)
 
 ### Interface ends and crossings
 

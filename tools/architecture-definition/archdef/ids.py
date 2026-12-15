@@ -30,7 +30,7 @@ from archdef.common import Refused
 
 ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ23456789"
 WORD = re.compile(r"(?<![A-Za-z0-9])[A-Z2-9]{6}(?![A-Za-z0-9])")
-SYR_NAMESPACE = ("syr/stated/reserved.yaml",)
+SYR_NAMESPACE = ("syr/stated/reserved.yaml", "syr/stated/keymap.yaml")
 
 
 def ids_in_text(text):

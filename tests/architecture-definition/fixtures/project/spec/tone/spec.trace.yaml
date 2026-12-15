@@ -85,7 +85,4 @@ held:
 - id: PLRAAH
   by:
   - ISSPAB
-information:
-- 'PLRAAC: verification method not in the model; ''test'' by its type'
-- 'PLRAAB: verification method not in the model; ''test'' by its type'
-- 'PLRAAG: verification method not in the model; ''test'' by its type'
+information: []

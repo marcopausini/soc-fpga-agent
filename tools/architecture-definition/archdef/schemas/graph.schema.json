@@ -441,7 +441,8 @@
      },
      "required": [
       "method"
-     ]
+     ],
+     "description": ""
     },
     "apply": {
      "type": "string",
@@ -623,6 +624,38 @@
     "note": {
      "type": "string",
      "minLength": 1
+    },
+    "title": {
+     "type": "string",
+     "minLength": 1,
+     "description": "A control row of a PL requirement: its short title (AD §4 step 7; ADA.R63)."
+    },
+    "ears": {
+     "type": "object",
+     "additionalProperties": false,
+     "required": [
+      "pattern",
+      "condition"
+     ],
+     "properties": {
+      "pattern": {
+       "enum": [
+        "event",
+        "state",
+        "unwanted",
+        "optional"
+       ]
+      },
+      "condition": {
+       "type": "string",
+       "minLength": 1
+      }
+     },
+     "description": "A PL requirement in an EARS form with a condition: its pattern and condition, as fields, never parsed from the text (ADA.R63; AD §4 step 7)."
+    },
+    "cycle_bound": {
+     "$ref": "#/$defs/id",
+     "description": "A control row: the parameter that bounds it in cycles (ADA.R63)."
     }
    },
    "description": "An item of a level file: it states no level (the file's header does) and states its status only where it differs (AD §7; decision ADA-05)."

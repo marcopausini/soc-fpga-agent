@@ -7,7 +7,7 @@ Budgets held as data (field `budget` on parameters and performance requirements)
 
 ## Exceptions
 
-None.
+- `GAINPL` Gain stage: no target period (no clock domain)
 
 ## Content
 
@@ -26,4 +26,3 @@ None.
 
 - `TONEPL` Tone generator target period: 8 ns (clock clk_smp, `PRMSMP`)
 - `TONEPL` Tone generator target period: 100 MHz (clock clk_bus, `PRMBUS`)
-- `GAINPL` Gain stage target period: 8 ns (clock clk_smp, `PRMSMP`)

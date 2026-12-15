@@ -307,7 +307,7 @@ def test_generate_in_the_project_touches_no_syr_file(project):
 
 # ---------------------------------------------------------------------------------------------- ADA.R126 instances
 
-def test_type_and_instance_elements_written_from_the_configuration(fx):
+def test_type_and_instance_elements_written_from_the_configuration(fx, tmp_path):
     cfg = load_yaml(FIX / "architecture/config.yaml")
     adds = copy.deepcopy(fx.adds)
     adds["items"] = [i for i in adds["items"] if i["id"] not in ("GAINLL", "GAINRR")]
@@ -321,6 +321,12 @@ def test_type_and_instance_elements_written_from_the_configuration(fx):
     again, new2 = A.write_instances(cfg, t, out, I.Drawer(7, set(t.by)))
     assert new2 == [], "an instance already there is not written again"
     assert schema_errors(out, "tree-additions") == []
+    assert all(e.get("owner") == "PLA" for e in insts), "AD §7 Instances: at level pl, owner PLA"
+    # its output passes tree-form, the clean fixture with the instance elements written by the script
+    from archdef.checks import rules as R
+    fx.adds = out
+    fails = R.check_tree_form(fx.inputs(tmp_path))
+    assert [f for f in fails if any(n in str(f) for n in new)] == [], "no tree-form failure on an element written"
 
 
 def test_type_element_written_where_the_tree_lacks_it(fx):

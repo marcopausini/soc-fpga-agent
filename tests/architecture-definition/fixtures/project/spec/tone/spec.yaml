@@ -100,7 +100,7 @@ interfaces:
   derives-from:
   - m58257b
   - m8508bb
-  verification: inspection
+  verification: test
 - id: m9772ad
   kind: requirement
   type: interface
@@ -118,7 +118,7 @@ interfaces:
   derives-from:
   - m58257b
   - m8508bb
-  verification: inspection
+  verification: test
 registers:
   file: regs/tone_cfg.yaml
 oracle:
@@ -144,7 +144,7 @@ control:
 - id: m3dab55
   kind: requirement
   type: functional
-  title: When the step is written, the
+  title: Step applied at the next sample
   ears:
     pattern: event
     condition: When the step is written
@@ -160,7 +160,7 @@ control:
 - id: mbb87aa
   kind: requirement
   type: functional
-  title: While the tone generator drains, it
+  title: Output held at zero while draining
   ears:
     pattern: state
     condition: While the tone generator drains

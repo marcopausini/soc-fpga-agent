@@ -44,10 +44,10 @@ fields:
   - PLRAAE
   /clocks/0:
   - PRMSMP
-  - GAINPL
+  - GAINLL
   /resets/0:
   - PLFABR
-  - GAINPL
+  - GAINLL
   /oracle:
   - GAINPL
   - PLRAAE
@@ -83,7 +83,4 @@ held:
   by:
   - ISSPAA
 information:
-- 'PLRAAC: verification method not in the model; ''test'' by its type'
-- 'PLRAAD: verification method not in the model; ''test'' by its type'
-- 'PLRAAE: verification method not in the model; ''test'' by its type'
 - 'instances: the PLM schema holds no instances section; the instances rendered in the parameters, the requirements and the interfaces'

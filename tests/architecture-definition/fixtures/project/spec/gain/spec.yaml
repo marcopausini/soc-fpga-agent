@@ -87,7 +87,7 @@ interfaces:
     format: signed
   derives-from:
   - m7f436e
-  verification: inspection
+  verification: test
 - id: m424767
   kind: requirement
   type: interface
@@ -104,7 +104,7 @@ interfaces:
     width: 32
   derives-from:
   - m7f436e
-  verification: inspection
+  verification: test
 - id: m589729
   kind: requirement
   type: interface

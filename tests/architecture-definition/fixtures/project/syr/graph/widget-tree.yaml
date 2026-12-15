@@ -22,6 +22,8 @@ items:
   origin: developed
   owner: SWA
   parent: PSSOFT
+  depends-on: [LIBRPS]
+  testplan: tests/storage_testplan.md
   functions:
   - {name: save, purpose: Keep the channel gains in the settings area., precondition: The settings area is mounted., completion: The write is confirmed., idempotency: Idempotent., derives-from: [PSRAAC]}
   - {name: load, purpose: Read the channel gains back from the settings area., precondition: The settings area is mounted., completion: The values are returned., idempotency: 'Idempotent, no side effect.', returns: The stored gains., derives-from: [PSRAAC]}
@@ -32,6 +34,7 @@ items:
   key: buslib
   class: given
   origin: given
+  version: '2.1'
   parent: PSSOFT
   functions:
   - {name: write_word, purpose: Write one word on the processor bus., api: 'vendor bus library, word write'}
@@ -46,6 +49,7 @@ items:
   owner: PLA
   parent: PLFABR
   register_list: regs/tone_cfg.yaml
+  testplan: tests/tone_testplan.md
   clocks:
   - {domain: PRMSMP, role: datapath, reset: PLFABR.rst_smp, reset_class: control-path, derives-from: [PLRAAA]}
   - {domain: PRMBUS, role: register interface, reset: PLFABR.rst_bus, reset_class: control-path}
@@ -73,14 +77,15 @@ items:
   owner: PLA
   parent: PLFABR
   register_list: regs/gain_cfg.yaml
-  clocks:
-  - {domain: PRMSMP, role: datapath and registers, reset: PLFABR.rst_smp, reset_class: control-path}
+  testplan: tests/gain_testplan.md
   oracle: {reference: 'ext-ref: reference model of the gain stage', entry: run_gain, error_bound: PRMEGN, derives-from: [PLRAAE]}
   methods:
   - {name: set_gain, purpose: Set the gain of one instance., registers: ['regs/gain_cfg.yaml#GAIN_CFG.GAIN.VALUE'], precondition: None., completion: The bus write is acknowledged., idempotency: Idempotent., derives-from: [PLRAAD]}
   - {name: read_level, purpose: Read the level of one instance., registers: ['regs/gain_cfg.yaml#GAIN_CFG.LEVEL.VALUE'], precondition: None., completion: The bus read returns., idempotency: 'Idempotent, no side effect.', returns: The channel level., derives-from: [PLRAAE]}
-- {id: GAINLL, kind: element, name: 'Gain stage, left', level: pl, key: gain_l, origin: developed, owner: PLA, parent: PLFABR, instance-of: GAINPL, role: left channel, base_address: '0x1000'}
-- {id: GAINRR, kind: element, name: 'Gain stage, right', level: pl, key: gain_r, origin: developed, owner: PLA, parent: PLFABR, instance-of: GAINPL, role: right channel, base_address: '0x2000'}
+- {id: GAINLL, kind: element, name: 'Gain stage, left', level: pl, key: gain_l, origin: developed, owner: PLA, parent: PLFABR, instance-of: GAINPL, role: left channel, base_address: '0x1000',
+  clocks: [{domain: PRMSMP, role: datapath and registers, reset: PLFABR.rst_smp, reset_class: control-path}]}
+- {id: GAINRR, kind: element, name: 'Gain stage, right', level: pl, key: gain_r, origin: developed, owner: PLA, parent: PLFABR, instance-of: GAINPL, role: right channel, base_address: '0x2000',
+  clocks: [{domain: PRMSMP, role: datapath and registers, reset: PLFABR.rst_smp, reset_class: control-path}]}
 - {id: XBARPL, kind: element, name: Bus interconnect, level: pl, origin: given, parent: PLFABR}
 - id: HSITNE
   kind: interface
@@ -101,6 +106,7 @@ items:
       name: s_axil
       protocol: axi4-lite
       direction: inout
+      verification: test
       signals: [{name: wdata, direction: in, width: PRMAXW}, {name: rdata, direction: out, width: PRMAXW}]
 - id: HSIGNL
   kind: interface
@@ -118,6 +124,7 @@ items:
       name: s_axil
       protocol: axi4-lite
       direction: inout
+      verification: test
       signals: [{name: wdata, direction: in, width: PRMAXW}, {name: rdata, direction: out, width: PRMAXW}]
 - id: HSIGNR
   kind: interface
@@ -135,13 +142,14 @@ items:
       name: s_axil
       protocol: axi4-lite
       direction: inout
+      verification: test
       signals: [{name: wdata, direction: in, width: PRMAXW}, {name: rdata, direction: out, width: PRMAXW}]
 - id: HSIXBR
   kind: interface
   name: Software to interconnect registers
   level: pl
   ends: [PSSOFT, XBARPL]
-  hsi: {class: reference, ext_ref: 'ext-ref: vendor register reference of the bus interconnect'}
+  hsi: {class: reference, ext-ref: 'ext-ref: vendor register reference of the bus interconnect'}
 - id: HSIMST
   kind: interface
   name: Processor master port
@@ -154,8 +162,8 @@ items:
   ends: [TONEPL, GAINLL]
   domains: [PRMSMP, PRMSMP]
   ports:
-    TONEPL: {name: m_tone_l, protocol: axi4-stream, direction: out, signals: [{name: tdata, direction: out, width: PRMSWD, format: signed}]}
-    GAINLL: {name: s_in, protocol: axi4-stream, direction: in, signals: [{name: tdata, direction: in, width: PRMSWD, format: signed}]}
+    TONEPL: {name: m_tone_l, protocol: axi4-stream, direction: out, verification: test, signals: [{name: tdata, direction: out, width: PRMSWD, format: signed}]}
+    GAINLL: {name: s_in, protocol: axi4-stream, direction: in, verification: test, signals: [{name: tdata, direction: in, width: PRMSWD, format: signed}]}
 - id: TONGNR
   kind: interface
   name: Tone stream to right gain
@@ -163,8 +171,8 @@ items:
   ends: [TONEPL, GAINRR]
   domains: [PRMSMP, PRMSMP]
   ports:
-    TONEPL: {name: m_tone_r, protocol: axi4-stream, direction: out, signals: [{name: tdata, direction: out, width: PRMSWD, format: signed}]}
-    GAINRR: {name: s_in, protocol: axi4-stream, direction: in, signals: [{name: tdata, direction: in, width: PRMSWD, format: signed}]}
+    TONEPL: {name: m_tone_r, protocol: axi4-stream, direction: out, verification: test, signals: [{name: tdata, direction: out, width: PRMSWD, format: signed}]}
+    GAINRR: {name: s_in, protocol: axi4-stream, direction: in, verification: test, signals: [{name: tdata, direction: in, width: PRMSWD, format: signed}]}
 - id: GNLHST
   kind: interface
   name: Left channel to host
@@ -173,7 +181,7 @@ items:
   domains: [PRMSMP, PRMLNK]
   crossing: {class: asynchronous FIFO, at: GAINLL, derives-from: [PLRAAC]}
   ports:
-    GAINLL: {name: m_out, protocol: axi4-stream, direction: out, signals: [{name: tdata, direction: out, width: PRMSWD, format: signed}]}
+    GAINLL: {name: m_out, protocol: axi4-stream, direction: out, verification: test, signals: [{name: tdata, direction: out, width: PRMSWD, format: signed}]}
 - id: GNRXBR
   kind: interface
   name: Right channel to interconnect
@@ -181,4 +189,4 @@ items:
   ends: [GAINRR, XBARPL]
   domains: [PRMSMP, PRMSMP]
   ports:
-    GAINRR: {name: m_out, protocol: axi4-stream, direction: out, signals: [{name: tdata, direction: out, width: PRMSWD, format: signed}]}
+    GAINRR: {name: m_out, protocol: axi4-stream, direction: out, verification: test, signals: [{name: tdata, direction: out, width: PRMSWD, format: signed}]}

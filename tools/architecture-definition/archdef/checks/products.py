@@ -192,8 +192,24 @@ def info_specification_marks(inp):
 def check_selection_coverage(inp):
     if inp.pieces is None:
         return None
-    return [(None, f"piece {p.get('id')} ({p.get('anchor')}): no outcome")
-            for p in inp.pieces.get("pieces") or [] if isinstance(p, dict) and not p.get("outcome")]
+    out = []
+    for p in inp.pieces.get("pieces") or []:
+        if not isinstance(p, dict):
+            continue
+        w = f"piece {p.get('id')} ({p.get('anchor')})"
+        oc = p.get("outcome")
+        if not oc:
+            out.append((None, f"{w}: no outcome"))
+        elif oc == "placed":
+            miss = [k for k in ("kind", "container", "level", "anchor", "items") if blank(p.get(k))]
+            if miss:
+                out.append((None, f"{w}: placed without {', '.join(miss)} (ADA.R34)"))
+        elif oc in ("excluded", "referenced"):
+            if blank(p.get("reason")):
+                out.append((None, f"{w}: {oc} without its reason (ADA.R34)"))
+        else:
+            out.append((None, f"{w}: outcome '{oc}' is none of placed, excluded, referenced"))
+    return out
 
 
 def _strings_of(x):
@@ -357,7 +373,7 @@ def info_cases(inp):
              for r in list(mc.get("derives-from") or []) + [x for tr in mc.get("transitions") or [] if isinstance(tr, dict)
                                                            for x in tr.get("derives-from") or []]}
     cond = [r.get("id") for r in m.of_kind("requirement") if (r.get("level") or "system") in ("pl", "ps")
-            and WHILE_RE.match(str(r.get("text") or "")) and r.get("id") not in named]
+            and (r.get("ears") or {}).get("pattern") == "state" and r.get("id") not in named]
     return {"requirement allocated to several elements": several, "decision governing several elements": gov,
             "interface requirement also allocated to a module": iface,
             "operational scenario without a scenario of functions": ops,
