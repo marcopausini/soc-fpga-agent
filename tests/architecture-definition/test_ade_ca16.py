@@ -121,6 +121,14 @@ def test_the_input_form_takes_a_condition_node_with_when_and_no_text():
     assert list(v.iter_errors({"id": "NODAAC", "source": a}))          # neither `when` nor `text`: refused
 
 
+def test_the_configuration_check_refuses_an_existing_specification_at_the_generated_path(fresh):
+    from archdef import config as CF
+    raw = CF.load(fresh)
+    raw["existing"]["layout"] = "spec/{module}/spec.yaml"            # the field `spec` is `spec/{module}`
+    fails = CF.check(CF.Config(fresh, raw, None))
+    assert any(f.startswith("existing.layout:") and "generated" in f for f in fails), fails
+
+
 def test_the_issues_on_the_thread_rows_are_written_also_with_no_unit():
     from archdef.inputs import build
     pas = [{"id": "PSGAAA", "n": 1, "section": "18.2", "text": "The card shall copy the bins of the port."}]

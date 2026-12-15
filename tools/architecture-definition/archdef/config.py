@@ -148,6 +148,14 @@ def check(cfg):
     for field, rel in configured_paths(cfg):
         if not (root / rel).exists():
             fails.append(f"{field}: path {rel} does not exist")
+    ex = cfg.get("existing") or {}
+    if ex.get("layout") and cfg.get("spec"):        # ADA.R65 compares the generated specification with the existing one
+        probe = "M0DULE"
+        gen = Path(str(cfg["spec"]).replace("{module}", probe)) / "spec.yaml"
+        if Path(str(ex["layout"]).replace("{module}", probe)) == gen:
+            fails.append(f"existing.layout: {ex['layout']} is the path of the generated specification (field `spec`, "
+                         f"{cfg['spec']}): `generate` would overwrite the existing module specification that the "
+                         "comparison reads (ADA.R65); name the existing specification at another path")
     for field, (rel, sha) in (("existing.sha256", ((cfg.get("existing") or {}).get("copy"), (cfg.get("existing") or {}).get("sha256"))),):
         if rel and sha and (root / rel).is_file() and sha256_file(root / rel) != sha:
             fails.append(f"{field}: the SHA-256 of {rel} changed")
