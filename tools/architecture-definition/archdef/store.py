@@ -13,7 +13,8 @@ Allowed paths (§2.3), for the thread `<t>` of the configuration:
   architecture/<t>/ledgers/{design-statements.yaml, placed-outcomes.yaml, applied-<gate>.yaml}
   architecture/<t>/requests/<unit>.yaml, rulings/<level>.yaml, check/failures.yaml
   architecture/<t>/views/<view>.md, ral/<module>.md, swc/<component>.md
-  architecture/<t>/gate/<gate>-{doubts,lead,sample}.yaml, answers/<gate>.md, answers/g1-proposals.md
+  architecture/<t>/gate/<gate>-{doubts,lead,sample}.yaml, gate/<gate>.html (the explorer's page), answers/<gate>.md,
+  answers/g1-proposals.md
   architecture/<t>/compare/**
   syr/graph/<t>-{system,pl,ps,tree}.yaml
   <spec>/{spec.yaml, spec.trace.yaml} for each module of the configuration (`spec` with `{module}`)
@@ -25,7 +26,7 @@ import fnmatch
 import re
 from pathlib import Path, PurePosixPath
 
-from archdef.common import Refused, sha256_text
+from archdef.common import Refused, sha256_text, write_atomic
 
 SEG = r"[A-Za-z0-9_.-]+"
 
@@ -43,6 +44,7 @@ def allowed_patterns(cfg):
         a + r"check/failures\.yaml",
         a + r"(views|ral|swc)/" + SEG + r"\.md",
         a + r"gate/" + SEG + r"-(doubts|lead|sample)\.yaml",
+        a + r"gate/g[12]\.html",
         a + r"answers/" + SEG + r"\.md",
         a + r"compare/(" + SEG + "/)*" + SEG,
         rf"syr/graph/{th}-(system|pl|ps|tree)\.yaml",
@@ -105,8 +107,7 @@ class Store:
     def write(self, rel, text):
         rel = self.check(rel)
         p = self.root / rel
-        p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text, encoding="utf-8")
+        write_atomic(p, text)
         self.trace.append((rel, sha256_text(text)))
         return p
 

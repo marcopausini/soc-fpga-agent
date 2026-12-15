@@ -188,7 +188,7 @@ class Merger:
         self.passage_by = {p["id"]: p for p in form.get("passages") or []}
         self.version = (form.get("source") or {}).get("version")
         self.raised = self.paths.load(f"architecture/{cfg.thread}/gate/{GATE_OF[level]}-doubts.yaml",
-                                      {"gate": GATE_OF[level].upper(), "doubts": [], "raised": []})
+                                      {"gate": GATE_OF[level], "doubts": [], "raised": []})
         self.requests = []
         self.refused = []
 

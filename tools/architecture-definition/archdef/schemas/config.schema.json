@@ -175,6 +175,11 @@
       "minLength": 1
      },
      "description": "The command of the syr agent (argv prefix), for `archdef answers G1-proposals`."
+    },
+    "review": {
+     "type": "string",
+     "minLength": 1,
+     "description": "The folder of the syr agent's review files (`proposals-<section>.yaml`, `proposals-<section>.applied.yaml`), relative to the project; read by the input adapter for the proposals stage, the G1 proposals section and `archdef answers G1-proposals` (interface agreement P5, D-12, D-13)."
     }
    }
   },

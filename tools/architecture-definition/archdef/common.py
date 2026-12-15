@@ -88,3 +88,22 @@ def level_rank(level):
 
 def uniq(xs):
     return list(dict.fromkeys(x for x in xs if x is not None))
+
+
+def write_atomic(path, text):
+    """Writes a file whole or not at all: a temporary file in the same folder, then renamed over the path. A reader in
+    another thread or process (the PL and PS levels running together, ADA.R120) sees the old file or the new one, never
+    a part of it."""
+    import os
+    import tempfile
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(prefix=f".{path.name}.", dir=str(path.parent))
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+    except BaseException:
+        Path(tmp).unlink(missing_ok=True)
+        raise
+

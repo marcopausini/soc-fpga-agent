@@ -1,4 +1,4 @@
-<!-- forms: doubt -->
+<!-- forms: consolidation -->
 # Task: consolidate
 
 Consolidate the doubts given: mark the clusters with one question each; confirm, rewrite or withdraw each doubt sent to you with its reason; name the earlier ruling each recommendation goes against; merge the open issues of one question and the parameters of one quantity.

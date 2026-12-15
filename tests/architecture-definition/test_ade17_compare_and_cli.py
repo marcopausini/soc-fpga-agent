@@ -88,6 +88,5 @@ def test_generate_byte_identical_and_equal_to_the_fixture(project, tmp_path, cap
 
 
 @pytest.mark.parametrize("cmd", ["gate", "answers"])
-def test_commands_of_part_2_stop_with_exit_1(cmd, capsys):
-    assert cli.main([cmd]) == 1
-    assert "part 2" in capsys.readouterr().err
+def test_gate_and_answers_name_an_unknown_gate(cmd, capsys, tmp_path):
+    assert cli.main([cmd, "G9", "--project", str(tmp_path)]) == 1

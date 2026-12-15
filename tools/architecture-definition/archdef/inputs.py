@@ -397,3 +397,46 @@ def run(cfg, store, project_run):
     b = store.write(f"architecture/{th}/inputs/manifest.yaml",
                     dump_yaml({"reader": rd, "read": dict(sorted(reader.read_files.items()))}))
     return form, [a, b]
+
+
+# ---------------------------------------------------------------------------------------------- the syr review files
+# The questions file of a unit's proposals (`<syr.review>/proposals-<unit>.yaml`, written by `syr propose --request`,
+# never changed after it) and syr's applied record (`proposals-<unit>.applied.yaml`: `g1_sha256`, `q0`,
+# `questions_sha256`, written only by `syr answers proposals --file`), interface agreement P5, D-12, D-13. Read here
+# only, as every file of SYR (ADA.R12).
+
+def review_path(cfg, unit, applied=False):
+    rv = (cfg.get("syr") or {}).get("review")
+    if not rv:
+        return None
+    return f"{rv.rstrip('/')}/proposals-{unit}{'.applied' if applied else ''}.yaml"
+
+
+def syr_review(cfg, unit):
+    """-> (questions doc or None, SHA-256 of the questions file as written or None, applied record or None)."""
+    import hashlib
+    rel = review_path(cfg, unit)
+    if rel is None:
+        return None, None, None
+    p = cfg.project / rel
+    if not p.is_file():
+        return None, None, None
+    data = p.read_bytes()
+    a = cfg.project / review_path(cfg, unit, applied=True)
+    return (load_yaml(data.decode("utf-8"), text=True) or {}, hashlib.sha256(data).hexdigest(),
+            (load_yaml(a) or {}) if a.is_file() else None)
+
+
+def syr_issues(cfg):
+    """The rows of the syr agent's issues list (`syr.files.issues_list`): [{number, text, status}]."""
+    out = []
+    for rel in ((cfg.get("syr") or {}).get("files") or {}).get("issues_list") or []:
+        p = cfg.project / rel
+        if p.is_file():
+            for ln in p.read_text(encoding="utf-8").splitlines():
+                cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+                if len(cells) >= 2 and re.match(r"^ISS-\d+$", cells[0]):
+                    out.append({"number": cells[0], "text": " ".join(cells[1:]),
+                                "status": cells[4] if len(cells) > 4 else ""})
+    return out
+

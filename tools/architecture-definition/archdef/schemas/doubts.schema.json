@@ -39,6 +39,73 @@
    "items": {
     "$ref": "#/$defs/doubt"
    }
+  },
+  "clusters": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "question": {
+      "type": "string"
+     },
+     "doubts": {
+      "type": "array",
+      "items": {
+       "type": "integer"
+      }
+     }
+    }
+   }
+  },
+  "withdrawn": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "number",
+     "reason"
+    ],
+    "properties": {
+     "number": {
+      "type": "integer"
+     },
+     "question": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 1
+     }
+    }
+   },
+   "description": "Doubts withdrawn by the consolidation call, with the reason (ADA.R69, ADA.R70)."
+  },
+  "notes": {
+   "type": "array",
+   "items": {
+    "type": "object"
+   },
+   "description": "A call's note that asks no question with options, kept as a note on its items (ADA.R71)."
+  },
+  "changed_since_approval": {
+   "type": "array",
+   "items": {
+    "$ref": "#/$defs/id"
+   },
+   "description": "ADA.R114: the items the answers of an earlier gate changed or added."
+  },
+  "raised": {
+   "type": "array",
+   "items": {
+    "type": "object"
+   },
+   "description": "The doubts the calls raised (levels.Merger), the gate's input, kept so the gate runs again from the same inputs."
   }
  },
  "$defs": {
@@ -81,6 +148,13 @@
     },
     "checked": {
      "type": "boolean"
+    },
+    "failures": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "The failures of the checks of ADA.R55 the edit adds (ADA.R113)."
     }
    },
    "required": [
@@ -220,6 +294,10 @@
     "note": {
      "type": "string",
      "minLength": 1
+    },
+    "against_ruling": {
+     "type": "object",
+     "description": "The earlier ruling the recommendation goes against (ADA.R70)."
     }
    },
    "required": [

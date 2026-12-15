@@ -73,7 +73,16 @@ statements: [{passage: PSGAAB, outcome: decision, item: 'key:d1'}]
 requests: [{passages: [PSGAAP], need: A requirement on how often the host reads the levels., waiting: ['key:s1']}]
 ```
 ## doubt
-`doubts: [{question, items [ids changed], context [ids], options [{name, text}], recommendation, cause}]`.
+`doubts: [{question, items [ids changed], context [ids], options [{name, text}], edits [{option, changes [{id, set}], adds}], recommendation, reason, cause}]`. One prepared edit per option: the fields each option sets on the items it changes (an option that keeps the model has `changes: []`).
 ```yaml
-doubts: [{question: Is the drain state needed?, items: [TONEPL], options: [{name: a, text: Keep it.}, {name: b, text: Remove it.}], recommendation: a, cause: choice}]
+doubts: [{question: Is the drain state needed?, items: [TONEPL], options: [{name: a, text: Keep it.}, {name: b, text: Remove it.}], edits: [{option: a, changes: []}, {option: b, changes: [{id: TONEPL, set: {note: No drain state.}}]}], recommendation: a, reason: The source names it., cause: choice}]
+```
+
+## consolidation
+`clusters: [{id, question, doubts [numbers]}]`, `verdicts: [{number, verdict confirm|rewrite|withdraw, reason, question, options, recommendation}]` (a rewrite gives the new parts), `against: [{number, gate, row, text}]` (the earlier ruling a recommendation goes against), `merges: {issues: [{keep, merge [ids]}], parameters: [{keep, merge [ids]}]}`.
+```yaml
+clusters: [{id: C1, question: Where is the tone generated?, doubts: [1, 4]}]
+verdicts: [{number: 7, verdict: withdraw, reason: The item it names was removed at the last assembly.}]
+against: [{number: 3, gate: G1, row: 2, text: Keep the gain stage one module.}]
+merges: {issues: [{keep: ISSAAA, merge: [ISSAAB]}], parameters: []}
 ```

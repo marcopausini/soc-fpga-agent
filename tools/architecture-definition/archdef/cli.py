@@ -28,7 +28,6 @@ from archdef.generate import listings, spec as S, views as V
 from archdef.model import Model
 from archdef.store import Store
 
-PART2 = ("gate", "answers")
 
 
 def config(project):
@@ -174,6 +173,16 @@ def cmd_compare(a):
     store = Store(a.project, cfg, a.out)
     rel = C.write(store, load_yaml(p), project_model(a.project, cfg))
     print(f"wrote {rel}")
+    if a.out is None and (Path(a.project) / ".git").exists():          # a project run: one commit (ADA.R95)
+        from archdef import config as CF, gitops
+        from archdef.common import PKG, sha256_text
+        import subprocess
+        c = CF.Config(a.project, cfg, None)
+        rev = subprocess.run(["git", "-C", str(PKG), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+        gitops.commit(c, sorted({r for r, _ in store.trace}), "compare", {
+            "Archdef-Run": "compare", "Archdef-Driver": rev or "unknown", "Archdef-Prompts": "none (no call)",
+            "Archdef-Model": "none", "Archdef-Effort": "none", "Archdef-Seed": str(cfg.get("seed")),
+            "Archdef-Tokens": "0", "Archdef-Run-Folder": "none"})
     return OK
 
 
@@ -212,7 +221,7 @@ def g1_applied(cfg, store):
         return "the G1 answers file holds no approval of the gate"
     if cfg.evaluation and appr.get("by") != "stand-in":
         return "in evaluation mode the approval row of G1 is a stand-in's, marked as such"
-    if not cfg.evaluation and appr.get("by") != "project authority":
+    if not cfg.evaluation and appr.get("by") != "project-authority":
         return "the G1 answers file holds no approval of the project authority"
     return None
 
@@ -234,6 +243,32 @@ def start(a, command):
     iss = K.Issuer(run, cfg, b, command, "archdef " + " ".join(sys.argv[1:]) + f" (run {run.run_id})",
                    dry=getattr(a, "dry_run", False), echo=print)
     return cfg, store, run, iss, project_run
+
+
+def trailer(cfg, run, iss):
+    """ADA.R95: the run id, the driver's Git revision, the SHA-256 of each prompt, the model, the effort, the seed, the
+    summed tokens of the event's calls and the path of its run folder."""
+    import subprocess
+    from archdef.common import PKG, sha256_text
+    rev = subprocess.run(["git", "-C", str(PKG), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    prompts = " ".join(f"{p.stem}={sha256_text(p.read_text(encoding='utf-8'))[:12]}"
+                       for p in sorted((PKG / "prompts").glob("*.md")))
+    return {"Archdef-Run": run.run_id, "Archdef-Driver": rev or "unknown", "Archdef-Prompts": prompts,
+            "Archdef-Model": json.dumps(cfg.get("model") or {}, sort_keys=True),
+            "Archdef-Effort": json.dumps(cfg.get("effort") or {}, sort_keys=True), "Archdef-Seed": str(cfg.get("seed")),
+            "Archdef-Tokens": str(iss.logged()), "Archdef-Run-Folder": str(run.dir)}
+
+
+def commit_event(cfg, store, run, iss, event, project_run):
+    """ADA.R95: in a project run, one commit of the files the driver event wrote, and only those."""
+    if not project_run or iss.dry:
+        return None
+    from archdef import gitops
+    rels = sorted({rel for rel, _ in store.trace})
+    sha = gitops.commit(cfg, rels, event, trailer(cfg, run, iss))
+    if sha:
+        print(f"commit: {sha[:12]} {event} ({len(rels)} files)")
+    return sha
 
 
 def finish(run, iss, lines, store=None):
@@ -258,6 +293,7 @@ def cmd_run(a):
         rep = lv.run(start=a.from_stage, only=a.only or None)
         finish(run, iss, [f"- Level {a.level}: stages {', '.join(rep) or 'none (all recorded)'}"] +
                [f"- {k}: {v}" for k, v in rep.items()])
+        commit_event(cfg, store, run, iss, f"run {a.level} ({run.run_id})", project_run)   # before the release
     finally:
         lv.release()                       # after the level's last driver event (ADA.R120)
     return OK
@@ -269,6 +305,41 @@ def cmd_place(a):
     rep = PL.Placement(cfg, store, iss, project_run=project_run).run()
     finish(run, iss, [f"- Placement: {rep}", "- The sample for the lead's reading: "
                       f"architecture/{cfg.thread}/placement/sample.yaml (ADA.R39, ADA.R89)"])
+    commit_event(cfg, store, run, iss, f"place ({run.run_id})", project_run)
+    return OK
+
+
+def cmd_gate(a):
+    from archdef import answers as AN, gate as G
+    gname = G.norm_gate(a.gate)
+    cfg, store, run, iss, project_run = start(a, "gate")
+    gt = G.Gate(cfg, store, iss, gname, project_run=project_run)
+    with AN.Lock(cfg):
+        rep = gt.run()
+    finish(run, iss, [f"- Gate {gname.upper()}: {rep['doubts']} doubts, {rep['withdrawn']} withdrawn, "
+                      f"{rep['notes']} notes"] + gt.lines + gt.warnings)
+    for w in gt.warnings:
+        print(w)
+    commit_event(cfg, store, run, iss, f"gate {gname.upper()} ({run.run_id})", project_run)
+    return OK
+
+
+def cmd_answers(a):
+    from archdef import answers as AN
+    if a.gate.lower() == "g1-proposals":
+        cfg, store, run, iss, project_run = start(a, "answers")
+        rep = AN.apply_proposals(cfg, store, run, project_run)
+        finish(run, iss, [f"- G1 proposals: syr {rep['syr']}; requests answered {', '.join(rep['released']) or 'none'};"
+                          f" left open {', '.join(rep['left open']) or 'none'} (ADA.R104)"])
+        commit_event(cfg, store, run, iss, f"answers G1-proposals ({run.run_id})", project_run)
+        return OK
+    from archdef import gate as G
+    gname = G.norm_gate(a.gate)
+    cfg, store, run, iss, project_run = start(a, "answers")
+    an = AN.Answers(cfg, store, iss, gname, project_run=project_run)
+    rep = an.run()
+    finish(run, iss, [f"- Answers of {gname.upper()}: {rep}"] + an.lines + [f"- Refused (ADA.R82): {q}" for q in an.refusals])
+    commit_event(cfg, store, run, iss, f"answers {gname.upper()} ({run.run_id})", project_run)
     return OK
 
 
@@ -323,18 +394,28 @@ def parser():
         g = sub.add_parser(name)
         g.add_argument("--project", required=True)
         g.add_argument("--out")
-    for name in PART2:
-        g = sub.add_parser(name)
-        g.add_argument("rest", nargs=argparse.REMAINDER)
+    g = sub.add_parser("gate")
+    g.add_argument("gate", help="G1 or G2")
+    g.add_argument("--project", default=".")
+    g.add_argument("--out")
+    g.add_argument("--backend")
+    g.add_argument("--dry-run", action="store_true")
+    g.add_argument("--fresh", action="store_true")
+    g.add_argument("--evaluation", action="store_true")
+    g = sub.add_parser("answers")
+    g.add_argument("gate", help="G1, G2 or G1-proposals")
+    g.add_argument("--project", default=".")
+    g.add_argument("--out")
+    g.add_argument("--backend")
+    g.add_argument("--fresh", action="store_true")
+    g.add_argument("--evaluation", action="store_true")
     return ap
 
 
 def main(argv=None):
     a = parser().parse_args(argv)
     try:
-        if a.cmd in PART2:
-            raise Stop(f"archdef {a.cmd}: not built yet (part 2 of increment I3a)")
-        return {"run": cmd_run, "place": cmd_place, "config": cmd_config, "inputs": cmd_inputs, "check": cmd_check, "generate": cmd_generate, "compare": cmd_compare}[a.cmd](a)
+        return {"gate": cmd_gate, "answers": cmd_answers, "run": cmd_run, "place": cmd_place, "config": cmd_config, "inputs": cmd_inputs, "check": cmd_check, "generate": cmd_generate, "compare": cmd_compare}[a.cmd](a)
     except Stop as e:
         print(f"archdef {a.cmd}: {e}", file=sys.stderr)
         return e.code

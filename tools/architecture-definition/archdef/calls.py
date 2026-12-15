@@ -45,7 +45,7 @@ from pathlib import Path
 
 from syr.adapter import Backends as SyrBackends, COUNTS, CUT_REASONS, FLAGS, Result, blocks, parse_reply, summed
 
-from archdef.common import CALL, Stop, dump_json, dump_yaml, load_yaml, sha256_text
+from archdef.common import CALL, Stop, dump_json, dump_yaml, load_yaml, sha256_text, write_atomic
 
 ENV = {"DISABLE_PROMPT_CACHING": "1"}
 
@@ -204,8 +204,8 @@ class RunFolder:
         self.save()
 
     def save(self):
-        with self.lock if False else _null():
-            (self.dir / "run.json").write_text(dump_json(self.data), encoding="utf-8")
+        with self.lock:
+            write_atomic(self.dir / "run.json", dump_json(self.data))
 
     # ADA.R31: stages finished, with the SHA-256 of their inputs and outputs
     def stage_done(self, name, inputs_sha, outputs_sha):
