@@ -1211,11 +1211,13 @@ class Level:
         specification is not generated yet is rendered with an empty one (the size estimate of `--dry-run`)."""
         from archdef import compare as CMP
         from archdef.cli import spec_dir
+        from archdef.generate import spec as S
         ex = self.cfg.get("existing") or {}
         t = m.tree
         mods, els = [], []
+        inside = set(S.modules(m, self.cfg))           # CA-10: the developed PL modules of the thread (ADA.R9)
         for e in t.elements():
-            if t.is_pl_module(e) and (ex.get("copy") or ex.get("layout")):
+            if t.is_pl_module(e) and e.get("key") in inside and (ex.get("copy") or ex.get("layout")):
                 placed = placed_spec_path(self.store.project, ex, e["key"])
                 gen = self.paths.eff(spec_dir(self.cfg, e["key"]) + "/spec.yaml")
                 if placed.is_file() and (gen is not None or dry):

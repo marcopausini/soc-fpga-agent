@@ -108,7 +108,7 @@ def cmd_check(a):
     regs = Path(a.regs) if a.regs else root
     specs = a.spec
     if not specs and root is not None:
-        specs = [eff_path(root, a.out, spec_dir(cfg, k) + "/spec.yaml") for k in S.modules(m)]
+        specs = [eff_path(root, a.out, spec_dir(cfg, k) + "/spec.yaml") for k in S.modules(m, cfg)]
         specs = [s for s in specs if s is not None]
     plm = a.plm_schema or (root / cfg["plm_schema"] if root is not None and cfg.get("plm_schema") else None)
     def opt(given, rel):
@@ -147,7 +147,7 @@ def check_inputs(project, cfg, out=None):
     inputs = [p for p in [eff(lay.input_form())] if p]
     adds = [p for p in [eff(lay.graph("tree"))] if p]
     m = Model.load(graphs, inputs, root / cfg["tree"], adds)
-    specs = [p for p in (eff(spec_dir(cfg, k) + "/spec.yaml") for k in S.modules(m)) if p]
+    specs = [p for p in (eff(spec_dir(cfg, k) + "/spec.yaml") for k in S.modules(m, cfg)) if p]
     st, pc = eff(lay.ledger("design-statements.yaml")), eff(lay.placement("pieces.yaml"))
     return CR.Inputs(model=m, regs_root=root, specs=read_specs(specs),
                      plm_schema=json.loads((root / cfg["plm_schema"]).read_text(encoding="utf-8")),
@@ -165,7 +165,7 @@ def generate_all(project, cfg, out=None, store=None):
     lay = LY.Layout(cfg)
     V.write(m, store, lay.views())
     plm = json.loads((Path(project) / cfg["plm_schema"]).read_text(encoding="utf-8")) if cfg.get("plm_schema") else None
-    for key in S.modules(m):
+    for key in S.modules(m, cfg):
         spec, trace = S.generate(m, key, plm)
         d = spec_dir(cfg, key)
         store.write(f"{d}/spec.yaml", dump_yaml(spec))

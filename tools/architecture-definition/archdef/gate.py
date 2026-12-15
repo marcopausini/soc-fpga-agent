@@ -638,7 +638,7 @@ class Gate:
         from archdef.generate import spec as S
         from archdef.cli import spec_dir
         ins["specs"] = [{"spec": eff(spec_dir(self.cfg, k) + "/spec.yaml"), "trace": eff(spec_dir(self.cfg, k) + "/spec.trace.yaml")}
-                        for k in S.modules(m) if ok(spec_dir(self.cfg, k) + "/spec.yaml")]
+                        for k in S.modules(m, self.cfg) if ok(spec_dir(self.cfg, k) + "/spec.yaml")]
         run = self.iss.run.dir
         (run / "explorer-inputs.yaml").write_text(dump_yaml(ins), encoding="utf-8")
         rel = ly.page(self.gate)

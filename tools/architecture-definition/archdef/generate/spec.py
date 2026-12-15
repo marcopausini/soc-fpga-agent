@@ -346,6 +346,12 @@ def generate(m, key, plm_schema=None):
     return spec, g.trace()
 
 
-def modules(m):
-    """The keys of the developed PL modules of the model (type elements and modules without instances)."""
-    return sorted(e["key"] for e in m.tree.elements() if m.tree.is_pl_module(e))
+def modules(m, cfg=None):
+    """The keys of the developed PL modules of the thread (type elements and modules without instances): the developed
+    PL modules of the model that the configuration `thread` names (ADA.R9; AD §11 "the `spec.yaml` of each developed
+    module of the thread"; specification §1, other threads not in scope). Without a configuration, or with one that
+    names no module, every developed PL module of the model, as the `derive` stage reads them (CA-10: the product tree
+    holds the modules of other threads, whose files the write guard refuses, ADA.R4)."""
+    keys = sorted(e["key"] for e in m.tree.elements() if m.tree.is_pl_module(e))
+    inside = {x.get("key") for x in ((cfg or {}).get("thread") or {}).get("modules") or []}
+    return [k for k in keys if k in inside] if inside else keys
