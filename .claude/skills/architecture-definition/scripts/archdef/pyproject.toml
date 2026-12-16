@@ -1,0 +1,31 @@
+[project]
+name = "archdef"
+version = "0.1.0"
+description = "Deterministic tools of architecture definition (SYA, PLR, PLA, SWR, SWA) of the SoC-FPGA agent: configuration check, inputs, checks, generators, comparison"
+requires-python = "==3.12.*"
+dependencies = [
+    "jsonschema==4.26.0",
+    "pyyaml==6.0.4",
+    "syr",
+]
+
+[tool.uv.sources]
+syr = { path = "../syr", editable = true }
+
+[project.scripts]
+archdef = "archdef.cli:main"
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["archdef"]
+
+[tool.pytest.ini_options]
+testpaths = ["../../tests/architecture-definition"]
+
+[dependency-groups]
+dev = [
+    "pytest==9.2.0",
+]

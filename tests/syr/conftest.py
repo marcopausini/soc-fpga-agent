@@ -34,8 +34,6 @@ The project (`fixtures/project/`), as the fixture list of evaluation §3 states 
 checked out; `main` holds one commit more, which adds ISS-13 to the file new issues go to (the base branch's issue
 of TC-42). Git is isolated from the user's configuration.
 
-`fake_claude`: puts `fixtures/bin/claude` first on `PATH` and gives its scenario and log (adapter tests).
-
 A part of the build adds its fixtures in a subfolder of its own under `fixtures/`.
 """
 import json
@@ -53,7 +51,6 @@ from syr.common import dump_yaml
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 PROJECT = FIXTURES / "project"
-BIN = FIXTURES / "bin"
 GIT_ENV = {"GIT_AUTHOR_NAME": "Fixture", "GIT_AUTHOR_EMAIL": "fixture@example.invalid",
            "GIT_COMMITTER_NAME": "Fixture", "GIT_COMMITTER_EMAIL": "fixture@example.invalid",
            "GIT_CONFIG_NOSYSTEM": "1", "GIT_AUTHOR_DATE": "2026-01-01T00:00:00Z", "GIT_COMMITTER_DATE": "2026-01-01T00:00:00Z"}
@@ -179,18 +176,6 @@ class FakeClaude:
         if not self.log.is_file():
             return []
         return [json.loads(x) for x in self.log.read_text(encoding="utf-8").splitlines() if x.strip()]
-
-
-@pytest.fixture
-def fake_claude(tmp_path, monkeypatch):
-    folder = tmp_path / "fake-claude"
-    folder.mkdir()
-    fc = FakeClaude(folder)
-    monkeypatch.setenv("PATH", str(BIN) + os.pathsep + os.environ.get("PATH", ""))
-    monkeypatch.setenv("SYR_FAKE_CLAUDE", str(fc.scenario))
-    monkeypatch.setenv("SYR_FAKE_CLAUDE_LOG", str(fc.log))
-    assert shutil.which("claude") == str(BIN / "claude")
-    return fc
 
 
 def yaml_reply(data):

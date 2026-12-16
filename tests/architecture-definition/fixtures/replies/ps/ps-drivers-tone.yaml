@@ -1,4 +1,0 @@
-# Made-up recorded reply of the fixture (no project content).
-tree:
-  fields:
-    GE6BJU: {methods: [{name: set_step, purpose: Set the tone step., precondition: None., completion: The write is acknowledged., idempotency: Idempotent., derives-from: [REQAAA]}], note: A PS reply may write only the methods of a PL module.}
