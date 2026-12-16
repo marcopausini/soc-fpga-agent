@@ -12,19 +12,21 @@ You run `SYR` on one project, activity by activity, and the project authority ap
 | # | Activity | Reference | State |
 |---|---|---|---|
 | 1 | System context definition | [references/system-context.md](references/system-context.md) | Ready |
-| 2–6 | Functional areas, import, statement decomposition, assessment, proposal | none yet | Not ready: stop and tell the architect |
+| 2 | Functional-area grouping | [references/functional-areas.md](references/functional-areas.md) | Ready |
+| 3–6 | Import, statement decomposition, assessment, proposal | none yet | Not ready: stop and tell the architect |
 
 Run only an activity whose state here is Ready and whose spec section is "Specified" (spec §2). Run only the scope the reference states, never the whole source in one pass.
 
 ## Rules for every activity
 
 1. **Main session.** You draft in the main session, because the work needs questions to the project authority. A subagent is used only for an independent reading (a sensor), never to draft or to approve.
-2. **Budget.** Each reference states a budget. At each checkpoint, read the cost so far (`/context` for the window; the `session-report` skill for tokens at the end). When the budget is reached, stop and report what is done, what is left and the cost; do not continue without the architect.
+2. **Budget.** Each reference states a budget. Tokens are counted as written (output plus cache written); cache read is reported beside them, not counted. At each checkpoint, read the cost so far (`/context` for the window; the `session-report` skill for tokens at the end). When the budget is reached, stop and report what is done, what is left and the cost; do not continue without the architect.
 3. **Done.** An activity is done when the spec's done criteria hold. A full-looking output, a spent budget or a passing subagent reading is not done.
-4. **Sensors.** Run the checks after each draft, not only at the end. A failure is fixed, or held by an issue that names it. An LLM reading is a hint: show its differences to the project authority, never act on it alone.
-5. **Nothing guessed.** What the sources leave open becomes a question, then an issue in the project's issues list.
-6. **Run log.** Keep `runs/<date>-<activity>/log.md` in the project workdesk (for SFU `../soc-fpga-sfu-workdesk`), in the form of the reference. Products go in the project repository (for SFU `../soc-fpga-sfu/syr/`), never here (this repository is public).
-7. **Commits.** One commit per checkpoint in the project repository, on a branch, subject `[SYR] <activity>: <what>`; the architect merges.
+4. **Blind draft.** Write the draft in `syr/<product>-draft/` (point `syr/config.yaml` at it on the branch). Do not open the earlier product, its records or its issues before the comparison step; search the issues list by number, not by subject words. After the gate, the draft replaces the earlier product, on the project authority's answer.
+5. **Sensors.** Run the checks after each draft, not only at the end. A failure is fixed, or held by an issue that names it. An LLM reading is a hint: show its differences to the project authority, never act on it alone.
+6. **Nothing guessed.** What the sources leave open becomes a question, then an issue in the project's issues list.
+7. **Run log.** Keep `runs/<date>-<activity>/log.md` in the project workdesk (for SFU `../soc-fpga-sfu-workdesk`), in the form of the reference. Products go in the project repository (for SFU `../soc-fpga-sfu/syr/`), never here (this repository is public).
+8. **Commits.** One commit per checkpoint in the project repository, on a branch, subject `[SYR] <activity>: <what>`; the architect merges.
 
 ## Tools
 
