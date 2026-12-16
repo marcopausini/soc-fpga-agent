@@ -11,7 +11,7 @@ import yaml
 
 OK, ERROR, CHECKS, BOUND, CALL = 0, 1, 2, 3, 4  # exit statuses of SYRA.R18
 PKG = Path(__file__).resolve().parent
-TOOL = PKG.parent  # .claude/skills/syr/scripts/syr, the `uv` project
+TOOL = PKG.parent  # .claude/skills/requirements-engineer/scripts/syr, the `uv` project
 
 
 class Stop(Exception):
