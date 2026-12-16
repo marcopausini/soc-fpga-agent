@@ -31,3 +31,10 @@ def test_list_and_move(project, monkeypatch, capsys):
     assert PL.move(p.root, sid, other) == f"{sid}: {area} -> {other}"
     assert {s: a for s, a, _, _ in PL.rows(p.root)}[sid] == other
     assert PL.move(p.root, sid, other) == f"{sid} already in {other}"
+
+
+def test_decided_reads_answer_column(tmp_path):
+    log = tmp_path / "log.md"
+    log.write_text("| Row | Now | Proposed | Answer |\n|---|---|---|---|\n| R-1 | a | b | moved (U3) |\n| R-2 | a | a | |\n"
+                   "| R-3 | a | b | reason || kept |\n\n| Other | Answer |\n|---|---|\n| X | y |\n")
+    assert PL.decided(log) == {"R-1", "R-3"}

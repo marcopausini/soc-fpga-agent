@@ -146,7 +146,7 @@ class Context:
         sha = None
         if self.store.project_run:
             lines = gitops.trailer(run.run_id, run.seed, tokens, run.dir, self.cfg, calls)
-            sha = gitops.commit(self.store.project, paths, f"syr {self.command}: {name}", lines)
+            sha = gitops.commit(self.store.project, paths, f"[SYR] {self.command}: {name}", lines)
         run.event_end(k, paths, sha, tokens)
 
     def info(self, line):
