@@ -1,32 +1,32 @@
 # Activities 4 and 5: statement decomposition and requirement assessment
 
-Spec: `process.md` §5a (purpose, scope, output, rules 1–7, done criteria). This file is the procedure. One functional area per run, named by the architect; starts only after the import gate. Main session: Opus, effort high; the independent reading: subagent `aeo-judgement` (Opus, effort high).
+Spec: `process.md` §5a (purpose, scope, output, rules 1–5, done). This file is the procedure. One functional area per run, named by the architect; starts after the import gate. Main session: Opus, effort high; the independent reading: subagent `aeo-judgement`.
 
 ## Budget
 
 | Measure | Budget | At the limit |
 |---|---|---|
-| Tokens written (output + cache written) | 0.5 M (provisional, for an area of about 10 rows) | Stop and report |
-| Questions rounds with the project authority | 3 | Remaining doubts go to the issues list; prepare the gate |
+| Tokens written (output + cache written) | 0.7 M for an area of about 10 rows (RUN-006: 0.67 M for 8 rows, reading included) | Stop and report |
+| Questions rounds with the project authority | 3 | Remaining doubts go to the issues list |
 
 ## Steps
 
 Checkpoint after each step: run every check of the project (SKILL.md rule 5), write the log entry, commit. Commands run from `scripts/syr/`. `<run>` is the run folder in the project workdesk; `<a>` the area.
 
-1. **Prepare.** On a branch `syr-items-<a>-<n>` of the project: `syr config --check`; `uv run python -m syr.unit --project <p> --area <a> --out <run>/unit.md` (the analysis unit, by script). Log its counts. Read only `unit.md`, the area's graph file and the spec; not the earlier graph, not `<run>/golden-reference.md` (rule 5).
-2. **Singularity.** For each row, list the requirement statements of its cell by criteria 1 and 2 (spec rule 1), each a quote, and the passages of the cell that are not one, each with the reason. One requirement statement: singular. Write the table in `<run>/singularity.md`: row, singular or not, statements, not a requirement statement.
-3. **Decomposition.** For each row not singular, write its subrequirements in the area's graph file, under the row: `subrequirements` (list: `id`, `when` where a condition applies, `text`; a condition shared by several is a subrequirement with `when` and nested `subrequirements`), and `not_requirement` (`exact`, `why`) for each passage that is not a requirement statement. Every `when` and `text` is copied from the cell, never reworded (rule 3). Identifiers: `uv run python -m syr.unit --project <p> --new-ids <n> --seed <run>`. Sensors: `syr check graph` (`graph.verbatim`, `graph.schema`, `graph.id`, `graph.cycle`).
-4. **Assessment.** By criterion 4 for each row and criterion 3 for each requirement statement of the unit's passages (covered by row X, stated in the text only, or in conflict), write the candidate findings in `<run>/findings.md`: number, row or passage identifier, criterion, kind (not singular, ambiguous, TBD or TBR, text adds a condition or value, text only, conflict), the quotes, the question it raises. Nothing goes to the issues list yet (rule 4).
-5. **Independent reading.** Start the subagent `aeo-judgement` with this brief: read `<run>/unit.md` and spec §5a rules 1 and 2 only; for each row, the singularity call and its requirement statements; the candidate findings by criteria 3 and 4; write `<run>/reading.md`; do not open `singularity.md`, `findings.md`, the graph files or `golden-reference.md`. Then list each difference from your draft in the log. Never apply one (rule 6).
-6. **Comparison** (first area of an activity). Only now ask the project authority for `<run>/golden-reference.md`; when it is committed, write `<run>/comparison.md`: per row, the singularity call, the parts and the findings, run against golden reference, same or different; the counts (singularity calls agreed, parts matched, findings in both, run only, golden only).
-7. **Gate.** Show the project authority, one question each with options and a recommendation: each decomposition the golden reference or the reading contradicts; each kind of candidate finding with its count and two examples, asking whether that kind counts; the findings of the accepted kinds one by one where they differ from the golden reference. Record the answers verbatim in the log. Apply them: fix the parts, append the accepted findings to `syr/issues.md` in its table form (owner: project authority), run every check again.
-8. **Close.** After approval, commit `[SYR] items <a>: <what>`; on the project authority's answer the branch is merged. Record in the log which kinds of finding count for the next areas.
+1. **Prepare.** `syr config --check`; `uv run python -m syr.unit --project <p> --area <a> --out <run>/unit.md`. Log its counts. Read `unit.md`, the area's graph file and the spec; not the earlier graph.
+2. **Singularity.** For each row, its requirement statements (rule 1), each a quote, and the passages of the cell that are not one, with the reason: `<run>/singularity.md`.
+3. **Decomposition.** In the area's graph file, under each row with more than one statement: `subrequirements` (`id`, `when` where a condition applies, `text`; a shared `when` holds nested `subrequirements`) and `not_requirement` (`exact`, `why`). Verbatim only. Identifiers: `uv run python -m syr.unit --project <p> --new-ids <n> --seed <run>`.
+4. **Assessment.** Candidate findings of the kinds of rule 3, each with its quotes and the question it raises: `<run>/findings.md`.
+5. **Independent reading.** Start `aeo-judgement` with: read `<run>/unit.md` and spec §5a rules 1 and 3 only; write `<run>/reading.md` with the statements of each row and the findings; do not open `singularity.md`, `findings.md` or the graph files. List each difference from your draft in the log; never apply one.
+6. **Gate.** One review page (a local HTML page, not committed): every split, every difference from the reading, every finding, each preset to your recommendation, with a choice and a comment field; it saves the answers as `<run>/gate-answers.md`. Apply them: fix the subrequirements; append the raised findings to `syr/issues.md` (owner: project authority); for each finding "the text adds a condition or value", one issue per row and the reworded subrequirements (`reworded_subrequirements`: `id`, `text` in EARS, `source` quotes, `issue`). Run every check again.
+7. **Close.** Rebuild the views (`system-views`, layer 3), commit `[SYR] items <a>: <what>`; record in the log any change of the finding kinds.
 
 ## Run log
 
-As `system-context.md`, in `runs/RUN-<nnn>-items-<a>/log.md` of the project workdesk; also the unit counts of step 1, the singularity table, each difference of step 5, the counts of step 6, each gate question with its answer, and the kinds of finding accepted.
+As `system-context.md`, in `runs/RUN-<nnn>-items-<a>/log.md` of the project workdesk; also the unit counts, the differences of step 5, and the gate answers with what was applied.
 
 ## Known effects
 
-- Field names follow SysML: a compound requirement contains its `subrequirements` (SysML 1.6 containment; SysML v2 nested requirement usages); "parent" and "child" are kept for flow-down to a lower level (`SYA`).
-- `syr.unit` names a passage by any `§<n>` it cites, also a section of another document (for example "OBG IP §11.1"); judge such a passage by its text.
+- Field names follow SysML: a compound requirement contains its `subrequirements` (SysML 1.6 containment, SysML v2 nested requirements); "parent" and "child" are kept for flow-down to a lower level (`SYA`).
+- `syr.unit` names a passage by any `§<n>` it cites, also a section of another document ("OBG IP §11.1"); judge such a passage by its text.
+- `graph.number` reports INFO where a part leaves out a section number or identifier of its sentence; not a failure.
