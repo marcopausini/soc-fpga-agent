@@ -57,7 +57,35 @@ def context_layer(project):
     }
 
 
-BUILDERS = {"context": (1, "system-context", context_layer)}
+def areas_layer(project):
+    """Layer 2: the functional areas of the area file, each anchored to its basis (items of the product tree), and
+    the section map of the source, as the file states them."""
+    project = Path(project)
+    rel = config(project).get("areas")
+    if not rel:
+        raise Stop("syr/config.yaml names no `areas`")
+    path = project / rel
+    if not path.is_file():
+        raise Stop(f"{rel} does not exist")
+    data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+    items = [{"id": a["id"], "kind": "area", "name": a.get("name", a["id"]), "subject": a.get("subject", ""),
+              "anchors": list(a.get("basis") or [])} for a in data.get("areas") or []]
+    sections = [{"section": str(k), "area": (v or {}).get("area", "none"), "note": (v or {}).get("note", "")}
+                for k, v in (data.get("sections") or {}).items()]
+    return {
+        "layer": 2,
+        "name": "Functional areas",
+        "process": "SYR",
+        "activity": "Functional-area grouping",
+        "built_from": {rel: revision(project, rel)},
+        "views": [{"id": "areas", "name": "Areas over the context and white-box views"},
+                  {"id": "section-map", "name": "Section map"}],
+        "items": items,
+        "sections": sections,
+    }
+
+
+BUILDERS = {"context": (1, "system-context", context_layer), "areas": (2, "functional-areas", areas_layer)}
 
 
 def layer_path(project, key):

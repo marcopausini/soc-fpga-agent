@@ -109,3 +109,23 @@ def test_page_check_passes_and_fails_on_seeded_error(project, tmp_path):
     bad.write_text(out.read_text().replace("</body>", "<img src=\"https://example.invalid/x.png\"></body>"))
     r = subprocess.run([node, script, str(bad), str(tmp_path / "s2"), "1440", "900"], capture_output=True, text=True, env=env)
     assert r.returncode == 1 and "URL loaded" in r.stdout
+
+
+def test_layer2_areas_anchor_to_the_skeleton(project):
+    build(project)
+    assert cli.main(["layer", "areas", "--project", str(project)]) == 0
+    ly = json.loads(L.layer_path(project, "areas").read_text())
+    assert [i["id"] for i in ly["items"]] == ["host-link", "clocking"]
+    assert ly["sections"][2] == {"section": "3", "area": "clocking", "note": "Also host-link."}
+    out, _, errors = C.compose(project)
+    assert not errors and '"host-link"' in out.read_text()
+    assert cli.main(["check", "--project", str(project)]) == 0
+
+
+def test_layer2_dangling_basis_fails(project):
+    build(project)
+    f = project / "syr/areas/areas.yaml"
+    f.write_text(f.read_text().replace("DEVPLL", "NOSUCH"))
+    assert cli.main(["layer", "areas", "--project", str(project)]) == 0
+    out, _, errors = C.compose(project)
+    assert out is None and any("NOSUCH" in e for e in errors)
