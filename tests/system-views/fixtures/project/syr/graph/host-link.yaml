@@ -1,0 +1,9 @@
+header: {level: system, status: draft, area: {id: host-link, name: Host link}}
+rows:
+- id: RQ0001
+  sid: DUT-HST-01
+  text: The DUT shall accept commands from the host.
+  value: "—"
+  apply: Direct
+  source_cell: §2
+  source: [{section: '9.1', exact: The DUT shall accept commands from the host., prefix: '', suffix: '', role: requirement-table-row}]

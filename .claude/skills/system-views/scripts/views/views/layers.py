@@ -85,7 +85,61 @@ def areas_layer(project):
     }
 
 
-BUILDERS = {"context": (1, "system-context", context_layer), "areas": (2, "functional-areas", areas_layer)}
+def _yaml(project, rel):
+    path = Path(project) / rel
+    if not path.is_file():
+        raise Stop(f"{rel} does not exist")
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or {}
+
+
+def requirements_layer(project):
+    """Layer 3: the stated requirements, parameters and issue items of the requirement graph, as the import wrote
+    them; each row and issue item anchored to its functional area (none: no anchor)."""
+    project = Path(project)
+    g = config(project).get("graph") or {}
+    if not g.get("areas"):
+        raise Stop("syr/config.yaml names no `graph.areas`")
+    built, items = {}, []
+    for area, rel in g["areas"].items():
+        data = _yaml(project, rel)
+        built[rel] = revision(project, rel)
+        for r in data.get("rows") or []:
+            items.append({"id": r["id"], "kind": "requirement", "name": r.get("sid", r["id"]), "area": area,
+                          "anchors": [] if area == "none" else [area], "status": (data.get("header") or {}).get("status", ""),
+                          "text": r.get("text", ""), "value": r.get("value", ""), "apply": r.get("apply", ""),
+                          "source_cell": r.get("source_cell", ""),
+                          "sections": [str(s.get("section", "")) for s in r.get("source") or []]})
+    if g.get("parameters"):
+        rel = g["parameters"]
+        built[rel] = revision(project, rel)
+        for q in _yaml(project, rel).get("parameters") or []:
+            items.append({"id": q["id"], "kind": "parameter", "name": q.get("name", q["id"]), "anchors": [],
+                          "value": q.get("value", ""), "unit": q.get("unit", ""), "apply": q.get("apply", ""),
+                          "notes": q.get("notes", ""), "source_cell": q.get("source_cell", ""),
+                          "sections": [str(s.get("section", "")) for s in q.get("source") or []]})
+    if g.get("issues"):
+        rel = g["issues"]
+        built[rel] = revision(project, rel)
+        for q in _yaml(project, rel).get("issues") or []:
+            area = q.get("area", "none")
+            items.append({"id": q["id"], "kind": "issue-item", "name": q.get("iss", q["id"]), "area": area,
+                          "anchors": [] if area == "none" else [area], "subtype": q.get("subtype", ""),
+                          "mark": q.get("mark", ""), "text": " ".join(s.get("exact", "") for s in q.get("source") or []),
+                          "sections": [str(s.get("section", "")) for s in q.get("source") or []]})
+    return {
+        "layer": 3,
+        "name": "Stated requirements",
+        "process": "SYR",
+        "activity": "Import",
+        "built_from": built,
+        "views": [{"id": "area-requirements", "name": "Stated requirements of each functional area"},
+                  {"id": "parameters", "name": "Parameters"}],
+        "items": items,
+    }
+
+
+BUILDERS = {"context": (1, "system-context", context_layer), "areas": (2, "functional-areas", areas_layer),
+            "requirements": (3, "stated-requirements", requirements_layer)}
 
 
 def layer_path(project, key):

@@ -1,6 +1,6 @@
 ---
 name: system-views
-description: Build and check the views of a SoC-FPGA project's work products that the project authority reads - one layer per activity (layer 1, the system context and first-level white-box views, from the SYR product tree; layer 2, the functional areas over them), composed into one self-contained page `<project>-views.html`. Use when an activity's work products changed and its views must be rebuilt, before showing a gate of SYR, or when asked to build, compose, check or open the views page of a project. Not for judging or changing a work product (requirements-engineer), not for chat replies or decision pages (human-projection).
+description: Build and check the views of a SoC-FPGA project's work products that the project authority reads - one layer per activity (layer 1, the system context and first-level white-box views, from the SYR product tree; layer 2, the functional areas over them; layer 3, the stated requirements of each area), composed into one self-contained page `<project>-views.html`. Use when an activity's work products changed and its views must be rebuilt, before showing a gate of SYR, or when asked to build, compose, check or open the views page of a project. Not for judging or changing a work product (requirements-engineer), not for chat replies or decision pages (human-projection).
 ---
 
 # System views
@@ -13,6 +13,7 @@ You build the views of a project's work products, one layer per activity, and co
 |---|---|---|---|
 | 1 System context (skeleton) | `syr/config.yaml` key `tree` (the product tree) | `views layer context` | Ready |
 | 2 Functional areas | `syr/config.yaml` key `areas` (area list and section map) | `views layer areas` | Ready |
+| 3 Stated requirements | `syr/config.yaml` key `graph` (area files, parameters, issue items, as imported) | `views layer requirements` | Ready |
 
 Build a layer only after its activity has passed its gate. A layer holds nothing its work products do not hold; a draft item (`status` other than `approved`) is left out.
 
@@ -23,6 +24,7 @@ Run from `scripts/views/` (uv; Python 3.11 or later):
 ```bash
 uv run views layer context --project <project>      # writes <project>/.projections/layers/01-system-context.json
 uv run views layer areas --project <project>        # writes <project>/.projections/layers/02-functional-areas.json
+uv run views layer requirements --project <project> # writes <project>/.projections/layers/03-stated-requirements.json
 uv run views compose --project <project>            # writes <project>/.projections/<project>-views.html (SFU: sfu-views.html)
 uv run views check --project <project>              # each layer against its files; anchors; coverage
 node views/assets/check_page.mjs <page.html> <screens folder> 1440 900   # and 1920 1080
