@@ -125,10 +125,10 @@ def test_tc_91_schema(pj):
                            "source": cell_anchor("The DUT has a host link and two serial ports.", "2", "text")}]  # no unit
         row(g, "DUT-IF-01").pop("sid")  # a stated requirement without sid
         r2 = row(g, "DUT-IF-02")
-        r2["tree"] = [{"id": "CHILA2"},  # a child without text and when
+        r2["subrequirements"] = [{"id": "CHILA2"},  # a child without text and when
                       {"id": "CHILB2", "text": "The DUT shall provide two serial ports", "source": anc,
                        "reworded": "The DUT shall provide two serial ports."}]  # reworded without reason
-        r2["reworded_children"] = [{"id": "RWDCA2", "text": "The DUT shall hold the settings.", "source": anc}]  # no issue
+        r2["reworded_subrequirements"] = [{"id": "RWDCA2", "text": "The DUT shall hold the settings.", "source": anc}]  # no issue
         row(g, "DUT-IF-03").update({"type": "functional", "element": "IFHOST"})  # element on a functional requirement
         row(g, "DUT-IF-06")["source"][0]["version"] = "2"  # the source version repeated on an item
     edit(pj, IO, io)
@@ -199,7 +199,7 @@ def test_tc_95_verbatim(pj):
     """TC-95 (`graph.verbatim`): a `when` not in its cell; a `text` with one character changed fail; a `text` that is a part
     of the cell passes."""
     anc = cell_anchor("the DUT shall answer each host request within 10 µs")
-    edit(pj, IO, lambda g: row(g, "DUT-IF-01").__setitem__("tree", [
+    edit(pj, IO, lambda g: row(g, "DUT-IF-01").__setitem__("subrequirements", [
         {"id": "NODEA2", "when": "When the host link is disabled", "text": "the DUT shall answer each host request within 10 µs",
          "source": anc},
         {"id": "NODEB2", "text": "the DUT shall answer each host request within 11 µs", "source": anc},
@@ -221,10 +221,10 @@ def test_tc_96_condition_and_number(pj):
     para = cell_anchor("The DUT shall answer each host request within 10 µs when the host link is enabled.", "2.1", "text")
 
     def seed(g):
-        row(g, "DUT-IF-01")["tree"] = [{"id": "NODEA2", "when": "When the host link is enabled", "text": text,
+        row(g, "DUT-IF-01")["subrequirements"] = [{"id": "NODEA2", "when": "When the host link is enabled", "text": text,
                                         "source": cell_anchor(text), "reworded": "The DUT shall answer each host request within 10 µs.",
                                         "reason": "the condition is the parent's"}]
-        row(g, "DUT-IF-03")["reworded_children"] = [{
+        row(g, "DUT-IF-03")["reworded_subrequirements"] = [{
             "id": "RWDAA2", "issue": "ISS-7",
             "text": "While the supply is below P_VMIN, the DUT shall keep the serial ports disabled for P_VMAX.",
             "source": cell_anchor("While the supply is below P_VMIN, the DUT shall keep the serial ports disabled.")}]
@@ -251,7 +251,7 @@ def test_tc_97_rationale(pj):
                                                     "answer": "The response time is measured at the pin of the DUT.",
                                                     "date": "2026-12-14", "applied": "recorded"}]})
     text = "the DUT shall answer each host request within 10 µs"
-    edit(pj, IO, lambda g: row(g, "DUT-IF-01").__setitem__("tree", [
+    edit(pj, IO, lambda g: row(g, "DUT-IF-01").__setitem__("subrequirements", [
         {"id": "NODEA2", "text": text, "source": cell_anchor(text), "rationale": "measured at the pin"},
         {"id": "NODEB2", "text": text, "source": cell_anchor(text), "rationale": "measured at the connector"}]))
     f, _ = run_checks(pj, "graph", ["graph.rationale"])
@@ -317,7 +317,7 @@ def test_tc_101_held(pj):
     `closed` in the file new issues go to: fails; a failure on a passage that the row of an open issue names as
     `passage <id>`: HELD."""
     anc = cell_anchor("the DUT shall answer each host request within 10 µs")
-    edit(pj, IO, lambda g: row(g, "DUT-IF-01").__setitem__("tree", [
+    edit(pj, IO, lambda g: row(g, "DUT-IF-01").__setitem__("subrequirements", [
         {"id": "NODEA2", "text": "the DUT shall answer each host request within 11 µs", "source": anc},
         {"id": "NODEB2", "text": "the DUT shall answer each host request within 12 µs", "source": anc}]))
     edit(pj, ISSUES, lambda g: g["issues"].extend([

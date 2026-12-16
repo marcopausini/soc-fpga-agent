@@ -40,8 +40,8 @@ def test_fixture_list(project):
 
 
 def test_walk_graph_and_ids():
-    g = {"header": {}, "rows": [{"id": "ROWAA2", "reworded_children": [{"id": "RWDAA2"}],
-                                 "tree": [{"id": "NODAA2", "children": [{"id": "NODAB2", "reworded_children": [{"id": "RWDAB2"}]}]}],
+    g = {"header": {}, "rows": [{"id": "ROWAA2", "reworded_subrequirements": [{"id": "RWDAA2"}],
+                                 "subrequirements": [{"id": "NODAA2", "subrequirements": [{"id": "NODAB2", "reworded_subrequirements": [{"id": "RWDAB2"}]}]}],
                                  "old_tree": [{"id": "OLDAA2"}]}],
          "proposals": [{"id": "PRPAA2"}]}
     got = [(k, i["id"], (h or {}).get("id")) for k, i, h in walk_graph(g)]

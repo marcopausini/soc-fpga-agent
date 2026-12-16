@@ -75,7 +75,7 @@ def test_tc_116_keymap_file(project):
 def test_tc_165_reserve_history(project):
     """TC-165 (SYRA.R206): a graph file removed in an earlier commit and one held on another branch only: the removed
     file's identifiers reserved; none that a working file or a branch head holds; the second run adds none."""
-    project.write_yaml("syr/graph/none.yaml", {"header": {}, "rows": [{"id": "GONEA2", "tree": [{"id": "GONEB3"}]}]})
+    project.write_yaml("syr/graph/none.yaml", {"header": {}, "rows": [{"id": "GONEA2", "subrequirements": [{"id": "GONEB3"}]}]})
     project.commit_all("an earlier graph file")
     project.git("rm", "-q", "syr/graph/none.yaml")
     project.git("commit", "-q", "-m", "removed")

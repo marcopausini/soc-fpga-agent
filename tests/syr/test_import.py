@@ -293,7 +293,7 @@ def test_import_twice(imported, capsys):
     rel, r = rows_by_sid(imported)["DUT-IF-01"]
     g = imported.yaml(rel)
     row = next(x for x in g["rows"] if x["sid"] == "DUT-IF-01")
-    row["tree"] = [{"id": "TREEA2", "text": "the DUT shall answer each host request within 10 µs"}]
+    row["subrequirements"] = [{"id": "TREEA2", "text": "the DUT shall answer each host request within 10 µs"}]
     imported.write_yaml(rel, g)
     imported.commit_all("a tree")
     before = {p: imported.read(p) for p in ("syr/stated/passages.yaml", "syr/graph/issues.yaml", "syr/issues.md",
@@ -301,7 +301,7 @@ def test_import_twice(imported, capsys):
     rows0 = {s: x["id"] for s, (_, x) in rows_by_sid(imported).items()}
     assert imported.syr("import") == 0, capsys.readouterr().out
     assert {s: x["id"] for s, (_, x) in rows_by_sid(imported).items()} == rows0
-    assert rows_by_sid(imported)["DUT-IF-01"][1]["tree"] == row["tree"]
+    assert rows_by_sid(imported)["DUT-IF-01"][1]["subrequirements"] == row["subrequirements"]
     for p, text in before.items():
         assert imported.read(p) == text, p
 

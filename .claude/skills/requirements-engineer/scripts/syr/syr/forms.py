@@ -107,7 +107,7 @@ def walk_children(nodes, path=(), parent=None):
             continue
         p = (*path, n)
         yield n, p, parent
-        yield from walk_children(n.get("children"), p, n)
+        yield from walk_children(n.get("subrequirements"), p, n)
 
 
 def walk_graph(g, schema_name="graph"):
@@ -127,15 +127,15 @@ def walk_graph(g, schema_name="graph"):
         if not isinstance(r, dict):
             continue
         yield ROW, r, None
-        for rc in r.get("reworded_children") or []:
+        for rc in r.get("reworded_subrequirements") or []:
             yield REWORDED, rc, r
-        for n, _, parent in walk_children(r.get("tree")):
+        for n, _, parent in walk_children(r.get("subrequirements")):
             yield CHILD, n, parent or r
-            for rc in n.get("reworded_children") or []:
+            for rc in n.get("reworded_subrequirements") or []:
                 yield REWORDED, rc, n
         for n, _, parent in walk_children(r.get("old_tree")):
             yield OLD, n, parent or r
-            for rc in n.get("reworded_children") or []:
+            for rc in n.get("reworded_subrequirements") or []:
                 yield REWORDED, rc, n
     for p in g.get("proposals") or []:
         yield PROPOSAL, p, None

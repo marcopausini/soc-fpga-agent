@@ -239,13 +239,13 @@
     "rationale": {
      "type": "string"
     },
-    "children": {
+    "subrequirements": {
      "type": "array",
      "items": {
       "$ref": "#/$defs/child"
      }
     },
-    "reworded_children": {
+    "reworded_subrequirements": {
      "type": "array",
      "items": {
       "$ref": "#/$defs/reworded_child"
@@ -433,13 +433,13 @@
       "pattern": "^[A-Z2-9]{6}$"
      }
     },
-    "tree": {
+    "subrequirements": {
      "type": "array",
      "items": {
       "$ref": "#/$defs/child"
      }
     },
-    "no_obligation": {
+    "not_requirement": {
      "type": "array",
      "items": {
       "type": "object",
@@ -460,7 +460,7 @@
       ]
      }
     },
-    "reworded_children": {
+    "reworded_subrequirements": {
      "type": "array",
      "items": {
       "$ref": "#/$defs/reworded_child"

@@ -48,7 +48,7 @@ LINK_RULES = {  # method §4.4: link -> (kinds it starts at, kinds it ends at)
     "concerns": ({F.ISSUE}, {*REQ_KINDS, F.PARAMETER, F.ISSUE}),
     "replaces": (set(REQ_KINDS), set(REQ_KINDS)),
 }
-KIND_NAME = {F.ROW: "stated requirement", F.CHILD: "child", F.REWORDED: "reworded child", F.PROPOSAL: "proposal",
+KIND_NAME = {F.ROW: "stated requirement", F.CHILD: "subrequirement", F.REWORDED: "reworded subrequirement", F.PROPOSAL: "proposal",
              F.OLD: "old node", F.PARAMETER: "parameter", F.ISSUE: "issue item"}
 TBX = re.compile(r"\b(TBD|TBR)\b")
 EARS = re.compile(r"^\s*(While|When|Where|If)\b")

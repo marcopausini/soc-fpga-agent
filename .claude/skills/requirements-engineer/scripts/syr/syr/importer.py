@@ -60,7 +60,7 @@ EARLIER_HOOK = ("syr.earlier", "import_earlier")  # the function of §3.9 the im
 IMPORT_CHECKS = ("graph.import", "graph.schema", "graph.quote", "graph.id")
 TBX = re.compile(r"\b(TBD|TBR)\b")
 ROW_ORDER = ("id", "sid", "text", "value", "apply", "source_cell", "source", "tbx", "type", "verification", "uses",
-             "element", "ext-ref", "note", "status", "replaces", "tree", "no_obligation", "reworded_children", "old_tree")
+             "element", "ext-ref", "note", "status", "replaces", "subrequirements", "not_requirement", "reworded_subrequirements", "old_tree")
 PARAM_ORDER = ("id", "name", "value", "unit", "resolution", "apply", "notes", "source_cell", "source", "status")
 ISSUE_ORDER = ("id", "iss", "subtype", "mark", "concerns", "source", "area", "unit", "reworded", "status")
 NONE = "none"
@@ -273,7 +273,7 @@ def adopted_graph(data):
                 params[collapse(src.get("exact") or it.get("name") or "")].append(str(it["id"]))
         for r in data.get("rows") or []:
             if isinstance(r, dict) and r.get("sid"):
-                for n, _, _ in F.walk_children(r.get("tree")):
+                for n, _, _ in F.walk_children(r.get("subrequirements")):
                     children[str(n.get("id"))] = str(r["sid"])
     return stated, dict(params), children, F.ids_in(data)
 

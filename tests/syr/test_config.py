@@ -137,9 +137,9 @@ def good_graph():
                        "area": {"id": "io", "name": "Interfaces"}},
             "rows": [{"id": "ROWAAA", "sid": "DUT-IF-01", "text": "t", "source": anchor, "type": "interface",
                       "element": "IFHOST",
-                      "tree": [{"id": "NODEAA", "text": "t", "reworded": "r", "reason": "why", "children": [
+                      "subrequirements": [{"id": "NODEAA", "text": "t", "reworded": "r", "reason": "why", "subrequirements": [
                           {"id": "NODEAB", "when": "When x"}],
-                          "reworded_children": [{"id": "RWDAAA", "text": "r", "source": anchor, "issue": "ISS-1"}]}]}],
+                          "reworded_subrequirements": [{"id": "RWDAAA", "text": "r", "source": anchor, "issue": "ISS-1"}]}]}],
             "proposals": [{"id": "PRPAAA", "text": "p", "source": anchor, "unit": "2.1"}]}
 
 
@@ -164,11 +164,11 @@ def test_tc_91_schema_seeds():
     def no_sid(g):
         g["rows"][0].pop("sid"); return g
     def child_empty(g):
-        g["rows"][0]["tree"][0]["children"][0].pop("when"); return g
+        g["rows"][0]["subrequirements"][0]["subrequirements"][0].pop("when"); return g
     def reworded_no_reason(g):
-        g["rows"][0]["tree"][0].pop("reason"); return g
+        g["rows"][0]["subrequirements"][0].pop("reason"); return g
     def rc_no_issue(g):
-        g["rows"][0]["tree"][0]["reworded_children"][0].pop("issue"); return g
+        g["rows"][0]["subrequirements"][0]["reworded_subrequirements"][0].pop("issue"); return g
     def prop_no_unit(g):
         g["proposals"][0].pop("unit"); return g
     def element_on_functional(g):
