@@ -234,7 +234,7 @@ def test_import_project_run_one_commit(imported):
     """SYRA.R213: the import is one driver event, committed with the paths it wrote; its checks pass on the files
     once the import ends (the stand-in of §3.9 having removed `earlier.replace`)."""
     log = imported.git("log", "--format=%s", "-2").splitlines()
-    assert log[0] == "syr import: import"
+    assert log[0] == "[SYR] import: import"
     paths = imported.git("show", "--name-only", "--format=", "HEAD").split()
     cfg = imported.config
     for rel in ["syr/stated/passages.yaml", "syr/stated/reserved.yaml", "syr/issues.md",

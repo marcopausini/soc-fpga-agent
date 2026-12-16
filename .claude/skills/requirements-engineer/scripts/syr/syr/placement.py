@@ -68,6 +68,26 @@ def rows(project):
     return out
 
 
+def decided(path):
+    """Rows whose Answer cell is filled in the Markdown table(s) of `path` that have the columns Row and Answer."""
+    out, head = set(), None
+    for line in Path(path).read_text(encoding="utf-8").splitlines():
+        if not line.lstrip().startswith("|"):
+            head = None
+            continue
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if head is None:
+            head = cells if "Row" in cells and "Answer" in cells else []
+            continue
+        if not head or set(line) <= set("|-: "):
+            continue
+        rec = dict(zip(head, cells))
+        answer = cells[-1] if len(cells) > len(head) else rec.get("Answer")  # a row with a stray empty cell
+        if answer and rec.get("Row"):
+            out.add(rec["Row"])
+    return out
+
+
 def move(project, sid, area):
     files = _area_files(project)
     if area not in files:
@@ -99,6 +119,8 @@ def main(argv=None):
     a.add_argument("--out", required=True)
     b = sub.add_parser("list")
     b.add_argument("--project", required=True)
+    b.add_argument("--decided", help="a Markdown file with a placement table (columns Row and Answer): a row whose "
+                   "Answer cell is filled is decided")
     c = sub.add_parser("move")
     c.add_argument("--project", required=True)
     c.add_argument("--sid", required=True)
@@ -110,10 +132,13 @@ def main(argv=None):
               f"{sum(i['kind'] == 'parameter' for i in items)} parameters")
     elif args.cmd == "list":
         rs = rows(args.project)
+        done = decided(args.decided) if args.decided else set()
         print("| Row | In | Cited sections (area) | Provisional |\n|---|---|---|---|")
         for sid, area, secs, prov in rs:
-            print(f"| {sid} | {area} | {', '.join(f'{s} ({x})' for s, x in secs) or '—'} | {'yes' if prov else ''} |")
-        print(f"\n{len(rs)} rows, {sum(p for *_, p in rs)} provisional")
+            mark = ("decided" if sid in done else "yes") if prov else ""
+            print(f"| {sid} | {area} | {', '.join(f'{s} ({x})' for s, x in secs) or '—'} | {mark} |")
+        prov = [sid for sid, *_, p in rs if p]
+        print(f"\n{len(rs)} rows, {len(prov)} provisional, {sum(s not in done for s in prov)} open")
     else:
         print(move(args.project, args.sid, args.area))
     return 0

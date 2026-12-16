@@ -143,6 +143,16 @@ def test_tc_17_document(project):
         "FAIL tree.document: spec: SHA-256 of sources/spec.html differs", "FAIL tree.document: gone: sources/gone.pdf missing"]
 
 
+def test_tc_17_issues_document_not_fingerprinted(project):
+    """`tree.document`: a document of form `issues` grows by design; a changed SHA-256 is not a failure (ISS-347 of the
+    first project); a missing one is."""
+    def seed(t):
+        t["documents"]["log"] = {"file": "syr/config.yaml", "sha256": "0" * 64, "form": "issues"}
+        t["documents"]["lost"] = {"file": "syr/lost.md", "sha256": "0" * 64, "form": "issues"}
+    edit(project, TREE, seed)
+    assert tree_fails(project, ["tree.document"]) == ["FAIL tree.document: lost: syr/lost.md missing"]
+
+
 def test_tc_18_source(project):
     """TC-18 (`tree.source`): an HTML quote outside its section; a PDF phrase on another page than cited; an unknown issue
     number; an issue quote not in its row: one failure each; the phrase broken by a hyphen at a line end passes, as do

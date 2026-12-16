@@ -33,7 +33,7 @@ RULES = {
     "tree.parent": "Every other element has a parent that is an element; no cycle; every chain reaches the system of interest.",
     "tree.ends": "Every interface has two ends that are items of the tree, different, and not both external.",
     "tree.owner": "An owner only on a developed element, with the value SYA.",
-    "tree.document": "Every document exists and its SHA-256 matches.",
+    "tree.document": "Every document exists and its SHA-256 matches (a document of form `issues` grows by design: existence only; `tree.source` checks its quotes).",
     "tree.source": "Every source is found: an HTML quote in a passage of its section, a PDF phrase on its page, an issue number known, closed and its quote in its answer.",
     "tree.lists": "Every guide-list entry is on its page and is covered by an item or excluded with a reason.",
     "tree.level": "Every element other than the system of interest is at the first level (its parent is the system of interest); no interface ends inside an element (process.md §3 rule 2).",
@@ -217,7 +217,7 @@ def documents(ctx):
         raw, path = _read(ctx, str(doc.get("file")))
         if raw is None:
             out.append(Finding("tree.document", f"{key}: {doc.get('file')} missing"))
-        elif sha256_bytes(raw) != doc.get("sha256"):
+        elif doc.get("form") != "issues" and sha256_bytes(raw) != doc.get("sha256"):
             out.append(Finding("tree.document", f"{key}: SHA-256 of {doc.get('file')} differs"))
         else:
             docs[key] = (doc.get("form"), raw, path, str(doc.get("file")))
