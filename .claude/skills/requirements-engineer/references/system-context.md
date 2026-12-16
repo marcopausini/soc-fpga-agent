@@ -24,7 +24,7 @@ Checkpoint after each step: run the step's sensors, write the log entry, commit.
 
 ## Run log
 
-`runs/<date>-system-context/log.md` in the project workdesk:
+`runs/RUN-<nnn>-system-context/log.md` in the project workdesk:
 
 ```
 # System context definition, <project>, <date>

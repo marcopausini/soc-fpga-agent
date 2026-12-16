@@ -29,7 +29,7 @@ Checkpoint after each step: run the step's sensors, write the log entry, commit.
 
 ## Run log
 
-As `system-context.md`, in `runs/<date>-import/log.md` of the project workdesk; also the counts of step 2, the placement table of step 4 and each proposal of step 5 with its answer.
+As `system-context.md`, in `runs/RUN-<nnn>-import/log.md` of the project workdesk; also the counts of step 2, the placement table of step 4 and each proposal of step 5 with its answer.
 
 ## Known effects
 
