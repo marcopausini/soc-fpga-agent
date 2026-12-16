@@ -16,4 +16,3 @@ Implementation of the SoC-FPGA agent of AEO (`aeo-organization` skill): the agen
 - Project work products belong in the project workspace, never here (SA.R2). This repository is public: no project or vendor content, also in tests and examples.
 - The previous agent (`/home/marco/work/aeo-v0/soc-fpga-agent-v0`) is a read-only input; nothing more is copied from it, and it is not activated, without a decision (extractor copied under decision SYR-03).
 
-Locations moved by the workspace reorganization of 2026-12-10 (work item WI-001): `../aeo-core/governance/path-map.md`.
