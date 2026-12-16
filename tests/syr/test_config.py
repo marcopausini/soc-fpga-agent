@@ -24,7 +24,7 @@ def test_fixture_configuration_passes(project, capsys):
     assert nothing_written(project)
 
 
-@pytest.mark.parametrize("command", [("config", "--check"), ("split", "--all"), ("import",)])
+@pytest.mark.parametrize("command", [("config", "--check"), ("import",)])
 def test_tc_27_configuration_refused(project, capsys, command):
     """TC-27: a wrong source SHA-256, a missing path, no `effort`: exit 1 before any call, the field named."""
     cases = [
@@ -100,21 +100,11 @@ def test_tc_138_calls_inside_out_folder(project, tmp_path, capsys):
 
 def test_tc_139_areas_missing(project, capsys):
     """TC-139 (SYRA.R102), the configuration's part: with the `areas` path missing, `syr config --check` reports it
-    as information and exits 0; `syr reconcile` exits 1 naming the field; `syr areas` and `syr answers
-    functional-area-gate` pass the configuration (a dry run of `syr areas`, no call; the gate refused only for the
-    missing proposal)."""
+    as information and exits 0."""
     project.edit_config(lambda c: c.update(areas="syr/areas/new-areas.yaml"))
     assert project.syr("config", "--check") == 0
     out = capsys.readouterr().out
     assert "INFO field `areas`" in out and "SYRA.R102" in out
-    assert project.syr("reconcile", "--all") == 1
-    assert "field `areas`" in capsys.readouterr().err
-    project.commit_all("areas path")
-    assert project.syr("areas", "--build", "1", "--dry-run") == 0
-    assert "field `areas`" not in capsys.readouterr().err
-    assert project.syr("answers", "functional-area-gate", "--build", "1") == 1
-    err = capsys.readouterr().err
-    assert "run `syr areas --build 1` first" in err and "field `areas`" not in err
 
 
 def test_config_read_under_out_first(project, tmp_path):

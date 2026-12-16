@@ -1,3 +1,0 @@
-# Made-up recorded reply of the fixture (no project content).
-items:
-- {key: r1, kind: requirement, type: functional, level: pl, text: The tone generator shall advance its phase by the step at each sample., verification: {method: test}, derives-from: [REQAAA], allocated-to: [GE6BJU]}

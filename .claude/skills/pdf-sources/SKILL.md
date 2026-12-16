@@ -7,7 +7,7 @@ description: Read, quote and keep current the derived Markdown copy of a project
 
 A project keeps its PDF sources as received in `sources/` and a **derived copy** of each in `derived/<stem>/`, written by the tool `pdf2md`. The derived copy is what you read; the PDF stays the authority. Specification: `../soc-fpga-engineering/agent/pdf-sources/specification.md` (rules PDS.R1 to PDS.R26).
 
-`<tool>` below is `uv run --project <soc-fpga-agent>/tools/pdf2md pdf2md`, with `<soc-fpga-agent>` the path of this repository. Run every command from the root of the project repository (for example `cd ../soc-fpga-sfu`), where `<soc-fpga-agent>` is `../soc-fpga-agent`.
+`<tool>` below is `uv run --project <soc-fpga-agent>/.claude/skills/pdf-sources/scripts/pdf2md pdf2md`, with `<soc-fpga-agent>` the path of this repository. Run every command from the root of the project repository (for example `cd ../soc-fpga-sfu`), where `<soc-fpga-agent>` is `../soc-fpga-agent`.
 
 ## Read and cite
 

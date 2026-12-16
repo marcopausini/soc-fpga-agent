@@ -1,7 +1,0 @@
-# Made-up recorded reply of the fixture (no project content).
-allocations:
-- id: REQAAC
-  allocated-to:
-  - PSPROC
-  - PLFABR
-  interaction: true
