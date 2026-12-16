@@ -15,7 +15,7 @@ The schemas are in `syr/schemas/`, one per form:
 | Product-tree file, guide lists, functional-area file (inputs) | `product-tree`, `guide-lists`, `areas` |
 | Project configuration | `config` |
 
-Reply schemas of the calls are not here: they are the calls' (`reply-<form>`), added beside these.
+The reply schemas of the archived model calls are at tag `design-record-v1`.
 
 Every file is read and written through `store.Store`; `load`/`dump` here only give the form. Writers emit YAML
 deterministically (SYRA.R98): keys in the order the form gives them, no folding.
