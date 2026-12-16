@@ -38,3 +38,26 @@ def test_decided_reads_answer_column(tmp_path):
     log.write_text("| Row | Now | Proposed | Answer |\n|---|---|---|---|\n| R-1 | a | b | moved (U3) |\n| R-2 | a | a | |\n"
                    "| R-3 | a | b | reason || kept |\n\n| Other | Answer |\n|---|---|\n| X | y |\n")
     assert PL.decided(log) == {"R-1", "R-3"}
+
+
+def test_unit_holds_the_area_rows_and_passages(project, monkeypatch, capsys):
+    from syr import unit as U
+    p = _imported(project, monkeypatch, capsys)
+    area = next(a for a in PL._area_files(p.root) if a != "none")
+    u = U.build(p.root, area)
+    assert [r["sid"] for r in u["rows"]] == [s for s, a, _, _ in PL.rows(p.root) if a == area]
+    assert u["sections"] and all(U._in(str(x["section"]), u["sections"]) for x in u["own"])
+    assert all(not U._in(str(x["section"]), u["sections"]) and x["names"] for x in u["named"])
+    md = U.markdown(u)
+    assert all(r["text"] in md for r in u["rows"])
+
+
+def test_new_ids_avoid_the_project(project, monkeypatch, capsys):
+    import re
+    from syr import unit as U
+    p = _imported(project, monkeypatch, capsys)
+    held = set()
+    for f in (p.root / "syr").rglob("*.yaml"):
+        held |= set(re.findall(r"\b[A-Z2-9]{6}\b", f.read_text()))
+    got = U.new_ids(p.root, 20, "t")
+    assert len(set(got)) == 20 and not set(got) & held and all(re.fullmatch(r"[A-Z2-9]{6}", i) for i in got)

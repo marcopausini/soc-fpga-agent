@@ -14,7 +14,8 @@ You run `SYR` on one project, activity by activity, and the project authority ap
 | 1 | System context definition | [references/system-context.md](references/system-context.md) | Ready |
 | 2 | Functional-area grouping | [references/functional-areas.md](references/functional-areas.md) | Ready |
 | 3 | Import | [references/import.md](references/import.md) | Ready |
-| 4–6 | Statement decomposition, assessment, proposal | none yet | Not ready: stop and tell the architect |
+| 4–5 | Statement decomposition and requirement assessment, one functional area per run | [references/decomposition-assessment.md](references/decomposition-assessment.md) | Ready |
+| 6 | Requirement proposal from the source text | none yet | Not ready: stop and tell the architect |
 
 Run only an activity whose state here is Ready and whose spec section is "Specified" (spec §2). Run only the scope the reference states, never the whole source in one pass.
 
@@ -38,6 +39,8 @@ cd <skill>/scripts/syr
 uv run syr config --check --project <project>          # validate syr/config.yaml
 uv run syr import --project <project> [--dry-run]      # stated requirements and passages from the source
 uv run syr check graph|tree <file>|areas --project <project>
+uv run python -m syr.unit --project <project> --area <id> [--out <file.md>]   # analysis unit of an area
+uv run python -m syr.unit --project <project> --new-ids <n> --seed <text>      # identifiers for statement parts
 ```
 
 - `<file>` is relative to the project, for example `syr/context/product-tree.yaml`.
