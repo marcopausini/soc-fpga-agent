@@ -59,7 +59,7 @@
      },
      "origin": {
       "enum": [
-       "given",
+       "off-the-shelf",
        "developed"
       ]
      },
@@ -122,6 +122,41 @@
        ]
       },
       "minItems": 1
+     },
+     "flow_items": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "object",
+       "additionalProperties": false,
+       "properties": {
+        "kind": {
+         "enum": [
+          "data",
+          "signal",
+          "clock",
+          "control",
+          "energy",
+          "material"
+         ]
+        },
+        "item": {
+         "type": "string",
+         "minLength": 1
+        }
+       },
+       "required": [
+        "kind",
+        "item"
+       ]
+      }
+     },
+     "delegated_to": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "string"
+      }
      }
     },
     "required": [
@@ -145,6 +180,24 @@
       "then": {
        "required": [
         "origin"
+       ]
+      }
+     },
+     {
+      "if": {
+       "required": [
+        "kind"
+       ],
+       "properties": {
+        "kind": {
+         "const": "interface"
+        }
+       }
+      },
+      "then": {
+       "required": [
+        "ends",
+        "flow_items"
        ]
       }
      }

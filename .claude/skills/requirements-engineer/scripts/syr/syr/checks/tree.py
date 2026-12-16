@@ -1,5 +1,6 @@
 """Checks of the product-tree file, an input (specification §3.3, D-6 a): `tree.schema`, `tree.id`, `tree.soi`,
-`tree.parent`, `tree.ends`, `tree.owner`, `tree.document`, `tree.source`, `tree.lists`.
+`tree.parent`, `tree.ends`, `tree.owner`, `tree.document`, `tree.source`, `tree.lists`, `tree.level`,
+`tree.delegation`.
 
 The file checked is `ctx.tree_file` (a path of the project tree, or a path on disk), the configured `tree` by
 default. SYRA.R204: every check other than `tree.id` reads only the approved items (no `status`, or
@@ -35,6 +36,8 @@ RULES = {
     "tree.document": "Every document exists and its SHA-256 matches.",
     "tree.source": "Every source is found: an HTML quote in a passage of its section, a PDF phrase on its page, an issue number known, closed and its quote in its answer.",
     "tree.lists": "Every guide-list entry is on its page and is covered by an item or excluded with a reason.",
+    "tree.level": "Every element other than the system of interest is at the first level (its parent is the system of interest); no interface ends inside an element (process.md §3 rule 2).",
+    "tree.delegation": "An interface is delegated only where one of its ends is the system of interest, and only to elements of the first level.",
 }
 
 
@@ -297,4 +300,39 @@ def tree_lists(ctx):
         cov = [c for c in e.get("covered_by") or [] if c in v.by_id]
         if not cov and (e.get("list"), e.get("name")) not in excl:
             out.append(Finding("tree.lists", f"{name} neither covered by an item nor excluded with a reason"))
+    return out
+
+
+def _soi(by_id):
+    return next((i for i, it in by_id.items() if it.get("kind") == "element" and it.get("soi")), None)
+
+
+@check("tree.level", "tree")
+def tree_level(ctx):
+    """process.md §3 rule 2: the system context holds the first level only."""
+    v, out = view(ctx), []
+    soi = _soi(v.by_id)
+    if soi is None:
+        return out
+    for i, it in v.by_id.items():
+        if it.get("kind") == "element" and not it.get("soi") and it.get("parent") not in (None, soi):
+            out.append(Finding("tree.level", f"{i}: element below the first level (parent {it.get('parent')})", item=str(i)))
+    return out
+
+
+@check("tree.delegation", "tree")
+def tree_delegation(ctx):
+    """A boundary interface (an end is the system of interest) may name the first-level elements it is delegated to
+    (UML 2.5.1 delegation connector; `soc-fpga-terms`, "Delegation")."""
+    v, out = view(ctx), []
+    soi = _soi(v.by_id)
+    for i, it in v.by_id.items():
+        if it.get("kind") != "interface" or "delegated_to" not in it:
+            continue
+        if soi not in (it.get("ends") or []):
+            out.append(Finding("tree.delegation", f"{i}: delegated, but no end is the system of interest", item=str(i)))
+        for d in it.get("delegated_to") or []:
+            t = v.by_id.get(d)
+            if t is None or t.get("kind") != "element" or t.get("parent") != soi:
+                out.append(Finding("tree.delegation", f"{i}: delegated to {d}, not an element of the first level", item=str(i)))
     return out

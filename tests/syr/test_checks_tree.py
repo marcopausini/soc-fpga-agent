@@ -89,7 +89,7 @@ def test_tc_14_soi_and_parent(project, seed, expect):
         if seed == "none":
             item(t, "SYSDUT").pop("soi")
         elif seed == "two":
-            t["items"].append({"id": "SYSTWO", "kind": "element", "name": "Second", "soi": True, "origin": "given", "sources": src})
+            t["items"].append({"id": "SYSTWO", "kind": "element", "name": "Second", "soi": True, "origin": "off-the-shelf", "sources": src})
         elif seed == "soi-parent":
             item(t, "SYSDUT")["parent"] = "DEVCTL"
         elif seed == "missing":
@@ -108,13 +108,16 @@ def test_tc_14_soi_and_parent(project, seed, expect):
         assert len(got) == 1, got
 
 
+FLOW = [{"kind": "data", "item": "test data"}]
+
+
 def test_tc_15_ends(project):
     """TC-15 (`tree.ends`): an interface with a missing end; with equal ends; with two external ends."""
     src = [{"doc": "spec", "quote": "The DUT has a host link and two serial ports.", "section": "2"}]
     edit(project, TREE, lambda t: t["items"].extend([
-        {"id": "IFONE2", "kind": "interface", "name": "One end", "ends": ["SYSDUT"], "sources": src},
-        {"id": "IFSAME", "kind": "interface", "name": "Same", "ends": ["SYSDUT", "SYSDUT"], "sources": src},
-        {"id": "IFEXTS", "kind": "interface", "name": "Outside", "ends": ["EXTHST", "EXTPSU"], "sources": src}]))
+        {"id": "IFONE2", "kind": "interface", "name": "One end", "ends": ["SYSDUT"], "flow_items": FLOW, "sources": src},
+        {"id": "IFSAME", "kind": "interface", "name": "Same", "ends": ["SYSDUT", "SYSDUT"], "flow_items": FLOW, "sources": src},
+        {"id": "IFEXTS", "kind": "interface", "name": "Outside", "ends": ["EXTHST", "EXTPSU"], "flow_items": FLOW, "sources": src}]))
     assert tree_fails(project, ["tree.ends"]) == [
         "FAIL tree.ends: IFONE2: an end missing (SYSDUT)", "FAIL tree.ends: IFSAME: both ends are SYSDUT",
         "FAIL tree.ends: IFEXTS: both ends are external"]
@@ -194,3 +197,31 @@ def test_tc_168_draft_element_not_read(project):
     assert lines(f, "tree.schema", "INFO") == [
         "INFO tree.schema: 2 items of the product-tree file are not approved and not read (SYRA.R204)"]
     assert [ln for ln in rep.splitlines() if "DRAFTE" in ln] == ["FAIL tree.id: DRAFTE used 2 times"]
+
+
+def test_level(project):
+    """`tree.level` (process.md §3 rule 2): an element whose parent is a first-level element fails."""
+    src = [{"doc": "spec", "quote": "The DUT has a host link and two serial ports.", "section": "2"}]
+    edit(project, TREE, lambda t: t["items"].append(
+        {"id": "DEEPEL", "kind": "element", "name": "Deep", "origin": "developed", "parent": "DEVCTL", "sources": src}))
+    assert tree_fails(project, ["tree.level"]) == ["FAIL tree.level: DEEPEL: element below the first level (parent DEVCTL)"]
+
+
+def test_delegation(project):
+    """`tree.delegation`: delegated with no end the system of interest; delegated to an external system."""
+    src = [{"doc": "spec", "quote": "The DUT has a host link and two serial ports.", "section": "2"}]
+    edit(project, TREE, lambda t: t["items"].extend([
+        {"id": "IFDEL1", "kind": "interface", "name": "Inner", "ends": ["DEVCTL", "EXTHST"], "flow_items": FLOW,
+         "delegated_to": ["DEVPWR"], "sources": src},
+        {"id": "IFDEL2", "kind": "interface", "name": "To outside", "ends": ["SYSDUT", "EXTPSU"], "flow_items": FLOW,
+         "delegated_to": ["EXTHST"], "sources": src}]))
+    assert tree_fails(project, ["tree.delegation"]) == [
+        "FAIL tree.delegation: IFDEL1: delegated, but no end is the system of interest",
+        "FAIL tree.delegation: IFDEL2: delegated to EXTHST, not an element of the first level"]
+
+
+def test_flow_items_required(project):
+    """`tree.schema`: an interface without flow items fails."""
+    edit(project, TREE, lambda t: [i.pop("flow_items") for i in t["items"] if i["id"] == "IFHOST"])
+    got = tree_fails(project, ["tree.schema"])
+    assert any("IFHOST" in g and "flow_items" in g for g in got), got

@@ -8,7 +8,7 @@ items:
   kind: element
   name: DUT
   soi: true
-  origin: given
+  origin: off-the-shelf
   sources:
   - doc: spec
     quote: This document specifies the DUT.
@@ -33,6 +33,11 @@ items:
   ends:
   - SYSDUT
   - EXTHST
+  flow_items:
+  - kind: data
+    item: host commands and replies
+  delegated_to:
+  - DEVCTL
   note: Serial link at board level.
   sources:
   - doc: spec
