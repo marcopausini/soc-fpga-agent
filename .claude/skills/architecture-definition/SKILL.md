@@ -22,7 +22,7 @@ uv run explorer build <inputs.yaml> --out <page.html> [--report <report.json>]
 uv run explorer check <page.html> --screens <folder>
 ```
 
-- `--out <folder>` writes an evaluation copy instead of the project.
+- `--out <folder>` writes an evaluation copy instead of the project. In a project run, `compare` commits its output.
 - A check failure is a defect to fix or to raise as an issue, never to ignore.
 
 The earlier driver (placement, levels, gates, answers, corrective calls) is archived at tag `design-record-v1` of this repository.

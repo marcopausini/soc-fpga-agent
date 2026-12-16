@@ -17,7 +17,7 @@ uv run syr check graph|tree <file>|areas --project <project>
 ```
 
 - Exit 0 done, 1 error, 2 check failures. `--out <folder>` writes an evaluation copy instead of the project.
-- `import` writes `syr/stated/`, the graph files and new issues; it commits nothing.
+- `import` writes `syr/stated/`, the graph files and new issues, and commits them in a project run (after the Git guard); `--dry-run` writes nothing.
 - A check failure that no open issue holds is a defect to fix or to raise as an issue, never to ignore.
 
 The earlier driver (split, reconcile, propose, answers, review pages, iteration 0) is archived at tag `design-record-v1` of this repository.
