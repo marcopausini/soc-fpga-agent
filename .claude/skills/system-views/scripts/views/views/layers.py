@@ -17,11 +17,12 @@ class Stop(Exception):
 
 
 def revision(project, rel):
-    """'<short hash> <date>' of the last commit that changed `rel`, with a mark when the file has uncommitted changes."""
+    """'blob <hash>' of the file's content (Git blob hash, stable across squash merges), with a mark when the file
+    differs from its last commit."""
     git = ["git", "-C", str(project)]
-    rev = subprocess.run(git + ["log", "-1", "--format=%h %cs", "--", rel], capture_output=True, text=True).stdout.strip()
+    blob = subprocess.run(git + ["hash-object", "--", rel], capture_output=True, text=True).stdout.strip()[:10]
     dirty = subprocess.run(git + ["status", "--porcelain", "--", rel], capture_output=True, text=True).stdout.strip()
-    return (rev or "uncommitted") + (" (with uncommitted changes)" if dirty and rev else "")
+    return f"blob {blob}" + (" (uncommitted)" if dirty else "")
 
 
 def config(project):

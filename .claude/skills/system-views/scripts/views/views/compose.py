@@ -102,7 +102,7 @@ def compose(project, out=None, upto=None):
     rev = next(iter(skel["built_from"].values()), "")
     data = {
         "meta": {"source": next(iter(skel["built_from"]), ""), "revision": rev,
-                 "built": (rev.split() + ["", ""])[1], "counts": counts,
+                 "counts": counts,
                  "srcBase": os.path.relpath(project, out.resolve().parent) + "/",
                  "documents": skel.get("documents", {}), "exclusions": skel.get("exclusions", []),
                  "layers": [{"layer": ly["layer"], "name": ly["name"], "process": ly["process"],

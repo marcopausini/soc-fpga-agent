@@ -527,7 +527,7 @@
         <dt>External</dt><dd>${c.external} systems</dd>
         <dt>Elements</dt><dd>${c.element}: ${c.off_the_shelf} off-the-shelf, ${c.developed} developed</dd>
         <dt>Interfaces</dt><dd>${c.interface}</dd>
-        <dt>Source</dt><dd>${esc(D.meta.source)}<br><span class="idl">revision ${esc(D.meta.revision)} · page built ${esc(D.meta.built)}</span></dd>
+        <dt>Source</dt><dd>${esc(D.meta.source)}<br><span class="idl">${esc(D.meta.revision)}</span></dd>
       </dl>
       <h3>Reading the drawing</h3>
       <p class="lead">Hover a block or a line to trace its interfaces. Click a line or a block without parts to see its sources here, each with its quote and a link to the page of the document. The categories at the top show or hide lines; each line takes the kind of the first flow item of its interface (data, signal, clock, control, energy, material).</p>
@@ -537,7 +537,7 @@
 
   // ------------------------------------------------------------ start
   document.getElementById("meta").innerHTML =
-    `Generated from the product tree · <b>${D.meta.counts.external}</b> external systems · <b>${D.meta.counts.element}</b> elements · <b>${D.meta.counts.interface}</b> interfaces · revision ${esc(D.meta.revision)}`;
+    `Generated from the product tree · <b>${D.meta.counts.external}</b> external systems · <b>${D.meta.counts.element}</b> elements · <b>${D.meta.counts.interface}</b> interfaces · ${esc(D.meta.revision)}`;
   buildTree(); buildCats(); buildPresets(); buildLegend();
   render(D.root); setVB(viewFit(D.root));
   select(null);
