@@ -1,2 +1,3 @@
 # Configuration of the made-up fixture project of the system views; no project content.
 tree: syr/context/product-tree.yaml
+areas: syr/areas/areas.yaml

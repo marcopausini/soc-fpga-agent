@@ -214,3 +214,19 @@ svg.entered .nd, svg.entered .ed, svg.entered .lb, svg.entered .pt, svg.entered 
 .flows { list-style: none; display: flex; flex-direction: column; gap: 4px; margin-top: 4px; }
 .flows li { display: flex; gap: 8px; align-items: baseline; font-size: 13px; }
 .flows .chip { flex: none; }
+/* layer 2: functional areas */
+#areas { border-top: 1px solid var(--rule); padding: 10px 0 16px; font-size: 13px; }
+#areas .caps, #areas .lead { padding: 0 14px; }
+#areas .lead { font-size: 12px; margin-top: 6px; }
+#areas .row { display: flex; gap: 6px; padding: 3px 14px; cursor: pointer; white-space: nowrap; overflow: hidden; }
+#areas .row:hover { background: var(--surface-2); }
+#areas .row.sel { background: color-mix(in oklch, var(--hi) 55%, white); font-weight: 600; }
+#areas .nm { overflow: hidden; text-overflow: ellipsis; }
+#areas .k { margin-left: auto; font-family: var(--mono); font-size: 10px; color: var(--faint); }
+#areas[hidden] { display: none; }
+svg.lit .nd:not(.on), svg.lit .ed:not(.on), svg.lit .lb:not(.on), svg.lit .cn:not(.on), svg.lit .pt:not(.on) { opacity: .16; }
+svg.lit .nd.on .bx { stroke: oklch(0.58 0.11 85); stroke-width: 3; fill: var(--hi); }
+.chip.area { background: var(--hi); }
+.secs { list-style: none; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.secs .other { color: var(--dim); }
+#tree { flex: 1 1 auto; min-height: 0; } #areas { flex: none; max-height: 45%; overflow: auto; }

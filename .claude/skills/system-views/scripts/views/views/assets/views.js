@@ -8,6 +8,8 @@
   const panel = document.getElementById("panel");
   let cur = D.root, sel = null, vb = [0, 0, 100, 100], busy = false, userZoom = false;
   const hidden = new Set();
+  const A = D.areas, AI = A ? Object.fromEntries(A.items.map(a => [a.id, a])) : {};
+  let litArea = null;
   const thumbMaps = {};
 
   const el = (tag, attrs = {}, parent = null, text = null) => {
@@ -140,7 +142,8 @@
     svg.onclick = () => { if (!dragMoved) select(null); };
     updateChrome();
     markSelection();
-    if (!sel) renderPanel(cur === D.root ? null : cur);
+    applyLit();
+    if (litArea) areaPanel(); else if (!sel) renderPanel(cur === D.root ? null : cur);
   }
 
   function drawNode(n, parent) {
@@ -432,6 +435,8 @@
 
   // ------------------------------------------------------------ panel
   function select(id, keepView = false) {
+    if (id && AI[id]) { selectArea(id); return; }
+    if (litArea) { litArea = null; applyLit(); markAreaRows(); }
     sel = id;
     markSelection();
     renderPanel(id || (cur === D.root ? null : cur));
@@ -495,6 +500,7 @@
         return `<li><span class="sw"></span><span>${link(f.id)}<span class="other">to ${esc(name(other))}</span></span></li>`;
       }).join("") + `</ul>`;
     }
+    html += areasOfHtml(id);
     if (it.sources && it.sources.length) html += `<h3>Sources (${it.sources.length})</h3>` + it.sources.map(srcHtml).join("");
     html += noteHtml(it.note);
     panel.innerHTML = html;
@@ -509,6 +515,7 @@
   function isInside(x, c) { for (let p = parentOf(x); p; p = parentOf(p)) if (p === c) return true; return false; }
   function wirePanel() {
     panel.querySelectorAll("[data-go]").forEach(a => a.onclick = () => { const id = a.dataset.go; if (I[id].kind === "interface") { select(id); showEdgeView(id); } else navigate(id); });
+    panel.querySelectorAll("[data-area]").forEach(a => a.onclick = () => selectArea(a.dataset.area));
     panel.querySelectorAll("[data-view]").forEach(a => a.onclick = () => { const id = a.dataset.view; goView(id, () => select(sel, true)); });
   }
   function showEdgeView(id) {
@@ -516,6 +523,61 @@
     const views = Object.values(V).filter(v => v.edges.some(e => e.id === id && e.kind === "internal"));
     const v = views[0] || Object.values(V).find(v => v.edges.some(e => e.id === id));
     if (v) goView(v.id, () => { sel = id; markSelection(); });
+  }
+  // ------------------------------------------------------------ layer 2: functional areas
+  function areasOfHtml(id) {
+    if (!A) return "";
+    const hits = A.items.filter(a => a.anchors.includes(id));
+    if (!hits.length) return "";
+    return `<h3>Functional areas (${hits.length})</h3><p>${hits.map(a => `<span class="lnk" data-area="${esc(a.id)}">${esc(a.name)}</span>`).join(" · ")}</p>`;
+  }
+  function visibleOf(id) {            // the block or line of the current view that shows item id, or null
+    const v = V[cur];
+    if (!I[id]) return null;
+    if (I[id].kind === "interface") return v.edges.some(e => e.id === id) ? id : null;
+    for (let x = id; x; x = parentOf(x)) if (v.nodes.some(n => n.id === x)) return x;
+    return null;
+  }
+  function applyLit() {
+    svg.classList.toggle("lit", !!litArea);
+    svg.querySelectorAll(".on").forEach(x => x.classList.remove("on"));
+    if (!litArea) return;
+    const ids = new Set(AI[litArea].anchors.map(visibleOf).filter(Boolean));
+    ids.forEach(i => svg.querySelectorAll(`[data-id="${CSS.escape(i)}"]`).forEach(x => x.classList.add("on")));
+    svg.querySelectorAll(".pt").forEach(p => { if (p.dataset.ids.split(" ").some(i => ids.has(i))) p.classList.add("on"); });
+  }
+  function markAreaRows() { document.querySelectorAll("#areas .row").forEach(r => r.classList.toggle("sel", r.dataset.area === litArea)); }
+  function selectArea(id) {
+    litArea = id === litArea ? null : id;
+    sel = null; markSelection(); applyLit(); markAreaRows();
+    if (!litArea) { renderPanel(cur === D.root ? null : cur); return; }
+    areaPanel();
+  }
+  function areaPanel() {
+    const id = litArea, a = AI[id];
+    const secs = A.sections.filter(s => s.area === id);
+    const notes = A.sections.filter(s => s.area !== id && (s.note || "").includes(id));
+    const shown = a.anchors.filter(visibleOf).length;
+    let html = `<div class="kind"><span class="chip area">functional area</span></div><h2>${esc(a.name)}</h2><span class="idl">${esc(a.id)}</span>`;
+    html += `<p class="lead" style="margin-top:8px">${esc(a.subject)}</p>`;
+    html += `<h3>Basis in the product tree (${a.anchors.length})</h3><p class="lead">${shown} of ${a.anchors.length} shown in this view; the others are inside a block or in another view.</p><ul class="parts-list">` + a.anchors.map(x => `<li>${link(x)}</li>`).join("") + `</ul>`;
+    html += `<h3>Sections of the source (${secs.length})</h3><ul class="secs">` + secs.map(s => `<li><b>§${esc(s.section)}</b>${s.note ? ` <span class="other">${esc(s.note)}</span>` : ""}</li>`).join("") + `</ul>`;
+    if (notes.length) html += `<h3>Named in the note of another section (${notes.length})</h3><ul class="secs">` + notes.map(s => `<li><b>§${esc(s.section)}</b> <span class="other">${esc(s.area)} · ${esc(s.note)}</span></li>`).join("") + `</ul>`;
+    panel.innerHTML = html; panel.scrollTop = 0; wirePanel();
+  }
+  function buildAreas() {
+    const box = document.getElementById("areas");
+    if (!A) { box.hidden = true; return; }
+    const count = id => A.sections.filter(s => s.area === id).length;
+    const none = A.sections.filter(s => s.area === "none").length;
+    box.innerHTML = `<p class="caps">Functional areas (${A.items.length})</p>`;
+    A.items.forEach(a => {
+      const r = h("div", { className: "row" }); r.dataset.area = a.id;
+      r.append(h("span", { className: "nm", textContent: a.name, title: a.subject }), h("span", { className: "k", textContent: "§" + count(a.id) }));
+      r.onclick = () => selectArea(a.id);
+      box.appendChild(r);
+    });
+    box.appendChild(h("p", { className: "lead", textContent: `${none} of ${A.sections.length} sections in no area` }));
   }
   function overviewHtml() {
     const c = D.meta.counts;
@@ -538,8 +600,9 @@
   // ------------------------------------------------------------ start
   document.getElementById("meta").innerHTML =
     `Generated from the product tree · <b>${D.meta.counts.external}</b> external systems · <b>${D.meta.counts.element}</b> elements · <b>${D.meta.counts.interface}</b> interfaces · ${esc(D.meta.revision)}`;
-  buildTree(); buildCats(); buildPresets(); buildLegend();
+  document.getElementById("h1").textContent = (D.meta.layers || []).map(l => l.name).join(" · ") || "Views of the work products";
+  buildTree(); buildAreas(); buildCats(); buildPresets(); buildLegend();
   render(D.root); setVB(viewFit(D.root));
   select(null);
-  window.__views = { zoomIn, zoomOut, goView, navigate, select, get cur() { return cur; }, get busy() { return busy; }, get sel() { return sel; } };
+  window.__views = { zoomIn, zoomOut, goView, navigate, select, selectArea, get lit() { return litArea; }, get cur() { return cur; }, get busy() { return busy; }, get sel() { return sel; } };
 })();
