@@ -29,3 +29,6 @@ As `system-context.md`, in `runs/<date>-functional-areas/log.md` of the project 
 ## Known effects
 
 The graph files cite areas by identifier: replacing the area file makes `syr check graph` fail on the old identifiers until the import of activity 3 rewrites the graph (for SFU, issue ISS-327). This is expected; record it, do not fix the graph here.
+- `syr/config.yaml`, read at step 1, names the earlier area files under `graph.areas`: their keys show the earlier area identifiers, so the draft is not fully blind; say so in the log (run syr-areas-1).
+- Write the notes of the section map quoted: YAML flow style splits an unquoted note at its commas (run syr-areas-1).
+- A lettered section (for SFU `15.2b`) is filed by the passage index under its parent; map it with its parent and say so in the note.
