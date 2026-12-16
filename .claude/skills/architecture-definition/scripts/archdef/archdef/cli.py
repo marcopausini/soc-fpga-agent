@@ -15,7 +15,7 @@ the other commands (`config`, `inputs`, `place`, `run`, `gate`, `answers`) are p
 Every command takes `--config <project-relative path>`, the configuration file (default `layout.CONFIG`); the paths it
 writes are those of the configuration's `layout` (`archdef/layout.py`).
 
-Provenance: the command layout of `.claude/skills/syr/scripts/syr/syr/cli.py` (argparse, `Stop` to an exit status), written for this
+Provenance: the command layout of `.claude/skills/requirements-engineer/scripts/syr/syr/cli.py` (argparse, `Stop` to an exit status), written for this
 package; `trial/graph_check.py` `main` for the options of `check`.
 """
 import argparse

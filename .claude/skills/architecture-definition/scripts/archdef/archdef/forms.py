@@ -5,7 +5,7 @@ The schemas are in `archdef/schemas/`, one per form, each with a `$id` of the fo
 `tree-additions` (`<thread>-tree.yaml`), `doubts`, `design-statements`, `placed-outcomes`, `applied`, `pieces`.
 The configuration schema and the reply schema of each call kind are part 2 of I3a (REUSE.md).
 
-Provenance: the loading and error listing of `.claude/skills/syr/scripts/syr/syr/forms.py` (`schema`, `schema_errors`), written for this
+Provenance: the loading and error listing of `.claude/skills/requirements-engineer/scripts/syr/syr/forms.py` (`schema`, `schema_errors`), written for this
 package with a registry, so that one schema may refer to another by its `$id`.
 """
 import json

@@ -17,7 +17,7 @@ An identifier is any six-character word of that alphabet in a file's text, a wid
 identifier that only looks taken is skipped, never one in use drawn.
 
 Provenance: `trial/ids.py` (alphabet, pattern, a directory read whole), changed: the drawer is seeded (the trial drew
-with `secrets`, which ADA.R6 and ADA.R7 forbid) and its sequence fixed per seed, as `.claude/skills/syr/scripts/syr/syr/ids.py` does
+with `secrets`, which ADA.R6 and ADA.R7 forbid) and its sequence fixed per seed, as `.claude/skills/requirements-engineer/scripts/syr/syr/ids.py` does
 (`Drawer`, read, not imported); the namespace of ADA.R7 in place of the trial's paths on the command line; the
 branches read.
 """

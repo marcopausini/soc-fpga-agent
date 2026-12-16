@@ -20,7 +20,7 @@ Readings (the specification leaves them to the script, named in REUSE.md):
 - "where the leaves share their targets" (ADA.R53): every leaf allocated, all to the same targets.
 
 New: the trial wrote `held` by hand in its calls (MF-18), the level of an issue from the calling stage (MF-5) and no
-`basis` (MF-55); the issue numbering follows `.claude/skills/syr/scripts/syr/syr/issues.py` (`next_free`, the row form), read, not imported.
+`basis` (MF-55); the issue numbering follows `.claude/skills/requirements-engineer/scripts/syr/syr/issues.py` (`next_free`, the row form), read, not imported.
 """
 import copy
 import re

@@ -1,6 +1,6 @@
 """Shared helpers: the exit statuses of ADA.R16, the stops, deterministic YAML and JSON, hashes, text helpers.
 
-Provenance: the conventions of `.claude/skills/syr/scripts/syr/syr/common.py` (exit statuses as constants, `Stop` with its code,
+Provenance: the conventions of `.claude/skills/requirements-engineer/scripts/syr/syr/common.py` (exit statuses as constants, `Stop` with its code,
 deterministic YAML with keys in the order given and no line folding), written for this package; no code of the trial.
 """
 import hashlib
