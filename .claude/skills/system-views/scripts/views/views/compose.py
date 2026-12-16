@@ -115,6 +115,7 @@ def compose(project, out=None, upto=None):
         "contextChildren": m.children[G.CTX],
         "areas": next(({"items": ly["items"], "sections": ly.get("sections", [])}
                        for _, ly in layers if ly.get("layer") == 2), None),
+        "requirements": next(({"items": ly["items"]} for _, ly in layers if ly.get("layer") == 3), None),
     }
     css = (ASSETS / "views.css").read_text(encoding="utf-8")
     js = (ASSETS / "views.js").read_text(encoding="utf-8")

@@ -129,3 +129,28 @@ def test_layer2_dangling_basis_fails(project):
     assert cli.main(["layer", "areas", "--project", str(project)]) == 0
     out, _, errors = C.compose(project)
     assert out is None and any("NOSUCH" in e for e in errors)
+
+
+def test_layer3_rows_anchor_to_their_areas(project):
+    build(project)
+    assert cli.main(["layer", "areas", "--project", str(project)]) == 0
+    assert cli.main(["layer", "requirements", "--project", str(project)]) == 0
+    ly = json.loads(L.layer_path(project, "requirements").read_text())
+    by = {i["id"]: i for i in ly["items"]}
+    assert by["RQ0001"]["anchors"] == ["host-link"] and by["RQ0001"]["name"] == "DUT-HST-01"
+    assert by["RQ0003"]["anchors"] == [] and by["RQ0003"]["area"] == "none"
+    assert by["PA0001"]["kind"] == "parameter" and by["IS0001"]["anchors"] == ["clocking"]
+    assert len(ly["built_from"]) == 5
+    out, _, errors = C.compose(project)
+    assert not errors and '"DUT-CLK-01"' in out.read_text()
+    assert cli.main(["check", "--project", str(project)]) == 0
+
+
+def test_layer3_row_on_unknown_area_fails(project):
+    build(project)
+    assert cli.main(["layer", "areas", "--project", str(project)]) == 0
+    cfg = project / "syr/config.yaml"
+    cfg.write_text(cfg.read_text().replace("    clocking: syr/graph/clocking.yaml", "    timing: syr/graph/clocking.yaml"))
+    assert cli.main(["layer", "requirements", "--project", str(project)]) == 0
+    out, _, errors = C.compose(project)
+    assert out is None and any("timing" in e for e in errors)

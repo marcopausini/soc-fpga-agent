@@ -1,3 +1,10 @@
 # Configuration of the made-up fixture project of the system views; no project content.
 tree: syr/context/product-tree.yaml
 areas: syr/areas/areas.yaml
+graph:
+  areas:
+    host-link: syr/graph/host-link.yaml
+    clocking: syr/graph/clocking.yaml
+    none: syr/graph/none.yaml
+  parameters: syr/graph/parameters.yaml
+  issues: syr/graph/issues.yaml

@@ -1,0 +1,6 @@
+header: {level: system, status: draft, area: {id: none, name: none}}
+rows:
+- id: RQ0003
+  sid: DUT-LAT-01
+  text: The DUT shall answer within a bounded time.
+  source: [{section: '9.3', exact: The DUT shall answer within a bounded time., prefix: '', suffix: '', role: requirement-table-row}]

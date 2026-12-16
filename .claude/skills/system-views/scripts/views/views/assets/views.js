@@ -10,6 +10,7 @@
   const hidden = new Set();
   const A = D.areas, AI = A ? Object.fromEntries(A.items.map(a => [a.id, a])) : {};
   let litArea = null;
+  const R = D.requirements ? D.requirements.items : null, RI = R ? Object.fromEntries(R.map(r => [r.id, r])) : {};
   const thumbMaps = {};
 
   const el = (tag, attrs = {}, parent = null, text = null) => {
@@ -515,7 +516,9 @@
   function isInside(x, c) { for (let p = parentOf(x); p; p = parentOf(p)) if (p === c) return true; return false; }
   function wirePanel() {
     panel.querySelectorAll("[data-go]").forEach(a => a.onclick = () => { const id = a.dataset.go; if (I[id].kind === "interface") { select(id); showEdgeView(id); } else navigate(id); });
-    panel.querySelectorAll("[data-area]").forEach(a => a.onclick = () => selectArea(a.dataset.area));
+    panel.querySelectorAll("[data-area]").forEach(a => a.onclick = () => { if (litArea === a.dataset.area) areaPanel(); else selectArea(a.dataset.area); });
+    panel.querySelectorAll("[data-req]").forEach(a => a.onclick = () => reqPanel(a.dataset.req));
+    panel.querySelectorAll("[data-list]").forEach(a => a.onclick = () => listPanel(a.dataset.list));
     panel.querySelectorAll("[data-view]").forEach(a => a.onclick = () => { const id = a.dataset.view; goView(id, () => select(sel, true)); });
   }
   function showEdgeView(id) {
@@ -560,6 +563,7 @@
     const shown = a.anchors.filter(visibleOf).length;
     let html = `<div class="kind"><span class="chip area">functional area</span></div><h2>${esc(a.name)}</h2><span class="idl">${esc(a.id)}</span>`;
     html += `<p class="lead" style="margin-top:8px">${esc(a.subject)}</p>`;
+    html += reqHtml(id);
     html += `<h3>Basis in the product tree (${a.anchors.length})</h3><p class="lead">${shown} of ${a.anchors.length} shown in this view; the others are inside a block or in another view.</p><ul class="parts-list">` + a.anchors.map(x => `<li>${link(x)}</li>`).join("") + `</ul>`;
     html += `<h3>Sections of the source (${secs.length})</h3><ul class="secs">` + secs.map(s => `<li><b>§${esc(s.section)}</b>${s.note ? ` <span class="other">${esc(s.note)}</span>` : ""}</li>`).join("") + `</ul>`;
     if (notes.length) html += `<h3>Named in the note of another section (${notes.length})</h3><ul class="secs">` + notes.map(s => `<li><b>§${esc(s.section)}</b> <span class="other">${esc(s.area)} · ${esc(s.note)}</span></li>`).join("") + `</ul>`;
@@ -573,11 +577,60 @@
     box.innerHTML = `<p class="caps">Functional areas (${A.items.length})</p>`;
     A.items.forEach(a => {
       const r = h("div", { className: "row" }); r.dataset.area = a.id;
-      r.append(h("span", { className: "nm", textContent: a.name, title: a.subject }), h("span", { className: "k", textContent: "§" + count(a.id) }));
+      const k = (R ? reqsOf(a.id).length + " req · " : "") + "§" + count(a.id);
+      r.append(h("span", { className: "nm", textContent: a.name, title: a.subject }), h("span", { className: "k", textContent: k }));
       r.onclick = () => selectArea(a.id);
       box.appendChild(r);
     });
+    if (R) [["none", "No area", reqsOf("none").length + " req"], ["parameters", "Parameters", R.filter(r => r.kind === "parameter").length + ""]].forEach(([key, nm, k]) => {
+      const r = h("div", { className: "row extra" }); r.dataset.list = key;
+      r.append(h("span", { className: "nm", textContent: nm }), h("span", { className: "k", textContent: k }));
+      r.onclick = () => listPanel(key);
+      box.appendChild(r);
+    });
     box.appendChild(h("p", { className: "lead", textContent: `${none} of ${A.sections.length} sections in no area` }));
+  }
+  // ------------------------------------------------------------ layer 3: stated requirements
+  function reqsOf(area, kind = "requirement") { return R ? R.filter(r => r.kind === kind && r.area === area) : []; }
+  const clip = (t, n) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
+  const reqLi = r => `<li><span class="lnk" data-req="${esc(r.id)}">${esc(r.name)}</span> <span class="other">${esc(clip(r.text || r.value || "", 120))}</span></li>`;
+  function reqHtml(area) {
+    if (!R) return "";
+    const rs = reqsOf(area), is = reqsOf(area, "issue-item");
+    let html = `<h3>Stated requirements (${rs.length})</h3>` + (rs.length ? `<ul class="reqs">${rs.map(reqLi).join("")}</ul>` : `<p class="empty">No stated requirement is placed in this area.</p>`);
+    if (is.length) html += `<h3>Issue items (${is.length})</h3><ul class="reqs">${is.map(reqLi).join("")}</ul>`;
+    return html;
+  }
+  function clearLit() { if (litArea) { litArea = null; applyLit(); markAreaRows(); } sel = null; markSelection(); }
+  function listPanel(key) {
+    clearLit();
+    document.querySelectorAll("#areas .row").forEach(r => r.classList.toggle("sel", r.dataset.list === key));
+    let html;
+    if (key === "parameters") {
+      const ps = R.filter(r => r.kind === "parameter");
+      html = `<div class="kind"><span class="chip req">parameters</span></div><h2>Parameters (${ps.length})</h2><p class="lead">The rows of the parameters index of the source, as imported; no area is given to a parameter.</p><ul class="reqs">` +
+        ps.map(p => `<li><span class="lnk" data-req="${esc(p.id)}">${esc(p.name)}</span> <span class="other">${esc(clip([p.value, p.unit].filter(x => x && x !== "—").join(" "), 80))}</span></li>`).join("") + `</ul>`;
+    } else {
+      html = `<div class="kind"><span class="chip req">no area</span></div><h2>Rows in no functional area</h2><p class="lead">Stated requirements and issue items that the import gate placed in no area.</p>` + reqHtml("none");
+    }
+    panel.innerHTML = html; panel.scrollTop = 0; wirePanel();
+  }
+  function reqPanel(id) {
+    const r = RI[id], doc = Object.values(D.meta.documents || {}).find(d => d.form === "html");
+    const kn = { requirement: "stated requirement", parameter: "parameter", "issue-item": "issue item" }[r.kind];
+    const where = r.area ? (r.area === "none" ? `<span class="lnk" data-list="none">no area</span>` : `<span class="lnk" data-area="${esc(r.area)}">${esc((AI[r.area] || {}).name || r.area)}</span>`) : `<span class="lnk" data-list="parameters">parameters</span>`;
+    let html = `<div class="kind"><span class="chip req">${kn}</span></div><h2>${esc(r.name)}</h2><span class="idl">${esc(r.id)}</span>`;
+    html += `<dl class="kv" style="margin-top:10px"><dt>In</dt><dd>${where}</dd>`;
+    for (const [k, lab] of [["value", "Value"], ["unit", "Unit"], ["apply", "Apply mechanism"], ["notes", "Notes"], ["source_cell", "Source cell"], ["subtype", "Subtype"], ["mark", "Mark"]])
+      if (r[k]) html += `<dt>${lab}</dt><dd>${esc(r[k])}</dd>`;
+    html += `</dl>`;
+    if (r.text) {
+      const sec = (r.sections || []).map(x => "§" + x).join(", ");
+      const href = doc ? `${D.meta.srcBase}${doc.file}#:~:text=${encodeURIComponent(r.text.slice(0, 80))}` : null;
+      const w = `${doc ? esc(doc.file.split("/").pop()) + " · " : ""}${esc(sec)}`;
+      html += `<h3>${r.kind === "requirement" ? "Requirement, as stated" : "Source"}</h3><div class="src"><q>${esc(r.text)}</q><span class="where">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${w}</a>` : w}</span></div>`;
+    } else if ((r.sections || []).length) html += `<h3>Source</h3><p>${r.sections.map(x => "§" + esc(x)).join(", ")}</p>`;
+    panel.innerHTML = html; panel.scrollTop = 0; wirePanel();
   }
   function overviewHtml() {
     const c = D.meta.counts;
@@ -604,5 +657,5 @@
   buildTree(); buildAreas(); buildCats(); buildPresets(); buildLegend();
   render(D.root); setVB(viewFit(D.root));
   select(null);
-  window.__views = { zoomIn, zoomOut, goView, navigate, select, selectArea, get lit() { return litArea; }, get cur() { return cur; }, get busy() { return busy; }, get sel() { return sel; } };
+  window.__views = { zoomIn, zoomOut, goView, navigate, select, selectArea, reqPanel, listPanel, get lit() { return litArea; }, get cur() { return cur; }, get busy() { return busy; }, get sel() { return sel; } };
 })();

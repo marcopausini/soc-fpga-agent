@@ -1,0 +1,6 @@
+header: {level: system, status: draft, area: {id: clocking, name: Clocking}}
+rows:
+- id: RQ0002
+  sid: DUT-CLK-01
+  text: The DUT shall lock to the reference clock.
+  source: [{section: '9.2', exact: The DUT shall lock to the reference clock., prefix: '', suffix: '', role: requirement-table-row}]
