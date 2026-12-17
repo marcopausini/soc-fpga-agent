@@ -24,9 +24,10 @@ Run only an activity whose state here is Ready, on the thread the project author
 3. **Done.** An activity is done when the spec's done criteria hold; a full-looking output or a spent budget is not done.
 4. **Top-down.** The requirements of `SYR` lead; the earlier architecture of the project only offers candidates (spec §3). Never write a requirement from an earlier design.
 5. **Sensors.** Run the activity's checks after each change of a product; a failure is fixed, or held by an issue that names it. An LLM reading is a hint: show its differences to the project authority, never act on it alone.
-6. **Nothing guessed.** What the inputs leave open becomes a question, then an issue in the project's issues list (`syr/issues.md`, next free number); an open issue does not stop the run.
-7. **Run log.** Keep `runs/RUN-<nnn>-<activity>-<thread>/log.md` in the project workdesk (for SFU `../soc-fpga-sfu-workdesk`); `<nnn>` is one more than the highest run number in `runs/`. Products go in the project repository (for SFU `../soc-fpga-sfu/arch/`), never here (this repository is public).
-8. **Commits.** One commit per checkpoint, subject `[SYA] <activity> <thread>: <what>`, on `main` of the project repository and of the project workdesk unless the architect says otherwise.
+6. **Nothing guessed.** What the inputs leave open becomes a question, then an issue in the project's issues list (`syr/issues.md`, next free number); an open issue does not stop the run. A change of the thread's scope (a requirement, function or element in or out) is asked, never inferred from another answer.
+7. **Rulings first.** Before drafting, look up the project authority's rulings on the thread's modules and functions in the knowledge base (`knowledge-base` skill); a ruling found there counts as an answer and is cited in the log.
+8. **Run log.** Keep `runs/RUN-<nnn>-<activity>-<thread>/log.md` in the project workdesk (for SFU `../soc-fpga-sfu-workdesk`); `<nnn>` is one more than the highest run number in `runs/`. Products go in the project repository (for SFU `../soc-fpga-sfu/arch/`), never here (this repository is public).
+9. **Commits.** One commit per checkpoint, subject `[SYA] <activity> <thread>: <what>`, on `main` of the project repository and of the project workdesk unless the architect says otherwise.
 
 ## Tools
 
@@ -34,6 +35,7 @@ Run only an activity whose state here is Ready, on the thread the project author
 
 ```
 cd <skill>/scripts
+uv run req_texts.py <project> --thread <thread> | <id> ...      # requirement texts, every nested list walked
 uv run check_recovery.py <project> arch/recovery/<thread>.yaml   # spec §7, recovery list
 uv run check_recovery.py --selftest                              # each rule fails on a seeded bad input
 uv run check_structure.py <project> <thread>                     # spec §7, structure and allocation (arch/model/<thread>.yaml)

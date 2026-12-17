@@ -55,7 +55,7 @@ scenarios:
 ```
 
 4. **Flows.** One scenario at a time, nominal path first, then the branches where a step can fail. Lifelines and methods come from `arch/model/<thread>.yaml`; a step that needs a missing method adds it there, marked in the log for the gate (spec §5 rule 1). A value no source states (deadline, awaited state) is a TBD held by an issue (rule 3). Sensor after each scenario: `check_scenarios.py`, then `check_structure.py` if the model changed.
-5. **Independent reading.** Give a subagent (`aeo-judgement`) the requirements of two scenarios taken at random (seed in the log) and the structure model, not the flows. It writes the step list it expects. Each difference from your flows: fix it or keep it, with the reason, in the log.
+5. **Independent reading.** Give a subagent (`aeo-judgement`) the requirements of two scenarios taken at random (seed in the log) and the structure model, not the flows. It writes the step list it expects, from the requirement texts of `req_texts.py`. Each difference from your flows: fix it or keep it, with the reason, in the log.
 6. **Scenario gate.** Generate the diagrams (`sequence_views.py`), render them with the `plantuml` skill, show them in chat one scenario per unit with its open TBDs, and the methods added since activity 2. Record the answers verbatim, apply them, run the checks again. The approved flows are what the software team receives.
 
 ## Run log

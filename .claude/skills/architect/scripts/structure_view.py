@@ -5,6 +5,7 @@
 """Generate the structure view of a thread (spec process.md §4) as PlantUML, from arch/model/<thread>.yaml.
 
 Usage: uv run structure_view.py <project> <thread>   # writes arch/views/<thread>-structure.puml
+Interfaces are labelled by id (their items are in the model); method notes one per line.
 Render it with the plantuml skill of aeo-agent. Never edit the .puml by hand.
 """
 import re
@@ -36,7 +37,7 @@ def main(argv: list[str]) -> int:
             p = els[p]["parent"]
         groups.setdefault(p, []).append(i)
     out = ["@startuml", f"title Structure view, thread {thread} (generated from arch/model/{thread}.yaml)",
-           "skinparam componentStyle rectangle", "left to right direction"]
+           "skinparam componentStyle rectangle"]
     used_tree: set[str] = set()
     for g, members in groups.items():
         name = tree.get(g, {}).get("name", g)
@@ -52,11 +53,10 @@ def main(argv: list[str]) -> int:
             if x not in els and x not in groups and x not in used_tree:
                 used_tree.add(x)
                 out.insert(4, f'node "{tree.get(x, {}).get("name", x)}" as {alias(x)}')
-        label = ", ".join(f["items"][:3]) + (" …" if len(f["items"]) > 3 else "")
-        out.append(f"{alias(a)} -- {alias(b)} : {label}")
+        out.append(f'{alias(a)} -- {alias(b)} : {f["id"]}')
     for i, ms in methods.items():
         if i in els:
-            out.append(f'note bottom of {alias(i)}\n  ' + "\\n".join(sorted(ms)) + "\nend note")
+            out.append(f"note bottom of {alias(i)}\n" + "\n".join(f"  {x}" for x in sorted(ms)) + "\nend note")
     out.append("@enduml")
     dst = project / f"arch/views/{thread}-structure.puml"
     dst.parent.mkdir(parents=True, exist_ok=True)
