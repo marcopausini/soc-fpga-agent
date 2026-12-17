@@ -35,6 +35,16 @@ def requirement_ids(project: Path) -> set[str]:
     return ids
 
 
+def has_bool(v) -> bool:
+    if isinstance(v, bool):
+        return True
+    if isinstance(v, dict):
+        return any(has_bool(x) for x in v.values())
+    if isinstance(v, list):
+        return any(has_bool(x) for x in v)
+    return False
+
+
 def file_status(text: str) -> str:
     m = re.search(r"^status:\s*([a-z_]+)", "\n".join(text.splitlines()[:20]), re.M)
     return m.group(1) if m else ""
@@ -70,8 +80,13 @@ def check(project: Path, recovery: Path) -> list[str]:
         if c.get("scope") not in SCOPES:
             fails.append(f"{cid}: scope '{c.get('scope')}' not in {sorted(SCOPES)}")
         if kind == "decision" and isinstance(c.get("content"), dict):
-            if len(c["content"].get("options") or []) < 2:
+            n = len(c["content"].get("options") or [])
+            if n < 2:
                 fails.append(f"{cid}: decision with fewer than 2 options")
+            if n > 4:
+                fails.append(f"{cid}: decision with more than 4 options (split option?)")
+        if isinstance(c.get("content"), dict) and has_bool(c["content"]):
+            fails.append(f"{cid}: content holds a boolean (unquoted yes/no?)")
         out = c.get("outcome")
         if out not in OUTCOMES:
             fails.append(f"{cid}: outcome '{out}' not in {sorted(OUTCOMES)}")
@@ -125,6 +140,8 @@ def selftest() -> int:
             "lacks": lambda c: c[0]["content"].pop("rationale"),
             "fewer than 2 options": lambda c: c[0]["content"].update(options=["a"]),
             "scope": lambda c: c[0].update(scope="all"),
+            "more than 4 options": lambda c: c[0]["content"].update(options=["a", "b", "c", "d", "e"]),
+            "boolean": lambda c: c[0]["content"].update(options=["a", True]),
             "outcome": lambda c: c[0].update(outcome="maybe"),
             "taken without": lambda c: c[0].pop("requirements"),
             "not in syr/graph": lambda c: c[0].update(requirements=["ZZZZZZ"]),
