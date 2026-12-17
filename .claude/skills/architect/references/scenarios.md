@@ -46,6 +46,7 @@ scenarios:
     call: <method id of the `to` element>   # or one of:
     # message: <text>   only to or from an external system or a device
     # reply: <text>
+    # invoke: OS-<nn>   another scenario of the list, a subfunction (provisional, RUN-017; `from` only)
     # wait: {condition: <awaited state>, deadline: <value with its source> | issue: ISS-<n>}
     args: {<name>: <value>}
     traces: [<requirement ids or ISS-n>]

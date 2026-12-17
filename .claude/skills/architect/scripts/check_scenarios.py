@@ -18,7 +18,7 @@ from pathlib import Path
 import yaml
 
 REG = re.compile(r"\b(register|REG_[A-Z0-9_]+|0x[0-9A-Fa-f]+)\b", re.I)
-KINDS = {"call", "message", "wait", "reply"}
+KINDS = {"call", "message", "wait", "reply", "invoke"}
 
 
 def graph_ids(project: Path) -> set[str]:
@@ -58,6 +58,7 @@ def check(project: Path, thread: str) -> list[str]:
                 F.append(f"{owner}: {x} not in syr/graph")
 
     seen: set[str] = set()
+    sids = {x.get("id") for x in s.get("scenarios") or []}
     for sc in s.get("scenarios") or []:
         sid = sc.get("id", "?")
         if sid in seen:
@@ -82,7 +83,7 @@ def check(project: Path, thread: str) -> list[str]:
                     F.append(f"{o}: needs one of {sorted(KINDS)}")
                     continue
                 a, b = st.get("from"), st.get("to")
-                for x in (a, b) if kind != "wait" else (a,):
+                for x in (a, b) if kind not in ("wait", "invoke") else (a,):
                     if x not in lifelines:
                         F.append(f"{o}: {x} not a lifeline")
                 if kind == "call":
@@ -93,6 +94,8 @@ def check(project: Path, thread: str) -> list[str]:
                         F.append(f"{o}: call {st['call']} is not a method of {b}")
                 if kind == "message" and not (passive(a) or passive(b)):
                     F.append(f"{o}: message between two software or PL elements: use a declared method")
+                if kind == "invoke" and (st["invoke"] not in sids or st["invoke"] == sid):
+                    F.append(f"{o}: invoke {st['invoke']} not another scenario of the thread")
                 if kind == "wait":
                     w = st["wait"] or {}
                     if not w.get("condition"):
@@ -149,6 +152,7 @@ def selftest() -> int:
             "use a declared method": lambda g: S(g)["steps"][1].update(message="poke"),
             "without a condition": lambda g: S(g)["steps"][2]["wait"].pop("condition"),
             "deadline or a TBD": lambda g: S(g)["steps"][2]["wait"].pop("issue"),
+            "not another scenario": lambda g: S(g)["steps"].append({"from": "app", "invoke": "OS-99", "traces": ["AAAAAA"]}),
             "names a register": lambda g: S(g)["steps"][0].update(message="write register ENABLE"),
             "not in syr/issues.md": lambda g: S(g)["steps"][2].update(traces=["ISS-99"]),
             "alt 1: no condition": lambda g: S(g)["steps"][1]["alt"][0].pop("when"),

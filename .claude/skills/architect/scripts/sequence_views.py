@@ -27,6 +27,9 @@ def params(st: dict) -> str:
     return f"({p})"
 
 
+NAMES: dict[str, str] = {}
+
+
 def steps(lines: list[str], ss, depth: int = 0) -> None:
     for st in ss or []:
         tr = ", ".join(st.get("traces") or [])
@@ -36,6 +39,8 @@ def steps(lines: list[str], ss, depth: int = 0) -> None:
             lines.append(f'{a(st["from"])} -> {a(st["to"])} : {st["message"]}  [{tr}]')
         elif "reply" in st:
             lines.append(f'{a(st["from"])} --> {a(st["to"])} : {st["reply"]}  [{tr}]')
+        elif "invoke" in st:
+            lines.append(f'ref over {a(st["from"])} : {st["invoke"]} {NAMES.get(st["invoke"], "")}{params(st)}  [{tr}]')
         elif "wait" in st:
             w = st["wait"]
             dl = w.get("deadline") or f'TBD {w.get("issue", "")}'
@@ -55,6 +60,7 @@ def main(argv: list[str]) -> int:
     m = yaml.safe_load((project / f"arch/model/{thread}.yaml").read_text())
     tree = {x["id"]: x for x in yaml.safe_load((project / "syr/context/product-tree.yaml").read_text())["items"]}
     els = {e["id"]: e for e in m.get("elements") or []}
+    NAMES.update({x["id"]: x["name"] for x in s.get("scenarios") or []})
     out_dir = project / "arch/views"
     out_dir.mkdir(parents=True, exist_ok=True)
     for sc in s.get("scenarios") or []:
