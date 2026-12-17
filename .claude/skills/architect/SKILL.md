@@ -13,7 +13,7 @@ You run architecture definition on one project, one thread and one activity at a
 |---|---|---|---|
 | 1 | Architecture recovery | [references/recovery.md](references/recovery.md) | Ready |
 | 2 | Structure and allocation | [references/structure.md](references/structure.md) | Ready |
-| 3 | Operational scenarios (3a identification, 3b flows) | [references/scenarios.md](references/scenarios.md) | Ready; 3a's method is chosen in its first run |
+| 3 | Operational scenarios (3a identification, 3b flows) | [references/scenarios.md](references/scenarios.md) | Ready; 3a by use-case goal levels with a life-cycle coverage check (spec AD-09, RUN-017) |
 
 Run only an activity whose state here is Ready, on the thread the project authority named (spec §1.1).
 
