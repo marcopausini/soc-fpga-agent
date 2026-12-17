@@ -7,3 +7,9 @@ rows:
   apply: Direct
   source_cell: §2
   source: [{section: '9.1', exact: The DUT shall accept commands from the host., prefix: '', suffix: '', role: requirement-table-row}]
+  subrequirements:
+  - {id: SB0001, when: When the link is up, subrequirements: [{id: SB0002, text: accept commands}]}
+  reworded_subrequirements:
+  - {id: RW0001, text: The DUT shall answer each command., issue: ISS-1, source: [{section: '9.1', exact: answer}]}
+  not_requirement:
+  - {exact: from the host, why: an external system}

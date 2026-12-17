@@ -116,6 +116,8 @@ def compose(project, out=None, upto=None):
         "areas": next(({"items": ly["items"], "sections": ly.get("sections", [])}
                        for _, ly in layers if ly.get("layer") == 2), None),
         "requirements": next(({"items": ly["items"]} for _, ly in layers if ly.get("layer") == 3), None),
+        "subreqs": next(({"items": ly["items"], "not_requirement": ly.get("not_requirement", []),
+                          "issues": ly.get("issues", {})} for _, ly in layers if ly.get("layer") == 4), None),
     }
     css = (ASSETS / "views.css").read_text(encoding="utf-8")
     js = (ASSETS / "views.js").read_text(encoding="utf-8")

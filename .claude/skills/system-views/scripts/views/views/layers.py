@@ -138,8 +138,73 @@ def requirements_layer(project):
     }
 
 
+def _walk(nodes, parent):
+    for n in nodes or []:
+        yield n, parent
+        yield from _walk(n.get("subrequirements"), n.get("id"))
+
+
+def _issue_rows(project, rel):
+    """{ISS-n: question text} from the Markdown table of the issues list (first two columns)."""
+    out = {}
+    path = Path(project) / rel
+    for line in path.read_text(encoding="utf-8").splitlines() if path.is_file() else []:
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if len(cells) > 1 and cells[0].startswith("ISS-"):
+            out[cells[0]] = cells[1]
+    return out
+
+
+def subrequirements_layer(project):
+    """Layer 4: the subrequirements of each stated requirement (verbatim and reworded, nested as the graph holds
+    them), each anchored to its row; the passages of a row that are not requirement statements; the issues that
+    flag a reworded subrequirement, as the issues list states them."""
+    project = Path(project)
+    cfg = config(project)
+    g = cfg.get("graph") or {}
+    if not g.get("areas"):
+        raise Stop("syr/config.yaml names no `graph.areas`")
+    built, items, notreq, flagged = {}, [], [], set()
+    for area, rel in g["areas"].items():
+        built[rel] = revision(project, rel)
+        for r in _yaml(project, rel).get("rows") or []:
+            row = r["id"]
+            for n, parent in _walk(r.get("subrequirements"), row):
+                items.append({"id": n["id"], "kind": "subrequirement", "name": r.get("sid", row), "anchors": [row],
+                              "parent": parent, "when": n.get("when", ""), "text": n.get("text", ""),
+                              "note": n.get("note", "")})
+                for w in n.get("reworded_subrequirements") or []:
+                    r.setdefault("reworded_subrequirements", []).append(w)
+            for w in r.get("reworded_subrequirements") or []:
+                flagged.add(w.get("issue", ""))
+                items.append({"id": w["id"], "kind": "reworded-subrequirement", "name": r.get("sid", row),
+                              "anchors": [row], "parent": row, "text": w.get("text", ""), "issue": w.get("issue", ""),
+                              "quotes": [{"section": str(q.get("section", "")), "exact": q.get("exact", "")}
+                                         for q in w.get("source") or []]})
+            for x in r.get("not_requirement") or []:
+                notreq.append({"row": row, "exact": x.get("exact", ""), "why": x.get("why", "")})
+    issues = {}
+    for f in (cfg.get("issues") or {}).get("files") or []:
+        if f.get("path") == (cfg.get("issues") or {}).get("new"):
+            built[f["path"]] = revision(project, f["path"])
+            rows = _issue_rows(project, f["path"])
+            issues = {k: rows[k] for k in sorted(flagged) if k in rows}
+    return {
+        "layer": 4,
+        "name": "Subrequirements",
+        "process": "SYR",
+        "activity": "Statement decomposition and requirement assessment",
+        "built_from": built,
+        "views": [{"id": "row-subrequirements", "name": "Subrequirements of each stated requirement"}],
+        "items": items,
+        "not_requirement": notreq,
+        "issues": issues,
+    }
+
+
 BUILDERS = {"context": (1, "system-context", context_layer), "areas": (2, "functional-areas", areas_layer),
-            "requirements": (3, "stated-requirements", requirements_layer)}
+            "requirements": (3, "stated-requirements", requirements_layer),
+            "subrequirements": (4, "subrequirements", subrequirements_layer)}
 
 
 def layer_path(project, key):

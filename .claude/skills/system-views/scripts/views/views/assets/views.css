@@ -235,3 +235,7 @@ ul.reqs { list-style: none; padding: 0; margin: 6px 0 0; font-size: 13px; }
 ul.reqs li { padding: 3px 0; border-bottom: 1px solid var(--rule); }
 ul.reqs .other { display: block; color: var(--faint); font-size: 12px; }
 #areas .row.extra { color: var(--faint); }
+ul.subs { margin: 6px 0 0 0; padding-left: 16px; font-size: 13px; }
+ul.subs li { margin: 3px 0; }
+ul.subs .other { display: block; color: var(--faint); font-size: 12px; }
+ul.subs.rw li { border-left: 3px solid var(--hi); padding-left: 6px; list-style: none; }

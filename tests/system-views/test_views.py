@@ -154,3 +154,17 @@ def test_layer3_row_on_unknown_area_fails(project):
     assert cli.main(["layer", "requirements", "--project", str(project)]) == 0
     out, _, errors = C.compose(project)
     assert out is None and any("timing" in e for e in errors)
+
+
+def test_layer4_subrequirements_nest_under_their_row(project):
+    build(project)
+    for k in ("areas", "requirements", "subrequirements"):
+        assert cli.main(["layer", k, "--project", str(project)]) == 0
+    ly = json.loads(L.layer_path(project, "subrequirements").read_text())
+    by = {i["id"]: i for i in ly["items"]}
+    assert by["SB0002"]["parent"] == "SB0001" and by["SB0002"]["anchors"] == ["RQ0001"]
+    assert by["RW0001"]["kind"] == "reworded-subrequirement" and by["RW0001"]["issue"] == "ISS-1"
+    assert ly["not_requirement"] == [{"row": "RQ0001", "exact": "from the host", "why": "an external system"}]
+    out, _, errors = C.compose(project)
+    assert not errors and "SB0002" in out.read_text()
+    assert cli.main(["check", "--project", str(project)]) == 0

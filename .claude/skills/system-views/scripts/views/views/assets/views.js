@@ -11,6 +11,7 @@
   const A = D.areas, AI = A ? Object.fromEntries(A.items.map(a => [a.id, a])) : {};
   let litArea = null;
   const R = D.requirements ? D.requirements.items : null, RI = R ? Object.fromEntries(R.map(r => [r.id, r])) : {};
+  const S = D.subreqs;
   const thumbMaps = {};
 
   const el = (tag, attrs = {}, parent = null, text = null) => {
@@ -615,6 +616,21 @@
     }
     panel.innerHTML = html; panel.scrollTop = 0; wirePanel();
   }
+  // ------------------------------------------------------------ layer 4: subrequirements
+  function subHtml(row) {
+    if (!S) return "";
+    const kids = p => S.items.filter(x => x.kind === "subrequirement" && x.parent === p);
+    const tree = p => { const k = kids(p); return k.length ? `<ul class="subs">${k.map(x => `<li>${x.when ? `<b>${esc(x.when)}</b> ` : ""}${esc(x.text)}${x.note ? ` <span class="other">${esc(x.note)}</span>` : ""}<span class="idl"> ${esc(x.id)}</span>${tree(x.id)}</li>`).join("")}</ul>` : ""; };
+    const n = S.items.filter(x => x.kind === "subrequirement" && x.anchors[0] === row).length;
+    const rw = S.items.filter(x => x.kind === "reworded-subrequirement" && x.anchors[0] === row);
+    const nr = S.not_requirement.filter(x => x.row === row);
+    let html = n ? `<h3>Subrequirements (${n}, verbatim)</h3>${tree(row)}` : (RI[row] && RI[row].kind === "requirement" ? `<h3>Subrequirements</h3><p class="empty">Singular: kept whole.</p>` : "");
+    if (rw.length) html += `<h3>Reworded subrequirements (${rw.length}, written by the run, open issue)</h3><ul class="subs rw">` + rw.map(x => `<li>${esc(x.text)} <span class="chip req" title="${esc(S.issues[x.issue] || "")}">${esc(x.issue)}</span><span class="other">${x.quotes.map(q => `§${esc(q.section)} “${esc(q.exact)}”`).join(" · ")}</span></li>`).join("") + `</ul>`;
+    const iss = [...new Set(rw.map(x => x.issue))].filter(i => S.issues[i]);
+    if (iss.length) html += iss.map(i => `<div class="note"><span class="caps">${esc(i)}</span>${esc(S.issues[i])}</div>`).join("");
+    if (nr.length) html += `<h3>Not a requirement statement (${nr.length})</h3><ul class="subs">` + nr.map(x => `<li>“${esc(x.exact)}” <span class="other">${esc(x.why)}</span></li>`).join("") + `</ul>`;
+    return html;
+  }
   function reqPanel(id) {
     const r = RI[id], doc = Object.values(D.meta.documents || {}).find(d => d.form === "html");
     const kn = { requirement: "stated requirement", parameter: "parameter", "issue-item": "issue item" }[r.kind];
@@ -630,6 +646,7 @@
       const w = `${doc ? esc(doc.file.split("/").pop()) + " · " : ""}${esc(sec)}`;
       html += `<h3>${r.kind === "requirement" ? "Requirement, as stated" : "Source"}</h3><div class="src"><q>${esc(r.text)}</q><span class="where">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${w}</a>` : w}</span></div>`;
     } else if ((r.sections || []).length) html += `<h3>Source</h3><p>${r.sections.map(x => "§" + esc(x)).join(", ")}</p>`;
+    html += subHtml(id);
     panel.innerHTML = html; panel.scrollTop = 0; wirePanel();
   }
   function overviewHtml() {
