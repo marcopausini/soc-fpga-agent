@@ -25,6 +25,7 @@ KINDS = {
 }
 OUTCOMES = {"taken", "excluded", "contradicted"}
 SCOPES = {"skeleton", "thread"}
+LEVELS = {"system", "pl", "ps"}
 OLD = "reference/existing-architecture"
 
 
@@ -87,6 +88,8 @@ def check(project: Path, recovery: Path) -> list[str]:
                 fails.append(f"{cid}: decision with more than 4 options (split option?)")
         if isinstance(c.get("content"), dict) and has_bool(c["content"]):
             fails.append(f"{cid}: content holds a boolean (unquoted yes/no?)")
+        if c.get("level") not in LEVELS:
+            fails.append(f"{cid}: level '{c.get('level')}' not in {sorted(LEVELS)}")
         out = c.get("outcome")
         if out not in OUTCOMES:
             fails.append(f"{cid}: outcome '{out}' not in {sorted(OUTCOMES)}")
@@ -131,7 +134,7 @@ def selftest() -> int:
         (p / OLD / "adr/ok.md").write_text("---\nstatus: accepted\n---\n# OK\nINV-01 text\n")
         (p / OLD / "adr/old.md").write_text("---\nstatus: withdrawn\n---\n# Old\n")
         good = {"thread": {"name": "t", "scope": "s", "requirements": ["AAAAAA"]},
-                "candidates": [{"id": "RC-001", "kind": "decision", "scope": "thread",
+                "candidates": [{"id": "RC-001", "kind": "decision", "scope": "thread", "level": "system",
                                 "content": {"question": "q", "options": ["a", "b"], "choice": "a", "rationale": "r"},
                                 "anchors": ["adr/ok.md#INV-01"], "outcome": "taken", "requirements": ["BBBBBB"]}]}
         seeds = {
@@ -140,6 +143,7 @@ def selftest() -> int:
             "lacks": lambda c: c[0]["content"].pop("rationale"),
             "fewer than 2 options": lambda c: c[0]["content"].update(options=["a"]),
             "scope": lambda c: c[0].update(scope="all"),
+            "level": lambda c: c[0].pop("level"),
             "more than 4 options": lambda c: c[0]["content"].update(options=["a", "b", "c", "d", "e"]),
             "boolean": lambda c: c[0]["content"].update(options=["a", True]),
             "outcome": lambda c: c[0].update(outcome="maybe"),

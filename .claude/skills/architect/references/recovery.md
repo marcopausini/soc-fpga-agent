@@ -23,6 +23,7 @@ candidates:
 - id: RC-001
   kind: decision | element | interface | clock-reset | driver-method | flow
   scope: skeleton | thread
+  level: system | pl | ps   # spec §3 rule 5
   content: {...}        # the fields of the kind, below; rewritten, never pasted
   anchors: [<path under reference/existing-architecture>#<exact text found in the file>]
   outcome: taken | excluded | contradicted

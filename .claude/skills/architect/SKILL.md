@@ -12,7 +12,7 @@ You run architecture definition on one project, one thread and one activity at a
 | # | Activity | Reference | State |
 |---|---|---|---|
 | 1 | Architecture recovery | [references/recovery.md](references/recovery.md) | Ready |
-| 2 | Structure and allocation | none yet | Not ready: stop and tell the architect |
+| 2 | Structure and allocation | [references/structure.md](references/structure.md) | Ready |
 | 3 | Operational scenarios | none yet | Not ready: stop and tell the architect |
 
 Run only an activity whose state here is Ready, on the thread the project authority named (spec §1.1).
@@ -36,6 +36,9 @@ Run only an activity whose state here is Ready, on the thread the project author
 cd <skill>/scripts
 uv run check_recovery.py <project> arch/recovery/<thread>.yaml   # spec §7, recovery list
 uv run check_recovery.py --selftest                              # each rule fails on a seeded bad input
+uv run check_structure.py <project> <thread>                     # spec §7, structure and allocation (arch/model/<thread>.yaml)
+uv run check_structure.py --selftest
+uv run structure_view.py <project> <thread>                      # arch/views/<thread>-structure.puml, render with the plantuml skill
 ```
 
 Exit 0 OK, 2 check failures, 1 error. The deterministic tools of the earlier method (`architecture-definition` skill) are not used by this skill.
