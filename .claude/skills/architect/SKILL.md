@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Architect role of the SoC-FPGA methodology - run architecture definition (SYA, ISO/IEC/IEEE 15288 6.4.4) on a project with the project authority, one thread and one activity at a time - recovery, structure and allocation, operational scenarios - and check its products. Use when asked to run, resume, check or review an architecture-definition activity. Not for SYR (requirements-engineer) or the inside of a PL module (PLM).
+description: Architect role of the SoC-FPGA methodology - run architecture definition (SYA, ISO/IEC/IEEE 15288 6.4.4) on a project with the project authority, one thread and one activity at a time - recovery, structure and allocation, operational scenarios, system-element specifications - and check its products. Use when asked to run, resume, check or review an architecture-definition activity. Not for SYR (requirements-engineer) or the inside of a PL module (PLM).
 ---
 
 # Architect
@@ -14,8 +14,9 @@ The spec `../soc-fpga-engineering/architecture-definition/process.md` says what 
 | 1 | Recovery | [recovery.md](references/recovery.md) | `arch/recovery/<thread>.yaml` |
 | 2 | Structure and allocation | [structure.md](references/structure.md) | `arch/model/<thread>.yaml` |
 | 3 | Operational scenarios | [scenarios.md](references/scenarios.md) | `arch/scenarios/<thread>.yaml` |
+| 4 | System-element requirements and specification | [elements.md](references/elements.md) | `arch/modules/<module>/` |
 
-One thread (named by the project authority, spec §1.1), one activity per run, in order.
+One thread (named by the project authority, spec §1.1), one activity per run, in order; activity 4 one module per run.
 
 ## Every activity
 
@@ -59,6 +60,7 @@ Commit at each checkpoint on `main` of the project repository and the workdesk, 
 | `check_recovery.py <project> arch/recovery/<t>.yaml` | Spec §7, recovery list |
 | `check_structure.py <project> <t>` | Spec §7, structure and allocation |
 | `check_scenarios.py <project> <t>` | Spec §7, flows |
+| `check_element.py <project> <t> <module>` | Spec §7, module specification |
 | `structure_view.py <project> <t>` | `arch/views/<t>-structure.puml` |
 | `sequence_views.py <project> <t>` | `arch/views/<t>-<OS-nn>.puml`, one per scenario |
 

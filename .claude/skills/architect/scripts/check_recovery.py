@@ -2,7 +2,10 @@
 # requires-python = ">=3.10"
 # dependencies = ["pyyaml"]
 # ///
-"""Check a recovery list of architecture definition (spec process.md §3, §7).
+"""Check a recovery list of architecture definition (spec process.md §3, §6 4b, §7).
+
+An element-level list names `element:` under `thread:`; its candidates may cite the
+element requirements of arch/modules/<element>/spec.yaml.
 
 Usage:
   uv run check_recovery.py <project> <recovery.yaml>   # exit 0 OK, 2 failures, 1 error
@@ -22,6 +25,7 @@ KINDS = {
     "clock-reset": {"name", "source", "consumers"},
     "driver-method": {"module", "name", "purpose", "parameters", "precondition", "completion"},
     "flow": {"name", "trigger", "steps"},
+    "parameter": {"name", "value", "unit"},
 }
 OUTCOMES = {"taken", "excluded", "contradicted"}
 SCOPES = {"skeleton", "thread"}
@@ -57,6 +61,11 @@ def check(project: Path, recovery: Path) -> list[str]:
     if not isinstance(data, dict) or "thread" not in data or "candidates" not in data:
         return ["schema: top level needs 'thread' and 'candidates'"]
     reqs = requirement_ids(project)
+    element = (data.get("thread") or {}).get("element")
+    if element:  # element-level recovery (spec §6, 4b): element requirements count too
+        spec = project / f"arch/modules/{element}/spec.yaml"
+        spec_data = yaml.safe_load(spec.read_text()) if spec.exists() else {}
+        reqs |= {r.get("id") for r in (spec_data or {}).get("requirements") or []}
     issues_text = (project / "syr/issues.md").read_text() if (project / "syr/issues.md").exists() else ""
     thread = data["thread"] or {}
     for k in ("name", "scope", "requirements"):
@@ -155,6 +164,7 @@ def selftest() -> int:
             "anchor file not found": lambda c: c[0].update(anchors=["adr/none.md#x"]),
             "anchor text not found": lambda c: c[0].update(anchors=["adr/ok.md#INV-99"]),
             "withdrawn file": lambda c: c[0].update(anchors=["adr/old.md#Old"]),
+            "content of a parameter": lambda c: c[0].update(kind="parameter", content={"name": "N"}),
         }
         f = p / "r.yaml"
         f.write_text(yaml.safe_dump(good, allow_unicode=True))

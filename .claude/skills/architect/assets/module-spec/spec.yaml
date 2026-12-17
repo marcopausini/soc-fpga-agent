@@ -1,0 +1,49 @@
+# Companion of spec.md: structured data only. Block style; quote values with ':' ',' or yes/no.
+module: <module>            # a developed pl-module of arch/model/<thread>.yaml
+key_prefix: <P>             # prefix of the statement keys in spec.md
+parameters:
+- id: <NAME>
+  value: <value, or per mode: {<mode>: <value>}>
+  range: <legal range>
+  unit: <unit>
+  basis: [<ids>]
+clocks:
+- id: <clock>               # domain only; crossings are an RTL choice
+  period: <value or ISS-n>
+  basis: [<ids>]
+resets:
+- id: <reset>
+  clock: <clock>
+  basis: [<ids>]
+interfaces:
+- id: <interface id of the model>
+  protocol: <AXI4-Stream, AXI4-Lite, ...>
+  ports:
+  - name: <port>
+    direction: in | out
+    width: <bits or parameter>
+    format: <s(W,F) per field, or none>
+  basis: [<ids>]
+methods:
+- id: <module>.<method>     # declared in the model; a new one goes there first
+  purpose: <what it achieves>
+  parameters: [{name: <n>, range: <r>}]
+  precondition: <state>
+  completion: <how the caller knows>
+  idempotent: "yes"
+  registers: [<REG or REG.FIELD of regs/*.yaml>]   # or issue: ISS-n
+  basis: [<ids>]
+budgets:
+- id: <NAME>
+  value: <value or ISS-n>
+  unit: <unit>
+  basis: [<ids>]
+held:                       # allocated subrequirements no statement covers yet
+- {requirement: <SYR id>, issue: ISS-<n>}
+decisions:
+- id: <P>-D1
+  question: <q>
+  options: [<a>, <b>]
+  choice: <a>
+  rationale: <r>
+  anchors: [<ids>]
