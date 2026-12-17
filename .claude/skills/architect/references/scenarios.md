@@ -40,6 +40,7 @@ scenarios:
   satisfies: [<requirement ids>]
   anchors: [<RC-ids of earlier flows used, passage ids>]
   lifelines: [<element or product-tree ids, in display order>]
+  on_call_failure: <what follows any failed call, once per flow; an alt only for a wait or a specific failure>   # provisional, RUN-017
   steps:
   - from: <lifeline>
     to: <lifeline>

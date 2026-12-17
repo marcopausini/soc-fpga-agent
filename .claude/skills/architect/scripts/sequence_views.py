@@ -71,6 +71,8 @@ def main(argv: list[str]) -> int:
             name = (e or tree.get(x, {})).get("name", x)
             L.append(f'{kind} "{name}" as {a(x)}')
         L.append(f'note over {a(sc["lifelines"][0])} : trigger: {sc["trigger"]}')
+        if sc.get("on_call_failure"):
+            L.append(f'note over {a(sc["lifelines"][0])} : on a failed call: {sc["on_call_failure"]}')
         if sc.get("preconditions"):
             L.append(f'note over {a(sc["lifelines"][0])} : preconditions: ' + "; ".join(sc["preconditions"]))
         steps(L, sc["steps"])

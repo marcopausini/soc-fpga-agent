@@ -74,6 +74,8 @@ def check(project: Path, thread: str) -> list[str]:
                 F.append(f"{sid}: lifeline {x} not an element or product-tree item")
         if not sc.get("steps"):
             F.append(f"{sid}: no steps")
+        if "call: " in yaml.safe_dump(sc.get("steps") or []) and not sc.get("on_call_failure"):
+            F.append(f"{sid}: no on_call_failure rule")
 
         def walk(steps, path: str) -> None:
             for i, st in enumerate(steps or [], 1):
@@ -125,7 +127,7 @@ def selftest() -> int:
         (p / "arch/model/t.yaml").write_text(yaml.safe_dump({
             "elements": [{"id": "app", "kind": "ps-component"}, {"id": "mod", "kind": "pl-module"}],
             "methods": [{"id": "mod.set", "element": "mod"}]}))
-        good = {"scenarios": [{"id": "OS-01", "name": "n", "trigger": "t", "outcome": "o", "satisfies": ["AAAAAA"],
+        good = {"scenarios": [{"id": "OS-01", "name": "n", "trigger": "t", "outcome": "o", "satisfies": ["AAAAAA"], "on_call_failure": "X_ACCESS; stop",
                                "lifelines": ["MGRMGR", "app", "mod"],
                                "steps": [{"from": "MGRMGR", "to": "app", "message": "enable", "traces": ["AAAAAA"]},
                                          {"from": "app", "to": "mod", "call": "mod.set", "traces": ["AAAAAA"],
@@ -153,6 +155,7 @@ def selftest() -> int:
             "without a condition": lambda g: S(g)["steps"][2]["wait"].pop("condition"),
             "deadline or a TBD": lambda g: S(g)["steps"][2]["wait"].pop("issue"),
             "not another scenario": lambda g: S(g)["steps"].append({"from": "app", "invoke": "OS-99", "traces": ["AAAAAA"]}),
+            "no on_call_failure": lambda g: S(g).pop("on_call_failure"),
             "names a register": lambda g: S(g)["steps"][0].update(message="write register ENABLE"),
             "not in syr/issues.md": lambda g: S(g)["steps"][2].update(traces=["ISS-99"]),
             "alt 1: no condition": lambda g: S(g)["steps"][1]["alt"][0].pop("when"),
