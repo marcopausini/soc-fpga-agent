@@ -1,0 +1,181 @@
+# /// script
+# requires-python = ">=3.10"
+# dependencies = ["pyyaml"]
+# ///
+"""Check a recovery list of architecture definition (spec process.md §3, §7).
+
+Usage:
+  uv run check_recovery.py <project> <recovery.yaml>   # exit 0 OK, 2 failures, 1 error
+  uv run check_recovery.py --selftest                   # each rule fails on a seeded bad input
+"""
+import re
+import sys
+import tempfile
+from pathlib import Path
+
+import yaml
+
+KINDS = {
+    "decision": {"question", "options", "choice", "rationale"},
+    "element": {"name", "parent", "origin", "function"},
+    "interface": {"ends", "items"},
+    "clock-reset": {"name", "source", "consumers"},
+    "driver-method": {"module", "name", "purpose", "parameters", "precondition", "completion"},
+    "flow": {"name", "trigger", "steps"},
+}
+OUTCOMES = {"taken", "excluded", "contradicted"}
+SCOPES = {"skeleton", "thread"}
+OLD = "reference/existing-architecture"
+
+
+def requirement_ids(project: Path) -> set[str]:
+    ids: set[str] = set()
+    for f in sorted((project / "syr/graph").glob("*.yaml")):
+        ids |= set(re.findall(r"^\s*-?\s*id:\s*['\"]?([A-Z0-9]{6})['\"]?\s*$", f.read_text(), re.M))
+    return ids
+
+
+def file_status(text: str) -> str:
+    m = re.search(r"^status:\s*([a-z_]+)", "\n".join(text.splitlines()[:20]), re.M)
+    return m.group(1) if m else ""
+
+
+def check(project: Path, recovery: Path) -> list[str]:
+    fails: list[str] = []
+    data = yaml.safe_load(recovery.read_text())
+    if not isinstance(data, dict) or "thread" not in data or "candidates" not in data:
+        return ["schema: top level needs 'thread' and 'candidates'"]
+    reqs = requirement_ids(project)
+    issues_text = (project / "syr/issues.md").read_text() if (project / "syr/issues.md").exists() else ""
+    thread = data["thread"] or {}
+    for k in ("name", "scope", "requirements"):
+        if not thread.get(k):
+            fails.append(f"thread: missing '{k}'")
+    for r in thread.get("requirements") or []:
+        if r not in reqs:
+            fails.append(f"thread: requirement {r} not in syr/graph")
+    seen: set[str] = set()
+    cache: dict[str, str] = {}
+    for c in data["candidates"] or []:
+        cid = c.get("id", "?")
+        if cid in seen:
+            fails.append(f"{cid}: duplicate id")
+        seen.add(cid)
+        kind = c.get("kind")
+        if kind not in KINDS:
+            fails.append(f"{cid}: kind '{kind}' not in {sorted(KINDS)}")
+        elif not isinstance(c.get("content"), dict) or KINDS[kind] - set(c["content"]):
+            missing = KINDS[kind] - set(c.get("content") or {}) if isinstance(c.get("content"), dict) else KINDS[kind]
+            fails.append(f"{cid}: content of a {kind} lacks {sorted(missing)}")
+        if c.get("scope") not in SCOPES:
+            fails.append(f"{cid}: scope '{c.get('scope')}' not in {sorted(SCOPES)}")
+        if kind == "decision" and isinstance(c.get("content"), dict):
+            if len(c["content"].get("options") or []) < 2:
+                fails.append(f"{cid}: decision with fewer than 2 options")
+        out = c.get("outcome")
+        if out not in OUTCOMES:
+            fails.append(f"{cid}: outcome '{out}' not in {sorted(OUTCOMES)}")
+        if out == "taken":
+            rs = c.get("requirements") or []
+            if not rs:
+                fails.append(f"{cid}: taken without the requirements that need it")
+            for r in rs:
+                if r not in reqs:
+                    fails.append(f"{cid}: requirement {r} not in syr/graph")
+        if out == "excluded" and not c.get("reason"):
+            fails.append(f"{cid}: excluded without a reason")
+        if out == "contradicted":
+            iss = c.get("issue") or ""
+            if not re.fullmatch(r"ISS-\d+", iss) or not re.search(rf"\b{iss}\b", issues_text):
+                fails.append(f"{cid}: contradicted without an issue of syr/issues.md ({iss or 'none'})")
+        anchors = c.get("anchors") or []
+        if not anchors:
+            fails.append(f"{cid}: no anchor")
+        for a in anchors:
+            path, _, frag = a.partition("#")
+            f = project / OLD / path
+            if not f.is_file():
+                fails.append(f"{cid}: anchor file not found: {path}")
+                continue
+            text = cache.setdefault(path, f.read_text(errors="replace"))
+            if frag and frag not in text:
+                fails.append(f"{cid}: anchor text not found in {path}: '{frag}'")
+            st = file_status(text)
+            if st in {"withdrawn", "deprecated"} and out != "excluded":
+                fails.append(f"{cid}: candidate from a {st} file: {path}")
+    return fails
+
+
+def selftest() -> int:
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d)
+        (p / "syr/graph").mkdir(parents=True)
+        (p / "syr/graph/a.yaml").write_text("rows:\n- id: AAAAAA\n  subrequirements:\n  - id: BBBBBB\n")
+        (p / "syr/issues.md").write_text("| ISS-1 | x |\n")
+        (p / OLD / "adr").mkdir(parents=True)
+        (p / OLD / "adr/ok.md").write_text("---\nstatus: accepted\n---\n# OK\nINV-01 text\n")
+        (p / OLD / "adr/old.md").write_text("---\nstatus: withdrawn\n---\n# Old\n")
+        good = {"thread": {"name": "t", "scope": "s", "requirements": ["AAAAAA"]},
+                "candidates": [{"id": "RC-001", "kind": "decision", "scope": "thread",
+                                "content": {"question": "q", "options": ["a", "b"], "choice": "a", "rationale": "r"},
+                                "anchors": ["adr/ok.md#INV-01"], "outcome": "taken", "requirements": ["BBBBBB"]}]}
+        seeds = {
+            "duplicate id": lambda c: c.append(dict(c[0])),
+            "kind": lambda c: c[0].update(kind="widget"),
+            "lacks": lambda c: c[0]["content"].pop("rationale"),
+            "fewer than 2 options": lambda c: c[0]["content"].update(options=["a"]),
+            "scope": lambda c: c[0].update(scope="all"),
+            "outcome": lambda c: c[0].update(outcome="maybe"),
+            "taken without": lambda c: c[0].pop("requirements"),
+            "not in syr/graph": lambda c: c[0].update(requirements=["ZZZZZZ"]),
+            "excluded without": lambda c: c[0].update(outcome="excluded"),
+            "contradicted without": lambda c: c[0].update(outcome="contradicted", issue="ISS-9"),
+            "no anchor": lambda c: c[0].update(anchors=[]),
+            "anchor file not found": lambda c: c[0].update(anchors=["adr/none.md#x"]),
+            "anchor text not found": lambda c: c[0].update(anchors=["adr/ok.md#INV-99"]),
+            "withdrawn file": lambda c: c[0].update(anchors=["adr/old.md#Old"]),
+        }
+        f = p / "r.yaml"
+        f.write_text(yaml.safe_dump(good, allow_unicode=True))
+        bad = check(p, f)
+        if bad:
+            print("selftest: good input fails:", bad)
+            return 1
+        ok = True
+        for name, seed in seeds.items():
+            import copy
+            g = copy.deepcopy(good)
+            seed(g["candidates"])
+            f.write_text(yaml.safe_dump(g, allow_unicode=True))
+            res = check(p, f)
+            hit = any(name in r for r in res)
+            print(f"{'OK  ' if hit else 'MISS'} {name}")
+            ok &= hit
+        return 0 if ok else 1
+
+
+def main(argv: list[str]) -> int:
+    if argv[1:] == ["--selftest"]:
+        return selftest()
+    if len(argv) != 3:
+        print(__doc__)
+        return 1
+    project, recovery = Path(argv[1]), Path(argv[2])
+    if not recovery.is_absolute():
+        recovery = project / recovery
+    fails = check(project, recovery)
+    data = yaml.safe_load(recovery.read_text())
+    counts: dict[tuple[str, str], int] = {}
+    for c in data.get("candidates") or []:
+        k = (c.get("kind", "?"), c.get("outcome", "?"))
+        counts[k] = counts.get(k, 0) + 1
+    for (k, o), n in sorted(counts.items()):
+        print(f"count {k:14} {o:12} {n}")
+    for x in fails:
+        print("FAIL", x)
+    print("OK" if not fails else f"{len(fails)} failure(s)")
+    return 0 if not fails else 2
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv))
