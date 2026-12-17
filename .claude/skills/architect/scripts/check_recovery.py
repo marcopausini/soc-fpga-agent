@@ -5,7 +5,7 @@
 """Check a recovery list of architecture definition (spec process.md §3, §6 4b, §7).
 
 An element-level list names `element:` under `thread:`; its candidates may cite the
-element requirements of arch/modules/<element>/spec.yaml.
+element requirements of the Requirements table of arch/modules/<element>/spec.md.
 
 Usage:
   uv run check_recovery.py <project> <recovery.yaml>   # exit 0 OK, 2 failures, 1 error
@@ -63,9 +63,10 @@ def check(project: Path, recovery: Path) -> list[str]:
     reqs = requirement_ids(project)
     element = (data.get("thread") or {}).get("element")
     if element:  # element-level recovery (spec §6, 4b): element requirements count too
-        spec = project / f"arch/modules/{element}/spec.yaml"
-        spec_data = yaml.safe_load(spec.read_text()) if spec.exists() else {}
-        reqs |= {r.get("id") for r in (spec_data or {}).get("requirements") or []}
+        spec = project / f"arch/modules/{element}/spec.md"  # keys of its Requirements table
+        if spec.exists():
+            sec = spec.read_text().split("## Requirements", 1)[-1].split("\n## ", 1)[0]
+            reqs |= set(re.findall(r"^\|\s*([A-Z]+-R\d+)\s*\|", sec, re.M))
     issues_text = (project / "syr/issues.md").read_text() if (project / "syr/issues.md").exists() else ""
     thread = data["thread"] or {}
     for k in ("name", "scope", "requirements"):
@@ -165,7 +166,12 @@ def selftest() -> int:
             "anchor text not found": lambda c: c[0].update(anchors=["adr/ok.md#INV-99"]),
             "withdrawn file": lambda c: c[0].update(anchors=["adr/old.md#Old"]),
             "content of a parameter": lambda c: c[0].update(kind="parameter", content={"name": "N"}),
+            "requirement M-R9 not in": lambda c: c[0].update(requirements=["M-R9"]),
         }
+        (p / "arch/modules/mod").mkdir(parents=True)
+        (p / "arch/modules/mod/spec.md").write_text("## Requirements\n\n| Key | Statement | Kind | Verification | Basis |\n|---|---|---|---|---|\n| M-R1 | x | allocated | test | AAAAAA |\n\n## Verification\n")
+        good["thread"]["element"] = "mod"
+        good["candidates"][0]["requirements"] = ["BBBBBB", "M-R1"]
         f = p / "r.yaml"
         f.write_text(yaml.safe_dump(good, allow_unicode=True))
         bad = check(p, f)

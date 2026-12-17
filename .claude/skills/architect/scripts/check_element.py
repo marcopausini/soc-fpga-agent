@@ -95,7 +95,8 @@ def check(project: Path, thread: str, module: str) -> list[str]:
     reqs = graph_ids(project)
     iss_f, rec_f = project / "syr/issues.md", project / f"arch/recovery/{thread}.yaml"
     issues = set(re.findall(r"\bISS-\d+\b", iss_f.read_text())) if iss_f.exists() else set()
-    rcs = set(re.findall(r"\bRC-\d+\b", rec_f.read_text())) if rec_f.exists() else set()
+    rec_el = project / f"arch/recovery/{thread}.{module}.yaml"
+    rcs = {x for f in (rec_f, rec_el) if f.exists() for x in re.findall(r"\bRC-\d+\b", f.read_text())}
     sds = {x["id"] for x in m.get("decisions") or []}
     my_ifs = {i["id"] for i in m.get("interfaces") or [] if module in (i.get("ends") or [])}
     my_mts = {x["id"] for x in m.get("methods") or [] if x.get("element") == module}
