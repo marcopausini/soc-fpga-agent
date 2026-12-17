@@ -32,7 +32,7 @@ uv run views check --project <project>              # each layer against its fil
 node views/assets/check_page.mjs <page.html> <screens folder> 1440 900   # and 1920 1080
 ```
 
-Exit codes: 0 done, 1 error, 2 a check failed. The page check needs Node with `playwright` resolvable (`NODE_PATH=$(npm root -g)` where it is installed globally); it clicks into every view, screenshots it, and fails on a script error, a URL loaded, a page wider than the window, a view not reached or text outside its block.
+Exit codes: 0 done, 1 error, 2 a check failed. The page check needs Node with `playwright` resolvable (`NODE_PATH=$(npm root -g)` where it is installed globally); it clicks into every view, screenshots it, opens the details of every row, issue, element and interface, runs one search, and fails on a script error, a URL loaded, a page wider than the window, a view not reached, text outside its block, details wider than the panel or a search that finds nothing.
 
 ## Rules
 

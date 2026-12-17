@@ -105,7 +105,8 @@ def requirements_layer(project):
         built[rel] = revision(project, rel)
         for r in data.get("rows") or []:
             items.append({"id": r["id"], "kind": "requirement", "name": r.get("sid", r["id"]), "area": area,
-                          "anchors": [] if area == "none" else [area], "status": (data.get("header") or {}).get("status", ""),
+                          "anchors": [] if area == "none" else [area],
+                          "status": r.get("status") or (data.get("header") or {}).get("status", ""),
                           "text": r.get("text", ""), "value": r.get("value", ""), "apply": r.get("apply", ""),
                           "source_cell": r.get("source_cell", ""),
                           "sections": [str(s.get("section", "")) for s in r.get("source") or []]})

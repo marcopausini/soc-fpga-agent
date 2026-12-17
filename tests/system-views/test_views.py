@@ -168,3 +168,13 @@ def test_layer4_subrequirements_nest_under_their_row(project):
     out, _, errors = C.compose(project)
     assert not errors and "SB0002" in out.read_text()
     assert cli.main(["check", "--project", str(project)]) == 0
+
+
+def test_layer3_row_keeps_its_own_status(project):
+    build(project)
+    assert cli.main(["layer", "areas", "--project", str(project)]) == 0
+    f = project / "syr/graph/clocking.yaml"
+    f.write_text(f.read_text().replace("  sid: DUT-CLK-01\n", "  sid: DUT-CLK-01\n  status: rejected\n", 1))
+    assert cli.main(["layer", "requirements", "--project", str(project)]) == 0
+    by = {i["id"]: i for i in json.loads(L.layer_path(project, "requirements").read_text())["items"]}
+    assert by["RQ0002"]["status"] == "rejected" and by["RQ0001"]["status"] == "draft"

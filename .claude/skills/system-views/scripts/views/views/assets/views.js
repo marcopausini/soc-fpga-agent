@@ -13,6 +13,34 @@
   const R = D.requirements ? D.requirements.items : null, RI = R ? Object.fromEntries(R.map(r => [r.id, r])) : {};
   const S = D.subreqs;
   const thumbMaps = {};
+  const SID = R ? Object.fromEntries(R.filter(r => r.kind === "requirement").map(r => [r.name, r.id])) : {};
+  const hist = []; let curPanel = null, replaying = false;
+  function remember(st) {
+    const k = JSON.stringify(st);
+    if (!replaying && curPanel && JSON.stringify(curPanel) !== k) hist.push(curPanel);
+    if (hist.length > 50) hist.shift();
+    curPanel = st;
+  }
+  function goBack() {
+    const st = hist.pop(); if (!st) return;
+    replaying = true;
+    try {
+      const [t, a] = st;
+      if (t === "el") { if (litArea) { litArea = null; applyLit(); markAreaRows(); } sel = a; markSelection(); renderPanel(a); }
+      else if (t === "area") { litArea = a; sel = null; markSelection(); applyLit(); markAreaRows(); areaPanel(); }
+      else if (t === "list") listPanel(a); else if (t === "req") reqPanel(a); else if (t === "iss") issuePanel(a); else if (t === "find") searchPanel(a);
+    } finally { replaying = false; }
+  }
+  function paint(html) {
+    panel.innerHTML = (hist.length ? `<button class="back" id="pback" title="Back to the previous details">← Back</button>` : "") + html;
+    panel.scrollTop = 0; wirePanel();
+    const b = document.getElementById("pback"); if (b) b.onclick = goBack;
+  }
+  // references in a text: SFU row identifiers and issue numbers become links when the page holds them
+  function xref(t) {
+    return esc(t).replace(/\b(SFU-[A-Z]{2,4}-\d+)\b/g, (m, x) => SID[x] ? `<span class="lnk" data-req="${SID[x]}">${x}</span>` : m)
+      .replace(/\bISS-\d+\b/g, m => (S && S.issues[m]) || (R && R.some(r => r.kind === "issue-item" && r.name === m)) ? `<span class="lnk" data-iss="${m}">${m}</span>` : m);
+  }
 
   const el = (tag, attrs = {}, parent = null, text = null) => {
     const e = document.createElementNS(NS, tag);
@@ -367,6 +395,12 @@
     D.contextChildren.forEach(k => add(k, 0, ul));
     root.appendChild(ul);
     const find = document.getElementById("find");
+    let ft = null;
+    if (R) {
+      find.placeholder = "Find an element, a requirement, any text";
+      find.addEventListener("keydown", ev => { if (ev.key === "Enter" && find.value.trim().length >= 2) { clearTimeout(ft); clearLit(); searchPanel(find.value.trim()); } });
+      find.addEventListener("input", () => { clearTimeout(ft); const q = find.value.trim(); if (q.length >= 3) ft = setTimeout(() => { clearLit(); searchPanel(q); }, 350); });
+    }
     find.addEventListener("input", () => {
       const q = find.value.trim().toLowerCase();
       document.querySelectorAll("#tree li").forEach(li => {
@@ -467,7 +501,8 @@
     return `<div class="note"><span class="caps">Agent's note in the product-tree file</span>${esc(t)}</div>`;
   }
   function renderPanel(id) {
-    if (!id) { panel.innerHTML = overviewHtml(); wirePanel(); return; }
+    remember(["el", id || null]);
+    if (!id) { paint(overviewHtml()); return; }
     const it = I[id];
     let html = "";
     if (it.kind === "interface") {
@@ -503,22 +538,23 @@
       }).join("") + `</ul>`;
     }
     html += areasOfHtml(id);
+    html += reqsForHtml(id);
     if (it.sources && it.sources.length) html += `<h3>Sources (${it.sources.length})</h3>` + it.sources.map(srcHtml).join("");
     html += noteHtml(it.note);
-    panel.innerHTML = html;
+    paint(html);
     if (it.kind !== "interface") {
       panel.querySelectorAll(".iflist .sw").forEach((s, i) => {
         const lst = V[id] ? V[id].edges.filter(e => e.kind !== "internal").map(e => I[e.id]) : it.ifaces.map(f => I[f]);
         if (lst[i]) s.appendChild(swatch(lst[i].cat, 18));
       });
     }
-    wirePanel();
   }
   function isInside(x, c) { for (let p = parentOf(x); p; p = parentOf(p)) if (p === c) return true; return false; }
   function wirePanel() {
     panel.querySelectorAll("[data-go]").forEach(a => a.onclick = () => { const id = a.dataset.go; if (I[id].kind === "interface") { select(id); showEdgeView(id); } else navigate(id); });
     panel.querySelectorAll("[data-area]").forEach(a => a.onclick = () => { if (litArea === a.dataset.area) areaPanel(); else selectArea(a.dataset.area); });
     panel.querySelectorAll("[data-req]").forEach(a => a.onclick = () => reqPanel(a.dataset.req));
+    panel.querySelectorAll("[data-iss]").forEach(a => a.onclick = () => issuePanel(a.dataset.iss));
     panel.querySelectorAll("[data-list]").forEach(a => a.onclick = () => listPanel(a.dataset.list));
     panel.querySelectorAll("[data-view]").forEach(a => a.onclick = () => { const id = a.dataset.view; goView(id, () => select(sel, true)); });
   }
@@ -559,6 +595,7 @@
   }
   function areaPanel() {
     const id = litArea, a = AI[id];
+    remember(["area", id]);
     const secs = A.sections.filter(s => s.area === id);
     const notes = A.sections.filter(s => s.area !== id && (s.note || "").includes(id));
     const shown = a.anchors.filter(visibleOf).length;
@@ -568,7 +605,13 @@
     html += `<h3>Basis in the product tree (${a.anchors.length})</h3><p class="lead">${shown} of ${a.anchors.length} shown in this view; the others are inside a block or in another view.</p><ul class="parts-list">` + a.anchors.map(x => `<li>${link(x)}</li>`).join("") + `</ul>`;
     html += `<h3>Sections of the source (${secs.length})</h3><ul class="secs">` + secs.map(s => `<li><b>§${esc(s.section)}</b>${s.note ? ` <span class="other">${esc(s.note)}</span>` : ""}</li>`).join("") + `</ul>`;
     if (notes.length) html += `<h3>Named in the note of another section (${notes.length})</h3><ul class="secs">` + notes.map(s => `<li><b>§${esc(s.section)}</b> <span class="other">${esc(s.area)} · ${esc(s.note)}</span></li>`).join("") + `</ul>`;
-    panel.innerHTML = html; panel.scrollTop = 0; wirePanel();
+    if (R) {
+      const own = secs.map(s => String(s.section));
+      const cites = x => own.some(o => x === o || x.startsWith(o + "."));
+      const other = R.filter(r => r.kind === "requirement" && r.area !== id && (r.sections || []).some(cites));
+      if (other.length) html += `<h3>Rows of other areas citing its sections (${other.length})</h3><p class="lead">Stated requirements placed in another area whose source cites a section of this one.</p><ul class="reqs">${other.map(r => reqLi(r, true)).join("")}</ul>`;
+    }
+    paint(html);
   }
   function buildAreas() {
     const box = document.getElementById("areas");
@@ -578,7 +621,7 @@
     box.innerHTML = `<p class="caps">Functional areas (${A.items.length})</p>`;
     A.items.forEach(a => {
       const r = h("div", { className: "row" }); r.dataset.area = a.id;
-      const k = (R ? reqsOf(a.id).length + " req · " : "") + "§" + count(a.id);
+      const k = (R ? reqsOf(a.id).filter(r => r.status !== "rejected").length + " req · " : "") + "§" + count(a.id);
       r.append(h("span", { className: "nm", textContent: a.name, title: a.subject }), h("span", { className: "k", textContent: k }));
       r.onclick = () => selectArea(a.id);
       box.appendChild(r);
@@ -594,17 +637,43 @@
   // ------------------------------------------------------------ layer 3: stated requirements
   function reqsOf(area, kind = "requirement") { return R ? R.filter(r => r.kind === kind && r.area === area) : []; }
   const clip = (t, n) => (t.length > n ? t.slice(0, n - 1) + "…" : t);
-  const reqLi = r => `<li><span class="lnk" data-req="${esc(r.id)}">${esc(r.name)}</span> <span class="other">${esc(clip(r.text || r.value || "", 120))}</span></li>`;
+  const nSub = id => S ? S.items.filter(x => x.kind === "subrequirement" && x.anchors[0] === id).length : 0;
+  const reqTag = (r, area) => {
+    const t = [];
+    if (r.status === "rejected") t.push("rejected");
+    const n = r.kind === "requirement" ? nSub(r.id) : 0;
+    if (n) t.push(n + " subreq.");
+    if (area && r.area && AI[r.area]) t.push(AI[r.area].name);
+    return t.length ? ` <span class="tag">${esc(t.join(" · "))}</span>` : "";
+  };
+  const reqLi = (r, area) => `<li><span class="lnk" data-req="${esc(r.id)}">${esc(r.name)}</span>${reqTag(r, area)} <span class="other">${esc(clip(r.text || r.value || "", 160))}</span></li>`;
+  function reqsForHtml(id) {
+    if (!R) return "";
+    const it = I[id];
+    let html = "";
+    const hits = A ? A.items.filter(a => a.anchors.includes(id)) : [];
+    if (hits.length) {
+      html += `<h3>Requirements of its areas</h3>`;
+      html += hits.map(a => { const rs = reqsOf(a.id); return `<details class="rq"><summary>${esc(a.name)} <span class="tag">${rs.length} req</span></summary><ul class="reqs">${rs.map(r => reqLi(r)).join("")}</ul></details>`; }).join("");
+    }
+    const names = [...new Set([it.alias, it.name, (it.name || "").split(" (")[0]].filter(x => x && x.length >= 3))];
+    const rx = names.map(n => new RegExp("(^|[^A-Za-z0-9])" + n.replace(/[.*+?^${}()|[\]\\]/g, "\\$&") + "($|[^A-Za-z0-9])"));
+    const texts = r => [r.text || ""].concat(S ? S.items.filter(x => x.anchors[0] === r.id).map(x => (x.when || "") + " " + (x.text || "")) : []);
+    const named = rx.length ? R.filter(r => r.kind === "requirement" && texts(r).some(t => rx.some(re => re.test(t)))) : [];
+    if (named.length) html += `<h3>Rows whose text names it (${named.length})</h3><p class="lead">Text match on “${esc(names.join("”, “"))}” in the stated text and its subrequirements; not an allocation.</p><ul class="reqs">${named.map(r => reqLi(r, true)).join("")}</ul>`;
+    return html;
+  }
   function reqHtml(area) {
     if (!R) return "";
     const rs = reqsOf(area), is = reqsOf(area, "issue-item");
-    let html = `<h3>Stated requirements (${rs.length})</h3>` + (rs.length ? `<ul class="reqs">${rs.map(reqLi).join("")}</ul>` : `<p class="empty">No stated requirement is placed in this area.</p>`);
-    if (is.length) html += `<h3>Issue items (${is.length})</h3><ul class="reqs">${is.map(reqLi).join("")}</ul>`;
+    let html = `<h3>Stated requirements (${rs.length})</h3>` + (rs.length ? `<ul class="reqs">${rs.map(r => reqLi(r)).join("")}</ul>` : `<p class="empty">No stated requirement is placed in this area.</p>`);
+    if (is.length) html += `<h3>Source gaps (${is.length})</h3><p class="lead">Places where the source document is a stub or lacks the content.</p><ul class="reqs">${is.map(r => reqLi(r)).join("")}</ul>`;
     return html;
   }
   function clearLit() { if (litArea) { litArea = null; applyLit(); markAreaRows(); } sel = null; markSelection(); }
   function listPanel(key) {
     clearLit();
+    remember(["list", key]);
     document.querySelectorAll("#areas .row").forEach(r => r.classList.toggle("sel", r.dataset.list === key));
     let html;
     if (key === "parameters") {
@@ -612,42 +681,75 @@
       html = `<div class="kind"><span class="chip req">parameters</span></div><h2>Parameters (${ps.length})</h2><p class="lead">The rows of the parameters index of the source, as imported; no area is given to a parameter.</p><ul class="reqs">` +
         ps.map(p => `<li><span class="lnk" data-req="${esc(p.id)}">${esc(p.name)}</span> <span class="other">${esc(clip([p.value, p.unit].filter(x => x && x !== "—").join(" "), 80))}</span></li>`).join("") + `</ul>`;
     } else {
-      html = `<div class="kind"><span class="chip req">no area</span></div><h2>Rows in no functional area</h2><p class="lead">Stated requirements and issue items that the import gate placed in no area.</p>` + reqHtml("none");
+      html = `<div class="kind"><span class="chip req">no area</span></div><h2>Rows in no functional area</h2><p class="lead">Stated requirements and source gaps placed in no functional area when the source was imported.</p>` + reqHtml("none");
     }
-    panel.innerHTML = html; panel.scrollTop = 0; wirePanel();
+    paint(html);
   }
   // ------------------------------------------------------------ layer 4: subrequirements
   function subHtml(row) {
     if (!S) return "";
     const kids = p => S.items.filter(x => x.kind === "subrequirement" && x.parent === p);
-    const tree = p => { const k = kids(p); return k.length ? `<ul class="subs">${k.map(x => `<li>${x.when ? `<b>${esc(x.when)}</b> ` : ""}${esc(x.text)}${x.note ? ` <span class="other">${esc(x.note)}</span>` : ""}<span class="idl"> ${esc(x.id)}</span>${tree(x.id)}</li>`).join("")}</ul>` : ""; };
+    const tree = p => { const k = kids(p); return k.length ? `<ul class="subs">${k.map(x => `<li>${x.when ? `<b>${xref(x.when)}</b> ` : ""}${xref(x.text)}${x.note ? ` <span class="other">${xref(x.note)}</span>` : ""}<span class="idl"> ${esc(x.id)}</span>${tree(x.id)}</li>`).join("")}</ul>` : ""; };
     const n = S.items.filter(x => x.kind === "subrequirement" && x.anchors[0] === row).length;
     const rw = S.items.filter(x => x.kind === "reworded-subrequirement" && x.anchors[0] === row);
     const nr = S.not_requirement.filter(x => x.row === row);
     let html = n ? `<h3>Subrequirements (${n}, verbatim)</h3>${tree(row)}` : (RI[row] && RI[row].kind === "requirement" ? `<h3>Subrequirements</h3><p class="empty">Singular: kept whole.</p>` : "");
-    if (rw.length) html += `<h3>Reworded subrequirements (${rw.length}, written by the run, open issue)</h3><ul class="subs rw">` + rw.map(x => `<li>${esc(x.text)} <span class="chip req" title="${esc(S.issues[x.issue] || "")}">${esc(x.issue)}</span><span class="other">${x.quotes.map(q => `§${esc(q.section)} “${esc(q.exact)}”`).join(" · ")}</span></li>`).join("") + `</ul>`;
+    if (rw.length) html += `<h3>Reworded subrequirements (${rw.length})</h3><p class="lead">Added by the requirements analysis for a condition or value the text states; draft until its open issue closes.</p><ul class="subs rw">` + rw.map(x => `<li>${xref(x.text)} ${S.issues[x.issue] ? `<span class="chip req lnk" data-iss="${esc(x.issue)}" title="${esc(S.issues[x.issue])}">${esc(x.issue)}</span>` : `<span class="chip req">${esc(x.issue)}</span>`}<span class="other">${x.quotes.map(q => `§${esc(q.section)} “${esc(q.exact)}”`).join(" · ")}</span></li>`).join("") + `</ul>`;
     const iss = [...new Set(rw.map(x => x.issue))].filter(i => S.issues[i]);
-    if (iss.length) html += iss.map(i => `<div class="note"><span class="caps">${esc(i)}</span>${esc(S.issues[i])}</div>`).join("");
+    if (iss.length) html += iss.map(i => `<div class="note"><span class="caps">${esc(i)}</span>${xref(S.issues[i])}</div>`).join("");
     if (nr.length) html += `<h3>Not a requirement statement (${nr.length})</h3><ul class="subs">` + nr.map(x => `<li>“${esc(x.exact)}” <span class="other">${esc(x.why)}</span></li>`).join("") + `</ul>`;
     return html;
   }
   function reqPanel(id) {
+    remember(["req", id]);
     const r = RI[id], doc = Object.values(D.meta.documents || {}).find(d => d.form === "html");
-    const kn = { requirement: "stated requirement", parameter: "parameter", "issue-item": "issue item" }[r.kind];
+    const kn = { requirement: "stated requirement", parameter: "parameter", "issue-item": "source gap" }[r.kind];
     const where = r.area ? (r.area === "none" ? `<span class="lnk" data-list="none">no area</span>` : `<span class="lnk" data-area="${esc(r.area)}">${esc((AI[r.area] || {}).name || r.area)}</span>`) : `<span class="lnk" data-list="parameters">parameters</span>`;
-    let html = `<div class="kind"><span class="chip req">${kn}</span></div><h2>${esc(r.name)}</h2><span class="idl">${esc(r.id)}</span>`;
+    let html = `<div class="kind"><span class="chip req">${kn}</span>${r.status === "rejected" ? `<span class="chip">rejected</span>` : ""}</div><h2>${esc(r.name)}</h2><span class="idl">${esc(r.id)}</span>`;
     html += `<dl class="kv" style="margin-top:10px"><dt>In</dt><dd>${where}</dd>`;
     for (const [k, lab] of [["value", "Value"], ["unit", "Unit"], ["apply", "Apply mechanism"], ["notes", "Notes"], ["source_cell", "Source cell"], ["subtype", "Subtype"], ["mark", "Mark"]])
-      if (r[k]) html += `<dt>${lab}</dt><dd>${esc(r[k])}</dd>`;
+      if (r[k]) html += `<dt>${lab}</dt><dd>${xref(r[k])}</dd>`;
     html += `</dl>`;
     if (r.text) {
       const sec = (r.sections || []).map(x => "§" + x).join(", ");
       const href = doc ? `${D.meta.srcBase}${doc.file}#:~:text=${encodeURIComponent(r.text.slice(0, 80))}` : null;
       const w = `${doc ? esc(doc.file.split("/").pop()) + " · " : ""}${esc(sec)}`;
-      html += `<h3>${r.kind === "requirement" ? "Requirement, as stated" : "Source"}</h3><div class="src"><q>${esc(r.text)}</q><span class="where">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${w}</a>` : w}</span></div>`;
+      html += `<h3>${r.kind === "requirement" ? "Requirement, as stated" : "Source"}</h3><div class="src"><q>${xref(r.text)}</q><span class="where">${href ? `<a href="${esc(href)}" target="_blank" rel="noopener">${w}</a>` : w}</span></div>`;
     } else if ((r.sections || []).length) html += `<h3>Source</h3><p>${r.sections.map(x => "§" + esc(x)).join(", ")}</p>`;
     html += subHtml(id);
-    panel.innerHTML = html; panel.scrollTop = 0; wirePanel();
+    paint(html);
+  }
+  function issuePanel(name) {
+    remember(["iss", name]);
+    const it = R && R.find(r => r.kind === "issue-item" && r.name === name);
+    if (it) { replaying = true; try { reqPanel(it.id); } finally { replaying = false; } curPanel = ["iss", name]; return; }
+    const rw = S ? S.items.filter(x => x.kind === "reworded-subrequirement" && x.issue === name) : [];
+    const rows = [...new Set(rw.map(x => x.anchors[0]))].map(x => RI[x]).filter(Boolean);
+    let html = `<div class="kind"><span class="chip req">open issue</span></div><h2>${esc(name)}</h2>`;
+    html += `<div class="note" style="margin-top:10px">${xref((S && S.issues[name]) || "Not in the issues list held by this page.")}</div>`;
+    if (rows.length) html += `<h3>Rows it flags (${rows.length})</h3><ul class="reqs">${rows.map(r => reqLi(r, true)).join("")}</ul>`;
+    if (rw.length) html += `<h3>Reworded subrequirements it flags (${rw.length})</h3><ul class="subs rw">${rw.map(x => `<li>${xref(x.text)}<span class="idl"> ${esc(x.id)}</span></li>`).join("")}</ul>`;
+    paint(html);
+  }
+  function searchPanel(q) {
+    remember(["find", q]);
+    const ql = q.toLowerCase(), has = t => (t || "").toLowerCase().includes(ql);
+    const snip = t => { const i = t.toLowerCase().indexOf(ql); if (i < 0) return clip(t, 160); const a = Math.max(0, i - 60); return (a ? "…" : "") + t.slice(a, i + ql.length + 90) + (i + ql.length + 90 < t.length ? "…" : ""); };
+    const rowHit = {};
+    for (const r of R || []) if (r.kind === "requirement" && (has(r.name) || r.id.toLowerCase() === ql || has(r.text) || has(r.value))) rowHit[r.id] = has(r.text) ? r.text : (r.value || r.text);
+    for (const x of S ? S.items : []) { const t = ((x.when || "") + " " + (x.text || "")).trim(); if (!rowHit[x.anchors[0]] && (has(t) || x.id.toLowerCase() === ql)) rowHit[x.anchors[0]] = t; }
+    const ps = (R || []).filter(r => r.kind === "parameter" && (has(r.name) || has(r.value) || has(r.notes)));
+    const gaps = (R || []).filter(r => r.kind === "issue-item" && (has(r.name) || has(r.text)));
+    const iss = S ? Object.entries(S.issues).filter(([k, v]) => has(k) || has(v)) : [];
+    const els = Object.values(I).filter(it => it.name && (has(it.name) || has(it.alias)));
+    let html = `<div class="kind"><span class="chip req">search</span></div><h2>“${esc(q)}”</h2>`;
+    const rows = Object.keys(rowHit).map(k => RI[k]).filter(Boolean);
+    html += `<h3>Requirements (${rows.length})</h3>` + (rows.length ? `<ul class="reqs">${rows.map(r => `<li><span class="lnk" data-req="${esc(r.id)}">${esc(r.name)}</span>${reqTag(r, true)} <span class="other">${esc(snip(rowHit[r.id] || ""))}</span></li>`).join("")}</ul>` : `<p class="empty">None.</p>`);
+    if (els.length) html += `<h3>Elements and interfaces (${els.length})</h3><ul class="reqs">${els.map(it => `<li>${link(it.id)}</li>`).join("")}</ul>`;
+    if (ps.length) html += `<h3>Parameters (${ps.length})</h3><ul class="reqs">${ps.map(p => `<li><span class="lnk" data-req="${esc(p.id)}">${esc(p.name)}</span> <span class="other">${esc(clip([p.value, p.unit].filter(x => x && x !== "—").join(" "), 80))}</span></li>`).join("")}</ul>`;
+    if (iss.length) html += `<h3>Open issues (${iss.length})</h3><ul class="reqs">${iss.map(([k, v]) => `<li><span class="lnk" data-iss="${esc(k)}">${esc(k)}</span> <span class="other">${esc(snip(v))}</span></li>`).join("")}</ul>`;
+    if (gaps.length) html += `<h3>Source gaps (${gaps.length})</h3><ul class="reqs">${gaps.map(r => reqLi(r)).join("")}</ul>`;
+    paint(html);
   }
   function overviewHtml() {
     const c = D.meta.counts;
@@ -672,7 +774,17 @@
     `Generated from the product tree · <b>${D.meta.counts.external}</b> external systems · <b>${D.meta.counts.element}</b> elements · <b>${D.meta.counts.interface}</b> interfaces · ${esc(D.meta.revision)}`;
   document.getElementById("h1").textContent = (D.meta.layers || []).map(l => l.name).join(" · ") || "Views of the work products";
   buildTree(); buildAreas(); buildCats(); buildPresets(); buildLegend();
+  (() => {            // drag the left edge of the details panel to widen it
+    const shell = panel.parentElement, hd = h("div", { className: "pw-handle", title: "Drag to resize the details" });
+    shell.appendChild(hd);
+    hd.addEventListener("pointerdown", ev => {
+      ev.preventDefault(); hd.setPointerCapture(ev.pointerId);
+      const mv = e => { const w = Math.max(300, Math.min(window.innerWidth * 0.6, shell.getBoundingClientRect().right - e.clientX)); shell.style.setProperty("--pw", w + "px"); };
+      const up = () => { hd.removeEventListener("pointermove", mv); hd.removeEventListener("pointerup", up); window.dispatchEvent(new Event("resize")); };
+      hd.addEventListener("pointermove", mv); hd.addEventListener("pointerup", up);
+    });
+  })();
   render(D.root); setVB(viewFit(D.root));
   select(null);
-  window.__views = { zoomIn, zoomOut, goView, navigate, select, selectArea, reqPanel, listPanel, get lit() { return litArea; }, get cur() { return cur; }, get busy() { return busy; }, get sel() { return sel; } };
+  window.__views = { zoomIn, zoomOut, goView, navigate, select, selectArea, reqPanel, listPanel, issuePanel, searchPanel, goBack, get lit() { return litArea; }, get cur() { return cur; }, get busy() { return busy; }, get sel() { return sel; } };
 })();

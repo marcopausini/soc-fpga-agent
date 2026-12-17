@@ -62,6 +62,28 @@ for (const v of views) await visit(v);
 await p.keyboard.press('Escape'); await idle(); await p.keyboard.press('Escape'); await idle();
 const after = await p.evaluate(() => window.__views.cur);
 report.push(`zoom out twice from the last view: now at ${after}`);
+// open the details of every requirement, parameter and source gap, every issue it links and every element;
+// fail on a panel wider than itself; screenshot the row with the most subrequirements
+const ids = await p.evaluate(() => ({ reqs: DATA.requirements ? DATA.requirements.items.map(r => r.id) : [],
+  iss: DATA.subreqs ? Object.keys(DATA.subreqs.issues) : [], els: Object.keys(DATA.items) }));
+const wideOf = () => p.evaluate(() => { const d = document.getElementById('panel'); return d.scrollWidth - d.clientWidth; });
+let most = null, mostN = -1; const wideP = [];
+for (const id of ids.reqs) {
+  const n = await p.evaluate(i => { window.__views.reqPanel(i); return document.querySelectorAll('#panel li').length; }, id);
+  if (await wideOf() > 1) wideP.push(id);
+  if (n > mostN) { mostN = n; most = id; }
+}
+for (const id of ids.iss) { await p.evaluate(i => window.__views.issuePanel(i), id); if (await wideOf() > 1) wideP.push(id); }
+for (const id of ids.els) { await p.evaluate(i => window.__views.select(i, true), id); if (await wideOf() > 1) wideP.push(id); }
+if (ids.reqs.length) {
+  await p.evaluate(() => window.__views.searchPanel('shall'));
+  const hits = await p.evaluate(() => document.querySelectorAll('#panel [data-req]').length);
+  if (!hits) errs.push('search for "shall" finds no requirement');
+  await p.evaluate(() => window.__views.goBack());
+}
+if (wideP.length) errs.push('details wider than the panel: ' + wideP.join(', '));
+if (most) { await p.evaluate(i => window.__views.reqPanel(i), most); await p.waitForTimeout(150); await p.screenshot({ path: `${out}/details-${most}.png` }); }
+report.push(`details opened: ${ids.reqs.length} rows, ${ids.iss.length} issues, ${ids.els.length} elements and interfaces`);
 console.log(report.join('\n'));
 console.log(`views: ${views.length}, reached: ${reached.size}`);
 console.log(errs.length ? 'ERRORS:\n' + errs.join('\n') : 'errors: 0');

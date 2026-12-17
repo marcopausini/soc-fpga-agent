@@ -48,7 +48,7 @@ h1 { font-size: 21px; font-weight: 600; letter-spacing: -.01em; margin: 2px 0 2p
 .cat .n { font-family: var(--mono); font-size: 11px; color: var(--dim); }
 
 /* shell */
-.shell { flex: 1; display: grid; grid-template-columns: 250px minmax(0, 1fr) 370px; min-height: 0; }
+.shell { flex: 1; display: grid; grid-template-columns: 250px minmax(0, 1fr) var(--pw, 370px); min-height: 0; position: relative; }
 .outline { border-right: 1px solid var(--rule); background: var(--surface); display: flex; flex-direction: column; min-height: 0; }
 .outline-head { padding: 12px 14px 8px; display: flex; flex-direction: column; gap: 8px; border-bottom: 1px solid var(--rule); }
 .outline-head input { width: 100%; padding: 5px 8px; border: 1px solid var(--rule-2); border-radius: 4px; background: var(--bg); font-size: 13px; }
@@ -199,12 +199,12 @@ svg.entered .nd, svg.entered .ed, svg.entered .lb, svg.entered .pt, svg.entered 
 .empty { color: var(--dim); font-size: 13px; }
 .excl { font-size: 12.5px; }
 .excl li { margin: 4px 0 4px 16px; }
-.shell.no-tree { grid-template-columns: 0 minmax(0, 1fr) 370px; }
+.shell.no-tree { grid-template-columns: 0 minmax(0, 1fr) var(--pw, 370px); }
 .shell.no-panel { grid-template-columns: 250px minmax(0, 1fr) 0; }
 .shell.no-tree.no-panel { grid-template-columns: 0 minmax(0, 1fr) 0; }
 .shell.no-tree .outline, .shell.no-panel .panel { overflow: hidden; border: 0; padding: 0; }
 .tools button[aria-pressed="false"] { opacity: .55; }
-@media (max-width: 1250px) { .shell { grid-template-columns: 210px minmax(0, 1fr) 320px; } }
+@media (max-width: 1250px) { .shell { grid-template-columns: 210px minmax(0, 1fr) var(--pw, 320px); } }
 
 /* ---------------- work area */
 .work { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -239,3 +239,12 @@ ul.subs { margin: 6px 0 0 0; padding-left: 16px; font-size: 13px; }
 ul.subs li { margin: 3px 0; }
 ul.subs .other { display: block; color: var(--faint); font-size: 12px; }
 ul.subs.rw li { border-left: 3px solid var(--hi); padding-left: 6px; list-style: none; }
+.pw-handle { position: absolute; top: 0; bottom: 0; right: calc(var(--pw, 370px) - 3px); width: 6px; cursor: col-resize; z-index: 5; }
+.pw-handle:hover { background: color-mix(in oklch, var(--hi) 50%, transparent); }
+.shell.no-panel .pw-handle { display: none; }
+@media (max-width: 1250px) { .pw-handle { right: calc(var(--pw, 320px) - 3px); } }
+.panel .back { font: inherit; font-size: 12px; border: 1px solid var(--rule); background: var(--surface); border-radius: 4px; padding: 2px 8px; margin-bottom: 10px; cursor: pointer; color: var(--dim); }
+ul.reqs .tag, details.rq .tag { font-family: var(--mono); font-size: 11px; color: var(--dim); }
+details.rq { margin: 4px 0; font-size: 13px; }
+details.rq summary { cursor: pointer; }
+.chip.lnk { cursor: pointer; }
