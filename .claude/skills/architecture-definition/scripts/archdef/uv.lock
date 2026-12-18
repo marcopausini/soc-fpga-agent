@@ -1,5 +1,5 @@
 version = 1
-revision = 5
+revision = 3
 requires-python = "==3.12.*"
 
 [[package]]
@@ -21,7 +21,7 @@ dev = [
 requires-dist = [
     { name = "jsonschema", specifier = "==4.26.0" },
     { name = "pyyaml", specifier = "==6.0.4" },
-    { name = "syr", editable = "../syr" },
+    { name = "syr", editable = "../../../requirements-engineer/scripts/syr" },
 ]
 
 [package.metadata.requires-dev]
@@ -203,7 +203,7 @@ wheels = [
 [[package]]
 name = "syr"
 version = "0.2.0"
-source = { editable = "../syr" }
+source = { editable = "../../../requirements-engineer/scripts/syr" }
 dependencies = [
     { name = "jsonschema" },
     { name = "pypdf" },

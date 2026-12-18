@@ -10,7 +10,7 @@ dependencies = [
 ]
 
 [tool.uv.sources]
-syr = { path = "../syr", editable = true }
+syr = { path = "../../../requirements-engineer/scripts/syr", editable = true }
 
 [project.scripts]
 archdef = "archdef.cli:main"
