@@ -5,16 +5,21 @@
 """Print the text of requirements of the SYR graph, walking every nested list.
 
 Usage:
-  uv run req_texts.py <project> --thread <thread>        # the requirements of arch/recovery/<thread>.yaml
+  uv run req_texts.py <project> --thread <thread>        # the requirements of the thread's view (archmodel.py)
   uv run req_texts.py <project> <id> [<id> ...]
   uv run req_texts.py <project> --all                    # every id
+  uv run req_texts.py --selftest
 Each line: id, kind (row, sub, reworded, parameter), the conditions (`when`) of its parents, its text,
 and the code of its stated row. Use it for the thread list and for the brief of an independent reading.
+Kinds `row`, `sub` and `reworded` are the subrequirements; `group` and `parameter` are not.
 """
 import sys
+import tempfile
 from pathlib import Path
 
 import yaml
+
+import archmodel
 
 
 def walk(node, sid: str, whens: list[str], kind: str, out: dict) -> None:
@@ -48,15 +53,35 @@ def collect(project: Path) -> dict:
     return out
 
 
+def selftest() -> int:
+    with tempfile.TemporaryDirectory() as d:
+        p = Path(d)
+        archmodel.write_fixture(p, archmodel.fixture())
+        c = collect(p)
+        kinds = {i: v[0] for i, v in c.items()}
+        want = {"AAAAAA": "row", "BBBBBB": "sub", "GGGGGG": "group", "CCCCCC": "sub", "DDDDDD": "row", "EEEEEE": "row", "PPPPPP": "parameter"}
+        hit = kinds == want
+        print(f"{'OK  ' if hit else 'MISS'} kinds per id" + ("" if hit else f"  {kinds}"))
+        ids = archmodel.thread_view(p, "t")["requirements"]
+        hit2 = ids == ["AAAAAA", "BBBBBB"] and all(i in c for i in ids)
+        print(f"{'OK  ' if hit2 else 'MISS'} requirements of the thread view")
+        return 0 if hit and hit2 else 1
+
+
 def main(argv: list[str]) -> int:
+    if argv[1:] == ["--selftest"]:
+        return selftest()
     if len(argv) < 3:
         print(__doc__)
         return 1
     project = Path(argv[1])
     allr = collect(project)
     if argv[2] == "--thread":
-        rec = yaml.safe_load((project / f"arch/recovery/{argv[3]}.yaml").read_text())
-        ids = rec["thread"]["requirements"]
+        try:
+            ids = archmodel.thread_view(project, argv[3])["requirements"]
+        except ValueError as e:
+            print(f"error: {e}")
+            return 1
     elif argv[2] == "--all":
         ids = list(allr)
     else:

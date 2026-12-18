@@ -1,17 +1,33 @@
-# Release of a thread
+# Release and re-check
 
-Spec §8. Closes a thread after activities 1 to 4: one revision of the approved products, then the release. Not an activity: no blind reading. Reference run RUN-025.
+Spec §8, `ELI` §4. Each release is the release approval of methodology §5 at a gate, with a Git tag on `main` of the project repository, pushed; the earlier tag stays. Not an activity: no blind reading.
+
+| Approved at | Tag |
+|---|---|
+| Catalogue gate | `eli-opscon-v<n>` |
+| Structure gate | `sya-level1-v<n>`; a thread released before level 1, its mapping approved with it and `check_scenarios.py` and `check_element.py` on its modules passing: its `agrees_with` written, `sya-<thread>-v<n>` |
+| Scenario gate | the thread's `agrees_with` (the catalogue and level-1 tags) written, `sya-<thread>-v<n>` |
+| Element gate | `sya-<module>-v<n>` |
+| Release gate of a thread (below) | the thread's `agrees_with` written, `sya-<thread>-v<n>` |
+
+`<n>` is the next number of that name. After a tag of the catalogue or of level 1, the re-check below.
+
+## Thread
+
+Packages a thread after activities 3 and 4: one revision of the approved products, then the release. Reference run RUN-025.
 
 | Budget | Limit |
 |---|---|
 | Tokens written | 0.6 M (RUN-025: 0.31 M) |
 | Question rounds | 3 of at most 4 units, gate included |
 
-## Steps
-
-1. **Complete**: every module of the thread passes `check_element.py`; `check_structure.py`, `check_scenarios.py` OK.
+1. **Complete**: every module of the thread passes `check_element.py`; `check_opscon.py`, `check_structure.py`, `check_scenarios.py` OK.
 2. **Consistency** across the model, the flows and the module specifications: one term per state, one value per parameter, every method a flow calls still declared. Propose each edit; a `SYR` text is flagged as an issue, never edited.
 3. **Open issues** of the thread in one table, each classed: SW team (a TBD the driver or application takes as a parameter), µarch, `SYR` revision, later thread, or blocking the release. No answer invented.
 4. **Gaps** the earlier gates left undecided: one unit each, with options.
-5. **Package** `arch/release/<thread>-v<n>/`: the structure view and every sequence diagram rendered to SVG (`plantuml` skill); `README.md`, one page for the SW and verification teams: what it holds, where the flows, driver methods (`spec.yaml#methods`) and verification scenarios are, the open issues that concern them, what it does not hold (RTL, testbench, µarch).
-6. **Release gate**: the edits, the issue table, the answers, the package. After approval: commit, tag `sya-<thread>-v<n>` on `main` of the project repository, push the tag.
+5. **Package** `arch/release/<thread>-v<n>/`: the thread's structure view and every sequence diagram rendered to SVG (`plantuml` skill); `README.md`, one page for the SW and verification teams: what it holds, where the flows, driver methods (`spec.yaml#methods`) and verification scenarios are, the open issues that concern them, what it does not hold (RTL, testbench, µarch).
+6. **Release gate**: the edits, the issue table, the answers, the package. After approval: write `agrees_with`, commit, tag.
+
+## Re-check
+
+After a new tag of level 1: for every released thread (a thread file with `agrees_with`), `check_scenarios.py` and `check_element.py` on each of its modules. After a new tag of the catalogue: the same, for the threads whose scenarios it changed, and `check_element.py` on the modules whose scope its `coverage.uncovered` changed. Each failure is a change of that thread: made by activity 3 or 4, approved at its scenario or element gate, released under a new tag.

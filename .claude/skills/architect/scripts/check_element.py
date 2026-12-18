@@ -8,7 +8,7 @@ Form: arch/modules/<module>/spec.md (master: sections and ID'd statements), spec
 data), regs/*.yaml (regassist registers), testplan.yaml (verification scenarios, testplan/1). Template: ../assets/module-spec/.
 
 Usage:
-  uv run check_element.py <project> <thread> <module>
+  uv run check_element.py <project> <thread> <module>   # model arch/model/system.yaml; scope: the thread's view and eli/opscon.yaml coverage.uncovered
   uv run check_element.py --selftest
 Exit 0 OK, 2 failures, 1 error.
 """
@@ -19,6 +19,8 @@ import tempfile
 from pathlib import Path
 
 import yaml
+
+import archmodel
 
 SECTIONS = ["Overview", "Context", "Parameters", "Clock domains", "Interfaces", "Register map", "Operation",
             "Features", "Methods", "Error and status", "Performance", "Requirements", "Verification", "Decisions"]
@@ -74,9 +76,13 @@ def reg_names(files: list[Path]) -> set[str]:
 
 def check(project: Path, thread: str, module: str) -> list[str]:
     F: list[str] = []
-    m = load(project / f"arch/model/{thread}.yaml")
+    m = load(project / "arch/model/system.yaml")
     if not isinstance(m, dict):
-        return [f"schema: arch/model/{thread}.yaml missing"]
+        return ["schema: arch/model/system.yaml missing"]
+    try:
+        view = archmodel.thread_view(project, thread)
+    except ValueError as ex:
+        return [f"schema: {ex}"]
     e = {x["id"]: x for x in m.get("elements") or []}.get(module)
     if not e or e.get("kind") != "pl-module" or e.get("origin") != "developed":
         return [f"schema: {module} is not a developed pl-module of the model"]
@@ -93,10 +99,9 @@ def check(project: Path, thread: str, module: str) -> list[str]:
     P = y.get("key_prefix") or "?"
 
     reqs = graph_ids(project)
-    iss_f, rec_f = project / "syr/issues.md", project / f"arch/recovery/{thread}.yaml"
+    iss_f = project / "syr/issues.md"
     issues = set(re.findall(r"\bISS-\d+\b", iss_f.read_text())) if iss_f.exists() else set()
-    rec_el = project / f"arch/recovery/{thread}.{module}.yaml"
-    rcs = {x for f in (rec_f, rec_el) if f.exists() for x in re.findall(r"\bRC-\d+\b", f.read_text())}
+    rcs = {x for f in sorted((project / "arch/recovery").glob("*.yaml")) for x in re.findall(r"\bRC-\d+\b", f.read_text())}  # every list
     sds = {x["id"] for x in m.get("decisions") or []}
     my_ifs = {i["id"] for i in m.get("interfaces") or [] if module in (i.get("ends") or [])}
     my_mts = {x["id"] for x in m.get("methods") or [] if x.get("element") == module}
@@ -150,8 +155,10 @@ def check(project: Path, thread: str, module: str) -> list[str]:
         if iss not in issues:
             F.append(f"held {r}: issue {iss} not in syr/issues.md")
     targets = {module} | my_ifs
+    uncovered = {u.get("requirement") for u in (archmodel.load_catalogue(project).get("coverage") or {}).get("uncovered") or []}
+    scope = set(view["requirements"]) | uncovered
     for a in m.get("allocations") or []:
-        if set(a.get("to") or []) & targets:
+        if set(a.get("to") or []) & targets and a.get("requirement") in scope:
             r = a.get("requirement")
             if r not in covered and r not in held:
                 F.append(f"coverage: {r} allocated to {module} or its interfaces, neither covered by a requirement nor held")
@@ -251,7 +258,7 @@ Does a thing.
 
 | Key | Statement | Basis |
 |---|---|---|
-| M-1 | Owns the thing. | AAAAAA |
+| M-1 | Owns the thing. | AAAAAA, RC-001 |
 
 ## Parameters
 
@@ -322,17 +329,10 @@ Data: `spec.yaml#decisions`
 def selftest() -> int:
     with tempfile.TemporaryDirectory() as td:
         p = Path(td)
-        for sub in ("syr/graph", "arch/model", "arch/modules/mod/regs"):
-            (p / sub).mkdir(parents=True)
-        (p / "syr/graph/a.yaml").write_text("rows:\n- id: AAAAAA\n- id: BBBBBB\n")
-        (p / "syr/issues.md").write_text("| ISS-1 | x |\n")
-        (p / "arch/model/t.yaml").write_text(yaml.safe_dump({
-            "elements": [{"id": "mod", "kind": "pl-module", "origin": "developed"},
-                         {"id": "drv", "kind": "ps-component", "origin": "developed"}],
-            "interfaces": [{"id": "if1", "ends": ["drv", "mod"]}],
-            "methods": [{"id": "mod.set", "element": "mod"}],
-            "decisions": [{"id": "SD-001"}],
-            "allocations": [{"requirement": "AAAAAA", "to": ["mod"]}, {"requirement": "BBBBBB", "to": ["if1"]}]}))
+        docs = archmodel.fixture()
+        archmodel.write_fixture(p, docs)
+        (p / "arch/modules/mod/regs").mkdir(parents=True)
+        (p / "arch/recovery/mod.yaml").write_text(yaml.safe_dump({"element": "mod", "thread": "t", "candidates": [{"id": "RC-001"}]}))
         (p / "arch/modules/mod/regs/mod.yaml").write_text(yaml.safe_dump({"block": {"name": "MOD", "registers": [
             {"name": "CTRL", "fields": [{"name": "EN"}]}, {"name": "STAT", "fields": [{"name": "X"}]}]}}))
         good = {
@@ -343,7 +343,7 @@ def selftest() -> int:
             "interfaces": [{"id": "if1", "protocol": "AXI4-Lite", "ports": [{"name": "s_axi", "direction": "in", "width": 32}], "basis": ["M-R1"]}],
             "methods": [{"id": "mod.set", "purpose": "p", "registers": ["CTRL.EN"], "basis": ["M-R1"]}],
             "budgets": [{"id": "LAT", "value": 10, "unit": "cycles", "basis": ["M-R2"]}],
-            "held": [{"requirement": "BBBBBB", "issue": "ISS-1"}],
+            "held": [{"requirement": "BBBBBB", "issue": "ISS-1"}, {"requirement": "DDDDDD", "issue": "ISS-1"}],
             "decisions": [{"id": "M-D1", "question": "q", "options": ["a", "b"], "choice": "a", "rationale": "r", "anchors": ["SD-001"]}],
         }
         (p / "arch/modules/mod/testplan.yaml").write_text(yaml.safe_dump({"format": "testplan/1", "testpoints": [
@@ -370,14 +370,24 @@ def selftest() -> int:
                 return g, t
             return seed
 
+        cat_f = p / "eli/opscon.yaml"
+
+        def C(f):  # a seed on the catalogue: the scope of the subrequirements
+            def seed(g, t):
+                c = copy.deepcopy(docs["cat"])
+                f(c)
+                cat_f.write_text(yaml.safe_dump(c))
+                return g, t
+            return seed
+
         seeds = {
             "not a developed pl-module": None,
             "differ from the template order": R("## Features", "## Feature list"),
             "duplicate key": R("| M-3 |", "| M-2 |"),
             "key not of the form": R("| M-3 |", "| X-3 |"),
             "needs 5 columns": R("| allocated | test |", "| allocated |"),
-            "does not resolve": R("| M-1 | Owns the thing. | AAAAAA |", "| M-1 | Owns the thing. | SD-999 |"),
-            "no basis": R("| M-1 | Owns the thing. | AAAAAA |", "| M-1 | Owns the thing. |  |"),
+            "does not resolve": R("| M-1 | Owns the thing. | AAAAAA, RC-001 |", "| M-1 | Owns the thing. | RC-999 |"),
+            "no basis": R("| M-1 | Owns the thing. | AAAAAA, RC-001 |", "| M-1 | Owns the thing. |  |"),
             "kind '": R("| allocated | test |", "| copied | test |"),
             "verification '": R("| allocated | test |", "| allocated | review |"),
             "not from a statement": R("| allocated | test | AAAAAA |", "| allocated | test | AAAAAA, M-1 |"),
@@ -385,6 +395,7 @@ def selftest() -> int:
             "without a decision": R("| derived | analysis | M-D1 |", "| derived | analysis | AAAAAA |"),
             "no acceptance": R("| M-V1 | Acceptance: bit-exact; oracle: ISS-1; testplan: ISS-1. | M-R1 |\n", ""),
             "neither covered": Y(lambda g: g.update(held=[])),
+            "coverage: EEEEEE": C(lambda c: c["coverage"]["uncovered"].append({"requirement": "EEEEEE", "group": "constraint", "reason": "r"})),
             "held BBBBBB": Y(lambda g: g["held"][0].update(issue="ISS-9")),
             "no such key": R("`spec.yaml#budgets`", "`spec.yaml#budget`"),
             "not pointed to": R("Data: `spec.yaml#budgets`", "Budgets above."),
@@ -409,6 +420,7 @@ def selftest() -> int:
             else:
                 g, t = seed(copy.deepcopy(good), GOOD_MD)
                 res = run(g, t)
+            cat_f.write_text(yaml.safe_dump(docs["cat"]))
             hit = any(name in x for x in res)
             print(f"{'OK  ' if hit else 'MISS'} {name}" + ("" if hit else f"  {res}"))
             ok &= hit

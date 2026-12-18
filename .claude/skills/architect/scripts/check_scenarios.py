@@ -5,7 +5,7 @@
 """Check the operational scenarios and flows of a thread (spec process.md §5, §7).
 
 Usage:
-  uv run check_scenarios.py <project> <thread>   # arch/scenarios/<thread>.yaml against arch/model/<thread>.yaml
+  uv run check_scenarios.py <project> <thread>   # the thread's view (archmodel.py): arch/threads/<thread>.yaml, eli/opscon.yaml, arch/model/system.yaml
   uv run check_scenarios.py --selftest
 Exit 0 OK, 2 failures, 1 error.
 """
@@ -16,6 +16,8 @@ import tempfile
 from pathlib import Path
 
 import yaml
+
+import archmodel
 
 REG = re.compile(r"\b(register|REG_[A-Z0-9_]+|0x[0-9A-Fa-f]+)\b", re.I)
 KINDS = {"call", "message", "wait", "reply", "invoke"}
@@ -30,22 +32,39 @@ def graph_ids(project: Path) -> set[str]:
 
 def check(project: Path, thread: str) -> list[str]:
     F: list[str] = []
-    sp = project / f"arch/scenarios/{thread}.yaml"
-    if not sp.exists():
-        return [f"schema: {sp.relative_to(project)} missing"]
-    s = yaml.safe_load(sp.read_text()) or {}
-    m = yaml.safe_load((project / f"arch/model/{thread}.yaml").read_text()) or {}
-    tree = {x["id"]: x for x in (yaml.safe_load((project / "syr/context/product-tree.yaml").read_text()) or {}).get("items", [])}
+    if archmodel.load_thread(project, thread) is None:
+        return [f"schema: arch/threads/{thread}.yaml missing"]
+    if not (project / "arch/model/system.yaml").exists():
+        return ["schema: arch/model/system.yaml missing"]
+    th = archmodel.load_thread(project, thread) or {}
+    m = archmodel.load_model(project)
+    cat = archmodel.load_catalogue(project)
+    v = archmodel.thread_view(project, thread)
+    items = {x["id"]: x for x in (yaml.safe_load((project / "syr/context/product-tree.yaml").read_text()) or {}).get("items", [])}
+    tree = {i: x for i, x in items.items() if x.get("kind") in ("external", "interface", "element")}  # actors, external interfaces; first-level elements are in level 1 (spec §4 done)
+    ifs = [i for i in m.get("interfaces") or [] if len(i.get("ends") or []) == 2]
     els = {e["id"]: e for e in m.get("elements") or []}
     mts = {x["id"]: x for x in m.get("methods") or []}
+    csc = {s.get("id"): s for s in cat.get("scenarios") or []}
+    wsf = {w.get("id") for w in m.get("subfunctions") or []}
+    flows = {f.get("scenario") for f in m.get("flows") or []}
     reqs = graph_ids(project)
     issues = set(re.findall(r"\bISS-\d+\b", (project / "syr/issues.md").read_text()))
 
     def passive(x: str) -> bool:  # external system or hardware part: may exchange plain messages
         e = els.get(x)
         if e:
-            return e.get("kind") in {"external", "device"}
+            return e.get("kind") == "device"
         return x in tree
+
+    def crosses(a: str, b: str, method: str | None) -> bool:
+        """An interface of the model whose ends are a and b, or (a call) one that lists the method and has b as an end."""
+        for i in ifs:
+            if set(i["ends"]) == {a, b}:
+                return True
+            if method and method in (i.get("methods") or []) and b in i["ends"]:
+                return True
+        return False
 
     def trace_ok(owner: str, t) -> None:
         if not t:
@@ -57,21 +76,34 @@ def check(project: Path, thread: str) -> list[str]:
             elif x not in reqs:
                 F.append(f"{owner}: {x} not in syr/graph")
 
-    seen: set[str] = set()
-    sids = {x.get("id") for x in s.get("scenarios") or []}
-    for sc in s.get("scenarios") or []:
-        sid = sc.get("id", "?")
-        if sid in seen:
-            F.append(f"{sid}: duplicate id")
-        seen.add(sid)
-        for k in ("name", "trigger", "outcome"):
-            if not sc.get(k):
-                F.append(f"{sid}: no {k}")
-        trace_ok(sid, sc.get("satisfies"))
+    for i in v["unresolved"]:
+        F.append(f"{i}: not in the catalogue" if not str(i).startswith("WSF-") else f"{i}: subfunction not in the model")
+    for i in v["scenarios"]:
+        if not i.startswith("WSF-") and csc[i].get("level") != "summary" and i not in flows:
+            F.append(f"{i}: no flow in the model")
+    ids = [f.get("scenario") for f in m.get("flows") or []] + [w.get("id") for w in m.get("subfunctions") or []]
+    for x in sorted({i for i in v["scenarios"] if ids.count(i) > 1}):
+        F.append(f"{x}: duplicate id")
+    for j, e in enumerate(th.get("mapping") or [], 1):
+        to = e.get("to")
+        if to:
+            if to not in csc and to not in wsf:
+                F.append(f"mapping {e.get('was', j)}: to {to} not in the catalogue or the subfunctions of the model")
+        elif not e.get("reason"):
+            F.append(f"mapping {e.get('was', j)}: neither to nor reason")
+
+    sids = set(v["scenarios"])
+    bodies = [(f["scenario"], f) for f in v["flows"]] + [(w["id"], w) for w in v["subfunctions"]]
+    for sid, sc in bodies:
+        if sid.startswith("WSF-"):
+            for k in ("name", "trigger", "outcome"):
+                if not sc.get(k):
+                    F.append(f"{sid}: no {k}")
+            trace_ok(sid, sc.get("satisfies"))
         lifelines = sc.get("lifelines") or []
         for x in lifelines:
             if x not in els and x not in tree:
-                F.append(f"{sid}: lifeline {x} not an element or product-tree item")
+                F.append(f"{sid}: lifeline {x} not an item of the product tree nor an element of the model")
         if not sc.get("steps"):
             F.append(f"{sid}: no steps")
         if "call: " in yaml.safe_dump(sc.get("steps") or []) and not sc.get("on_call_failure"):
@@ -94,10 +126,14 @@ def check(project: Path, thread: str) -> list[str]:
                         F.append(f"{o}: call {st['call']} not a declared method")
                     elif mt.get("element") != b:
                         F.append(f"{o}: call {st['call']} is not a method of {b}")
+                if kind == "call" and a in els and b in els and not crosses(a, b, st["call"]):
+                    F.append(f"{o}: call {st['call']} from {a} to {b} crosses no interface of the model")
+                if kind in ("message", "reply") and (a in els) != (b in els) and not crosses(a, b, None):
+                    F.append(f"{o}: {kind} between {a} and {b} goes over no interface of the model")
                 if kind == "message" and not (passive(a) or passive(b)):
                     F.append(f"{o}: message between two software or PL elements: use a declared method")
                 if kind == "invoke" and (st["invoke"] not in sids or st["invoke"] == sid):
-                    F.append(f"{o}: invoke {st['invoke']} not another scenario of the thread")
+                    F.append(f"{o}: invoke {st['invoke']} not another scenario of the thread's view")
                 if kind == "wait":
                     w = st["wait"] or {}
                     if not w.get("condition"):
@@ -119,54 +155,46 @@ def check(project: Path, thread: str) -> list[str]:
 def selftest() -> int:
     with tempfile.TemporaryDirectory() as d:
         p = Path(d)
-        for sub in ("syr/graph", "syr/context", "arch/model", "arch/scenarios"):
-            (p / sub).mkdir(parents=True)
-        (p / "syr/graph/a.yaml").write_text("rows:\n- id: AAAAAA\n")
-        (p / "syr/issues.md").write_text("| ISS-1 | x |\n")
-        (p / "syr/context/product-tree.yaml").write_text(yaml.safe_dump({"items": [{"id": "MGRMGR"}]}))
-        (p / "arch/model/t.yaml").write_text(yaml.safe_dump({
-            "elements": [{"id": "app", "kind": "ps-component"}, {"id": "mod", "kind": "pl-module"}],
-            "methods": [{"id": "mod.set", "element": "mod"}]}))
-        good = {"scenarios": [{"id": "OS-01", "name": "n", "trigger": "t", "outcome": "o", "satisfies": ["AAAAAA"], "on_call_failure": "X_ACCESS; stop",
-                               "lifelines": ["MGRMGR", "app", "mod"],
-                               "steps": [{"from": "MGRMGR", "to": "app", "message": "enable", "traces": ["AAAAAA"]},
-                                         {"from": "app", "to": "mod", "call": "mod.set", "traces": ["AAAAAA"],
-                                          "alt": [{"when": "fails", "steps": [{"from": "app", "to": "MGRMGR", "reply": "error", "traces": ["ISS-1"]}]}]},
-                                         {"from": "app", "wait": {"condition": "locked", "issue": "ISS-1"}, "traces": ["ISS-1"]}]}]}
-        f = p / "arch/scenarios/t.yaml"
-        f.write_text(yaml.safe_dump(good))
+        docs = archmodel.fixture()
+        archmodel.write_fixture(p, docs)
         bad = check(p, "t")
         if bad:
             print("selftest: good input fails:", bad)
             return 1
-        S = lambda g: g["scenarios"][0]
+        FL = lambda g: g["model"]["flows"][0]
+        WS = lambda g: g["model"]["subfunctions"][0]
         seeds = {
-            "duplicate id": lambda g: g["scenarios"].append(copy.deepcopy(S(g))),
-            "no trigger": lambda g: S(g).pop("trigger"),
-            "no trace": lambda g: S(g).update(satisfies=[]),
-            "not in syr/graph": lambda g: S(g).update(satisfies=["ZZZZZZ"]),
-            "lifeline": lambda g: S(g)["lifelines"].append("ghost"),
-            "no steps": lambda g: S(g).update(steps=[]),
-            "needs one of": lambda g: S(g)["steps"][0].pop("message"),
-            "not a lifeline": lambda g: S(g)["steps"][0].update(to="mod2"),
-            "not a declared method": lambda g: S(g)["steps"][1].update(call="mod.nope"),
-            "is not a method of": lambda g: S(g)["steps"][1].update(to="app", **{"from": "mod"}),
-            "use a declared method": lambda g: S(g)["steps"][1].update(message="poke"),
-            "without a condition": lambda g: S(g)["steps"][2]["wait"].pop("condition"),
-            "deadline or a TBD": lambda g: S(g)["steps"][2]["wait"].pop("issue"),
-            "not another scenario": lambda g: S(g)["steps"].append({"from": "app", "invoke": "OS-99", "traces": ["AAAAAA"]}),
-            "no on_call_failure": lambda g: S(g).pop("on_call_failure"),
-            "names a register": lambda g: S(g)["steps"][0].update(message="write register ENABLE"),
-            "not in syr/issues.md": lambda g: S(g)["steps"][2].update(traces=["ISS-99"]),
-            "alt 1: no condition": lambda g: S(g)["steps"][1]["alt"][0].pop("when"),
+            "not in the catalogue": lambda g: g["thr"]["scenarios"].append("OPS-77"),
+            "no flow in the model": lambda g: g["model"].update(flows=g["model"]["flows"][1:]),
+            "subfunction not in the model": lambda g: g["model"].update(subfunctions=[]),
+            "neither to nor reason": lambda g: g["thr"].update(mapping=[{"was": "old-1", "to": None}]),
+            "to OPS-88 not in the catalogue": lambda g: g["thr"].update(mapping=[{"was": "old-1", "to": "OPS-88"}]),
+            "duplicate id": lambda g: g["model"]["flows"].append(copy.deepcopy(FL(g))),
+            "no trigger": lambda g: WS(g).pop("trigger"),
+            "no trace": lambda g: WS(g).update(satisfies=[]),
+            "not in syr/graph": lambda g: WS(g).update(satisfies=["ZZZZZZ"]),
+            "lifeline ghost": lambda g: FL(g)["lifelines"].append("ghost"),
+            "no steps": lambda g: FL(g).update(steps=[]),
+            "needs one of": lambda g: FL(g)["steps"][0].pop("message"),
+            "not a lifeline": lambda g: FL(g)["steps"][0].update(to="mod2"),
+            "crosses no interface": lambda g: g["model"]["interfaces"][0].update(ends=["app", "oth"], methods=[]),
+            "goes over no interface": lambda g: g["model"]["interfaces"][2].update(ends=["EXTEXT", "oth"]),
+            "not a declared method": lambda g: FL(g)["steps"][1].update(call="mod.nope"),
+            "is not a method of": lambda g: FL(g)["steps"][1].update(to="app", **{"from": "mod"}),
+            "use a declared method": lambda g: (FL(g)["steps"][1].pop("call"), FL(g)["steps"][1].update(message="poke")),
+            "without a condition": lambda g: FL(g)["steps"][2]["wait"].pop("condition"),
+            "deadline or a TBD": lambda g: FL(g)["steps"][2]["wait"].pop("issue"),
+            "not another scenario of the thread's view": lambda g: FL(g)["steps"].append({"from": "app", "invoke": "OPS-99", "traces": ["AAAAAA"]}),
+            "no on_call_failure": lambda g: FL(g).pop("on_call_failure"),
+            "names a register": lambda g: FL(g)["steps"][0].update(message="write register ENABLE"),
+            "not in syr/issues.md": lambda g: FL(g)["steps"][2].update(traces=["ISS-99"]),
+            "alt 1: no condition": lambda g: FL(g)["steps"][1]["alt"][0].pop("when"),
         }
         ok = True
         for name, seed in seeds.items():
-            g = copy.deepcopy(good)
+            g = copy.deepcopy(docs)
             seed(g)
-            if "use a declared method" in name:
-                S(g)["steps"][1].pop("call")
-            f.write_text(yaml.safe_dump(g))
+            archmodel.write_fixture(p, g)
             hit = any(name in x for x in check(p, "t"))
             print(f"{'OK  ' if hit else 'MISS'} {name}")
             ok &= hit

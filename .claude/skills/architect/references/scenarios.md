@@ -1,35 +1,45 @@
 # 3. Operational scenarios
 
-Spec §5 (AD-09). Product `arch/scenarios/<thread>.yaml`; sensor `check_scenarios.py`; views `sequence_views.py`.
+Spec §1.1, §5 (AD-16). One thread. Products `arch/threads/<thread>.yaml` and, in `arch/model/system.yaml`, the thread's flows, white-box subfunctions and driver methods; sensor `check_scenarios.py`; views `sequence_views.py`, `structure_view.py <project> <thread>`.
 
 | Budget | Limit |
 |---|---|
-| Tokens written | 0.8 M (first run: 0.46 M after the method choice) |
+| Tokens written | 0.8 M (first thread: 0.46 M for 9 scenarios) |
 | Scenarios | 10 (more: the thread is too wide; ask) |
-| Question rounds | 3: list gate, one flow round, scenario gate |
+| Question rounds | 2: one flow round, scenario gate |
 
-## 3a. Scenario list
+## 3a. Scenarios of the thread
 
-1. **Goals.** Name the thread's summary goal (no flow), then its user goals: one primary actor reaches one goal of value in one sitting (Cockburn's coffee-break test); anything smaller is a step. A system-started goal (power-on, a poll) has the application as actor. Steps two scenarios share form a **subfunction**, callable alone. Unasked events (lock loss, lost reference, drift, saturation) form one **monitoring** scenario.
-2. **Coverage walk.** Walk the life-cycle situations (bring-up, configuration, operation, monitoring, test, fault, recovery) over the list: each is covered by a scenario or a branch, or shown at the gate with its reason. Group the thread requirements no scenario satisfies by why (constraint, signal property, IP configuration, structure). Then read the earlier flows and map each to a scenario or a reason.
-3. **List gate**: the list, the walk, the uncovered requirements, the comparison. Flows start after this gate.
+```yaml
+thread: <thread>
+scope: <one sentence>
+scenarios: [OPS-<nn>]              # named by the project authority from the approved catalogue
+agrees_with: {catalogue: <tag>, level1: <tag>}   # written at release
+mapping:                           # only a thread released before level 1
+- {was: <earlier scenario id>, to: <OPS-<nn> or WSF-<nn>>}   # or reason: <text>
+```
+
+1. **Selection.** Write the scenarios the project authority named; the subfunctions they invoke follow from the catalogue. Nothing else: elements, interfaces and requirements are derived (`archmodel.py --thread`).
+2. **Recovery** of the thread's candidates (recovery.md step 3).
+3. **Gaps.** A scenario at the boundary a flow needs and the catalogue lacks is added to the catalogue (opscon.md, later change), shown at the scenario gate. No scenario-list gate.
+
+A thread released before level 1 (spec §8): map each earlier scenario to a catalogue scenario, or, where several flows share it, to a white-box subfunction; one that maps to neither is listed with its reason. Then `migrate_thread.py <project> <thread> <tag> --flows` moves the mapped flows into the model. The mapping is shown at the scenario gate, held with the structure gate.
 
 ## 3b. Flows
 
 ```yaml
-thread: <thread>
-method: <3a method, one line>
-scenarios:
-- id: OS-<nn>
+subfunctions:                      # white-box, in the model; callable by any thread
+- id: WSF-<nn>
   name: <name>
-  level: user-goal | subfunction
-  actor: <element or product-tree id>
-  goal: <one sentence>
+  actor: <element id>              # primary element
   trigger: <event>
   preconditions: [<modes, states>]
-  outcome: <observable at the system boundary>
+  outcome: <state reached>
   satisfies: [<requirement ids>]
-  invokes: [<OS-ids>]
+  invokes: [<OPS- or WSF-ids>]
+  lifelines, on_call_failure, steps: as below
+flows:                             # in the model, one per catalogue scenario
+- scenario: OPS-<nn>               # the catalogue entry, cited, not copied
   anchors: [<RC-ids, passage ids>]
   lifelines: [<ids, display order>]
   on_call_failure: <FLOW>_ACCESS in telemetry; <what follows>
@@ -37,13 +47,13 @@ scenarios:
   - from: <lifeline>
     to: <lifeline>
     call: <method of the `to` element>
-    # or message: <text> (to or from an external system or device) · reply: <text>
-    # or invoke: OS-<nn> · wait: {condition, deadline | issue: ISS-<n>}
+    # or message: <text> (to or from an actor or external interface) · reply: <text>
+    # or invoke: <OPS- or WSF-id> · wait: {condition, deadline | issue: ISS-<n>}
     args: {<name>: <value>}
     traces: [<requirement ids or ISS-n>]
     alt: [{when: <branch>, steps: [...]}]
 ```
 
-4. **Flows**, one scenario at a time: precondition check first, so a re-run over a system already in that state reaches the same postconditions; nominal path; then branches for waits and specific failures (a failed call is `on_call_failure`, once per flow). Failure codes `<FLOW>_<CLASS>`, classes PRE_CHECK, ACCESS, TIMEOUT, POST_CHECK. A missing method is added to the model and flagged for the gate. An unstated value (deadline, awaited state) is a TBD issue.
+4. **Flows**, one scenario at a time: precondition check first, so a re-run over a system already in that state reaches the same postconditions; nominal path; then branches for waits and specific failures (a failed call is `on_call_failure`, once per flow). Failure codes `<FLOW>_<CLASS>`, classes PRE_CHECK, ACCESS, TIMEOUT, POST_CHECK. A sequence of calls two flows share becomes a `WSF`. A missing method is added to the model, on an element and interface of level 1, and flagged for the gate; a missing element or interface is a change of level 1 (structure.md). An unstated value (deadline, awaited state) is a TBD issue.
 5. **Blind reading**: the reader writes the steps it expects for two random scenarios from their requirement texts and the model; each difference fixed or kept with its reason.
-6. **Scenario gate**: the diagrams, one scenario per row with its open TBDs; the methods added since activity 2. The approved flows go to the software team.
+6. **Scenario gate**: the diagrams, one scenario per row with its open TBDs; the white-box subfunctions; the methods added; changes of level 1 or of the catalogue, each with its own gate held here. After approval, release (release.md): the approved flows go to the software team.
