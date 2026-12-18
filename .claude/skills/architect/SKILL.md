@@ -15,6 +15,7 @@ The spec `../soc-fpga-engineering/architecture-definition/process.md` says what 
 | 2 | Structure and allocation | [structure.md](references/structure.md) | `arch/model/<thread>.yaml` |
 | 3 | Operational scenarios | [scenarios.md](references/scenarios.md) | `arch/scenarios/<thread>.yaml` |
 | 4 | System-element requirements and specification | [elements.md](references/elements.md) | `arch/modules/<module>/` |
+| – | Release of the thread (spec §8) | [release.md](references/release.md) | `arch/release/<thread>-v<n>/`, tag |
 
 One thread (named by the project authority, spec §1.1), one activity per run, in order; activity 4 one module per run.
 
