@@ -5,7 +5,7 @@
 """Check the module specification of one PL module (spec process.md §6, §7).
 
 Form: arch/modules/<module>/spec.md (master: sections and ID'd statements), spec.yaml (structured
-data), regs/*.yaml (regassist registers). Template: ../assets/module-spec/.
+data), regs/*.yaml (regassist registers), testplan.yaml (verification scenarios, testplan/1). Template: ../assets/module-spec/.
 
 Usage:
   uv run check_element.py <project> <thread> <module>
@@ -215,6 +215,29 @@ def check(project: Path, thread: str, module: str) -> list[str]:
     for n in sorted(r for r in regs if "." not in r):
         if n not in used and not re.search(rf"\b{re.escape(n)}\b", text):
             F.append(f"register {n}: realizes no method and no statement names it")
+    tp = load(d / "testplan.yaml")
+    rkeys = {r[0] for r in rows.get("Requirements") or [] if r}
+    if not isinstance(tp, dict) or tp.get("format") != "testplan/1":
+        F.append("testplan.yaml: missing or not format testplan/1 (verification scenarios)")
+    else:
+        tids = [t.get("id") for t in tp.get("testpoints") or []]
+        for t in {t for t in tids if tids.count(t) > 1}:
+            F.append(f"{t}: duplicate scenario id")
+        shown: set[str] = set()
+        for t in tp.get("testpoints") or []:
+            if not re.fullmatch(rf"{re.escape(P)}-T\d+", str(t.get("id"))):
+                F.append(f"{t.get('id')}: scenario id not of the form {P}-T<n>")
+            for k in ("name", "stimulus"):
+                if not t.get(k):
+                    F.append(f"{t.get('id')}: scenario without {k}")
+            if not (t.get("test") or t.get("check")):
+                F.append(f"{t.get('id')}: scenario without test or check")
+            for x in t.get("shows") or []:
+                if x not in rkeys:
+                    F.append(f"{t.get('id')}: shows {x}, not a requirement of spec.md")
+            shown |= set(t.get("shows") or [])
+        for r in sorted(rkeys - shown):
+            F.append(f"{r}: shown by no verification scenario")
     return F
 
 
@@ -323,6 +346,8 @@ def selftest() -> int:
             "held": [{"requirement": "BBBBBB", "issue": "ISS-1"}],
             "decisions": [{"id": "M-D1", "question": "q", "options": ["a", "b"], "choice": "a", "rationale": "r", "anchors": ["SD-001"]}],
         }
+        (p / "arch/modules/mod/testplan.yaml").write_text(yaml.safe_dump({"format": "testplan/1", "testpoints": [
+            {"id": "M-T1", "name": "n", "shows": ["M-R1", "M-R2"], "test": "test_x", "stimulus": "s"}]}))
         md = p / "arch/modules/mod/spec.md"
         ym = p / "arch/modules/mod/spec.yaml"
 
@@ -374,6 +399,7 @@ def selftest() -> int:
             "not in the model": Y(lambda g: g["methods"].append({"id": "mod.get", "registers": ["STAT"], "basis": ["M-R1"]})),
             "no registers and no issue": Y(lambda g: g["methods"][0].pop("registers")),
             "not in regs": Y(lambda g: g["methods"][0].update(registers=["NOPE"])),
+            "shown by no verification scenario": R("| M-R2 | The mod shall be fast. | derived | analysis | M-D1 |", "| M-R2 | The mod shall be fast. | derived | analysis | M-D1 |\n| M-R3 | The mod shall be small. | derived | analysis | M-D1 |"),
             "realizes no method": R("| M-2 | STAT resets to 0. | M-R1 |", "| M-2 | It resets to 0. | M-R1 |"),
         }
         ok = True

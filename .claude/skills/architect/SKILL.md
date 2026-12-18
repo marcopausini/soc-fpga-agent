@@ -22,7 +22,7 @@ One thread (named by the project authority, spec §1.1), one activity per run, i
 
 1. **Prepare.** Read the spec sections the procedure names and the run instructions. Look up the project authority's rulings on the thread's modules in the knowledge base (`knowledge-base` skill): a ruling counts as an answer; cite it.
 2. **Draft** in the main session, step by step as the procedure says. Each step ends at a **checkpoint**: run the sensors, write the log entry, commit.
-3. **Blind reading.** A subagent (`aeo-judgement`) redoes a random sample (seed in the log) from the inputs alone, without your draft. Each difference: fix it or keep it, with the reason. Above the procedure's limit, stop and report.
+3. **Blind reading.** A subagent (`aeo-judgement`) redoes a random sample (seed in the log) from the inputs alone, without your draft; its result counts only from its own completion notice. Each difference: fix it or keep it, with the reason. Above the procedure's limit, stop and report.
 4. **Gate.** Show the project authority what the procedure lists, one question per unit with options and a recommendation. Record the answers verbatim in the log, apply them, run the sensors again.
 5. **Result.** Close the log: each done criterion of the spec, held or not; budget used per measure; what went wrong or was not needed.
 

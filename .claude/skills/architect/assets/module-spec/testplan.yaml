@@ -1,0 +1,9 @@
+# Verification scenarios of <module>: the module specification gives them; the testbench is written separately.
+# Earlier scenarios, recovered (one line each): <earlier id>: <P>-T<n> | not taken: <reason> | contradicted: <key>
+format: testplan/1
+testpoints:
+  - id: <P>-T1
+    name: <short name>
+    shows: [<P>-R<n>]           # requirement keys of spec.md; every requirement shown at least once
+    test: test_<name>           # simulation; or check: <static check> (ports, registers)
+    stimulus: "<stimulus and the expected result>"
