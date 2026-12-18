@@ -1,8 +1,18 @@
 {
   "outputStyle": "chat-units",
   "skillOverrides": {
-    "aeo-checkup": "off", "aeo-organization": "off", "aeo-workflow": "off",
-    "document-engineering": "off", "grilling": "off", "needs-analysis": "off",
-    "research": "off", "session-report": "off", "writing-for-agents": "off"
+    "aeo-checkup": "off",
+    "aeo-organization": "off",
+    "aeo-workflow": "off",
+    "document-engineering": "off",
+    "grilling": "off",
+    "human-projection": "on",
+    "needs-analysis": "off",
+    "plantuml": "on",
+    "research": "off",
+    "session-report": "off",
+    "writing-for-agents": "off",
+    "anthropic-skills:docs": "off",
+    "anthropic-skills:xlsx": "off"
   }
 }
