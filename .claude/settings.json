@@ -1,0 +1,8 @@
+{
+  "outputStyle": "chat-units",
+  "skillOverrides": {
+    "aeo-checkup": "off", "aeo-organization": "off", "aeo-workflow": "off",
+    "document-engineering": "off", "grilling": "off", "needs-analysis": "off",
+    "research": "off", "session-report": "off", "writing-for-agents": "off"
+  }
+}

@@ -23,7 +23,7 @@ build-backend = "hatchling.build"
 packages = ["archdef"]
 
 [tool.pytest.ini_options]
-testpaths = ["../../tests/architecture-definition"]
+testpaths = ["../../../../../tests/architecture-definition"]
 
 [dependency-groups]
 dev = [

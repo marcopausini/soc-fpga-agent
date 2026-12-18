@@ -20,7 +20,7 @@ build-backend = "hatchling.build"
 packages = ["syr"]
 
 [tool.pytest.ini_options]
-testpaths = ["../../tests/syr"]
+testpaths = ["../../../../../tests/syr"]
 
 [dependency-groups]
 dev = [
