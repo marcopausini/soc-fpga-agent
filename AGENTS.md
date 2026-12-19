@@ -15,7 +15,7 @@ Root of the `soc-fpga` workspace: the SoC-FPGA agent of AEO, running the SoC-FPG
 - Not in this workspace: method and skill specifications (`soc-fpga-engineering`), work items (`soc-fpga-workdesk`)
 
 ## Rules
-- Approved = Marco approved that revision explicitly; silence is not approval. A work product is a candidate until then
+- Approved = Marco approved that revision explicitly, or the architecture supervisor approved it in Marco's name within the scope that `../soc-fpga-sfu/AGENTS.md` states; silence is not approval. A work product is a candidate until then. The architecture supervisor is a separate session that did not draft the product: never the run session, never a subagent of it
 - Ask before a step that is hard to undo
 - Work products go to `../soc-fpga-sfu`, never here: this repo is public, so no project or vendor content, also in tests and examples
 - Project knowledge that no work product holds goes to `../soc-fpga-brain`

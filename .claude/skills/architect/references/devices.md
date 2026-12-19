@@ -38,4 +38,4 @@ One checkpoint per step.
 6. **Blind reading** of 15 random items: from their names and the source map, the reader finds the value, range and citation. Limit 3.
 7. **Device gate**, in order: the part view; the black box with its clocks; states and monitoring points; profile ranges; methods and gaps; the TBD issues; contradicted candidates; the counts of `check_device.py`; differences from the candidates. After approval, release (release.md).
 
-A later change (a method a flow needs, a new vendor revision) is made by these rules, approved at the device gate held with the structure or scenario gate, and released anew.
+A later change (a method a flow needs, a new vendor revision) is made by these rules and released anew. Its device gate is held alone when no flow needs it and it changes no element, interface, allocation or clock item of level 1; held with the flow's scenario gate when a flow needs it; held with the structure gate when it changes level 1 (spec §8). A device gate held with another gate is approved with that gate.

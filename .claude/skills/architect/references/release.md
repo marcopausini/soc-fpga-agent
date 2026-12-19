@@ -1,6 +1,6 @@
 # Release and re-check
 
-Spec §8, `ELI` §4. Each release is the release approval of methodology §5 at a gate, with a Git tag on `main` of the project repository, pushed; the earlier tag stays. Not an activity: no blind reading.
+Spec §8, `ELI` §4. Each release is the release approval of methodology §5 at a gate, given by the approver of that gate (SKILL.md step 4, spec §8), with a Git tag on `main` of the project repository, pushed; the earlier tag stays. Not an activity: no blind reading.
 
 | Approved at | Tag |
 |---|---|
@@ -31,4 +31,4 @@ Packages a thread after activities 3 and 4: one revision of the approved product
 
 ## Re-check
 
-After a new tag of a device model: `check_structure.py` on level 1, once level 1 exists. After a new tag of level 1 or of a device model: for every released thread (a thread file with `agrees_with`), `check_scenarios.py` and `check_element.py` on each of its modules. After a new tag of the catalogue: the same, for the threads whose scenarios it changed, and `check_element.py` on the modules whose scope its `coverage.uncovered` changed. Each failure is a change of that thread: made by activity 3 or 4, approved at its scenario or element gate, released under a new tag; a failure of level 1, a change of level 1 approved at the structure gate.
+After a new tag of a device model: `check_structure.py` on level 1, once level 1 exists. After a new tag of level 1 or of a device model: for every released thread (a thread file with `agrees_with`), `check_scenarios.py` and `check_element.py` on each of its modules. After a new tag of the catalogue: the same, for the threads whose scenarios it changed, and `check_element.py` on the modules whose scope its `coverage.uncovered` changed. Show the result at the **re-check gate**: the checks run and their results; with no failure and no open contradiction issue on the products checked, the reviewer the project authority names may approve it, recorded as SKILL.md step 4 says. Each failure is a change of that thread: made by activity 3 or 4, approved at its scenario or element gate, released under a new tag; a failure of level 1, a change of level 1 approved at the structure gate.
