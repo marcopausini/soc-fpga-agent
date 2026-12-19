@@ -27,7 +27,7 @@ KINDS = archmodel.OTS_KINDS | archmodel.DEV_KINDS
 HOSTED = {"pl-firmware", "ps-software"}  # loaded into or run on a bought block as a whole
 ORIGIN = {"ps-component": {"developed", "off-the-shelf"}}  # a vendor driver: off-the-shelf, the part type it drives
 METHOD_FIELDS = {"purpose", "parameters", "precondition", "completion", "idempotent"}
-THREAD_KEYS = {"thread", "scope", "scenarios", "agrees_with", "mapping"}
+THREAD_KEYS = {"thread", "scope", "scenarios", "agrees_with", "mapping", "excludes"}
 
 
 def load(p: Path):
@@ -537,6 +537,10 @@ def selftest() -> int:
             res = [x for x in check(p) if "changed since" not in x]
             print(f"{'OK  ' if not res else 'MISS'} {name} passes" + ("" if not res else f"  {res}"))
             ok &= not res
+        put(good, {**thread, "excludes": [{"element": "mod", "ruling": "r"}]})
+        res = [x for x in check(p) if "outside level 1" in x]
+        print(f"{'OK  ' if not res else 'MISS'} thread file with exclusions passes" + ("" if not res else f"  {res}"))
+        ok &= not res
         put(good, {**thread, "allocations": [{"requirement": "AAAAAA", "to": ["mod"]}]})
         hit = any("outside level 1" in x for x in check(p))
         print(f"{'OK  ' if hit else 'MISS'} thread file holds an allocation (outside level 1)")

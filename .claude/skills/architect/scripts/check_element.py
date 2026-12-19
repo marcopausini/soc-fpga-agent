@@ -90,6 +90,8 @@ def check(project: Path, thread: str, module: str) -> list[str]:
     e = {x["id"]: x for x in m.get("elements") or []}.get(module)
     if not e or e.get("kind") != "pl-module" or e.get("origin") != "developed":
         return [f"schema: {module} is not a developed pl-module of the model"]
+    if module not in view["elements"]:
+        return [f"schema: {module} is not an element of the thread {thread}: no kept step reaches it (spec §1.1)"]
     d = project / f"arch/modules/{module}"
     if not (d / "spec.md").exists() or not isinstance(load(d / "spec.yaml"), dict):
         return [f"schema: {d}/spec.md or spec.yaml missing"]
@@ -424,6 +426,7 @@ def selftest() -> int:
         seeds = {
             "not a developed pl-module": None,
             "mod is excluded by the thread t": T(lambda th: th.update(excludes=[{"element": "mod", "ruling": "r"}])),
+            "mod is not an element of the thread t": T(lambda th: th.update(scenarios=[])),
             "differ from the template order": R("## Features", "## Feature list"),
             "duplicate key": R("| M-3 |", "| M-2 |"),
             "key not of the form": R("| M-3 |", "| X-3 |"),
