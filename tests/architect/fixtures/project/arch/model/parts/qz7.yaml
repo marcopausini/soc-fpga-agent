@@ -135,6 +135,7 @@ methods:
       - 4
   precondition: 'off'
   completion: returns 0
+  access: write
   errors:
   - '-1: ref_div is 0'
   vendor: qz_init

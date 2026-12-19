@@ -17,6 +17,7 @@ methods:
   precondition: core clock locked
   completion: returns when the gain is applied
   idempotent: 'yes'
+  access: write
   basis:
   - RQ0012
 resets:

@@ -31,6 +31,7 @@ methods:
   precondition: <state>
   completion: <how the caller knows>
   idempotent: "yes"
+  access: write             # read | write, as the model's method
   registers: [<REG or REG.FIELD of regs/*.yaml>]   # or issue: ISS-n
   basis: [<ids>]
 budgets:

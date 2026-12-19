@@ -21,7 +21,7 @@ The specs `../soc-fpga-engineering/requirements-elicitation/process.md` (`ELI`, 
 
 Activities 0 to 2 run once for the whole system, in order, and are revised by change; a long one takes several runs, each ending at a checkpoint. In activity 1 the device runs follow the recovery list, and every part type of level 1 passes its device gate before activity 2. Then one thread at a time (named by the project authority from the approved catalogue, spec §1.1), activities 3 and 4, one activity per run; activity 4 one module per run.
 
-One model, level 1, every item written once (AD-15): one file per element, `arch/model/elements/<id>.yaml`, with the interfaces, clocks, syncs, resets, crossings and driver methods it holds (structure.md); one device model per off-the-shelf part type, `arch/model/parts/<part type>.yaml` (devices.md); the clock modes, allocations, decisions, white-box subfunctions and flows in `arch/model/system.yaml`. `archmodel.py` merges them and reports an item in the wrong file. A thread file selects catalogue scenarios and holds nothing the model holds; its elements, interfaces and requirements are derived.
+One model, level 1, every item written once (AD-15): one file per element, `arch/model/elements/<id>.yaml`, with the interfaces, clocks, syncs, resets, crossings and driver methods it holds (structure.md); one device model per off-the-shelf part type, `arch/model/parts/<part type>.yaml` (devices.md); the clock modes, allocations, decisions, white-box subfunctions and flows in `arch/model/system.yaml`. `archmodel.py` merges them and reports an item in the wrong file. A thread file selects catalogue scenarios, and may exclude an invocation or an element by a cited ruling; it holds nothing the model holds; its elements, interfaces and requirements are derived.
 
 ## Every activity
 
@@ -64,13 +64,13 @@ Commit at each checkpoint on `main` of the project repository and the workdesk, 
 | Script | Does |
 |---|---|
 | `req_texts.py <project> --thread <t> \| --all \| <id>…` | Requirement texts, every nested list walked; a subrequirement with the statements above it |
-| `archmodel.py <project> --thread <t> \| --element <id> \| --part <type> \| --scenario <id>` | The slice of the model asked for; a thread's derived elements, interfaces and requirements |
+| `archmodel.py <project> --thread <t> \| --element <id> \| --part <type> \| --scenario <id>` | The slice of the model asked for; a thread's derived elements, interfaces and requirements, its exclusions left out |
 | `check_opscon.py <project>` | `ELI` §3, operational concept |
 | `check_recovery.py <project> arch/recovery/<file>.yaml` | Spec §7, recovery list |
 | `migrate_thread.py <project> <thread> <tag> [--flows]` | Spec §8: a thread released before level 1 into the recovery list; with `--flows`, its mapped flows into the model |
 | `check_device.py <project> <type>` | Spec §7, device model; counts per item kind |
 | `check_structure.py <project>` | Spec §7, structure and allocation of level 1; the layout of its files |
-| `check_scenarios.py <project> <t>` | Spec §7, flows of a thread |
+| `check_scenarios.py <project> <t> [--owners]` | Spec §7, flows of a thread: exclusions, read-or-write marks, one caller per write method; `APART` lines, conflicts no kept step of the thread calls; with `--owners`, the called methods with their marks and owners |
 | `check_element.py <project> <t> <module>` | Spec §7, module specification |
 | `structure_view.py <project> [<t>]` | `arch/views/system-structure.puml`, or `<t>-structure.puml` from the thread's lifelines |
 | `sequence_views.py <project> <t>` | `arch/views/<scenario id>.puml`, one per scenario of the thread |

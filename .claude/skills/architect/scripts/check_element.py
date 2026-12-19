@@ -85,6 +85,8 @@ def check(project: Path, thread: str, module: str) -> list[str]:
         view = archmodel.thread_view(project, thread)
     except ValueError as ex:
         return [f"schema: {ex}"]
+    if any(x.get("element") == module for x in view["excluded"]):
+        return [f"schema: {module} is excluded by the thread {thread} (spec §1.1)"]
     e = {x["id"]: x for x in m.get("elements") or []}.get(module)
     if not e or e.get("kind") != "pl-module" or e.get("origin") != "developed":
         return [f"schema: {module} is not a developed pl-module of the model"]
@@ -409,8 +411,19 @@ def selftest() -> int:
                 return g, t
             return seed
 
+        thr_f = p / "arch/threads/t.yaml"
+
+        def T(f):  # a seed on the thread file
+            def seed(g, t):
+                th = copy.deepcopy(docs["thr"])
+                f(th)
+                thr_f.write_text(yaml.safe_dump(th))
+                return g, t
+            return seed
+
         seeds = {
             "not a developed pl-module": None,
+            "mod is excluded by the thread t": T(lambda th: th.update(excludes=[{"element": "mod", "ruling": "r"}])),
             "differ from the template order": R("## Features", "## Feature list"),
             "duplicate key": R("| M-3 |", "| M-2 |"),
             "key not of the form": R("| M-3 |", "| X-3 |"),
@@ -453,6 +466,7 @@ def selftest() -> int:
                 g, t = seed(copy.deepcopy(good), GOOD_MD)
                 res = run(g, t)
             cat_f.write_text(yaml.safe_dump(docs["cat"]))
+            thr_f.write_text(yaml.safe_dump(docs["thr"]))
             hit = any(name in x for x in res)
             print(f"{'OK  ' if hit else 'MISS'} {name}" + ("" if hit else f"  {res}"))
             ok &= hit

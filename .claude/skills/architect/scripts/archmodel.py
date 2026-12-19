@@ -11,13 +11,14 @@ stored in the wrong place, and offers each part type's methods on its elements a
 Module: load_model, save_model, load_catalogue, load_thread, iter_steps, thread_view, root, within (used by the
 checks and views).
 Command (YAML on stdout):
-  uv run archmodel.py <project> --thread <thread>     # the thread's view: scenarios, flows, subfunctions, elements, actors, interfaces, requirements (ids)
+  uv run archmodel.py <project> --thread <thread>     # the thread's view: scenarios, flows, subfunctions, elements, actors, interfaces, requirements (ids), exclusions
   uv run archmodel.py <project> --element <id>        # the element, its interfaces, methods, clocks, syncs, resets, allocations, decisions
   uv run archmodel.py <project> --part <part type>    # the device model and the elements of that part type
   uv run archmodel.py <project> --scenario <id>       # a catalogue entry with its flow, or a subfunction
   uv run archmodel.py --selftest
 Also read: eli/opscon.yaml, arch/threads/<thread>.yaml. Exit 0 OK, 1 error.
 """
+import copy
 import shutil
 import sys
 import tempfile
@@ -189,14 +190,47 @@ def iter_steps(steps):
             yield from iter_steps(alt.get("steps"))
 
 
+def _cut(body: dict, gone: set[str], skip) -> dict:
+    """A copy of a flow or subfunction without the lifelines in `gone`, the steps from or to them, and the
+    invocations `skip(target)` excludes, each with its branches (spec §1.1)."""
+    def keep(steps):
+        out = []
+        for st in steps or []:
+            if st.get("from") in gone or st.get("to") in gone or ("invoke" in st and skip(st["invoke"])):
+                continue
+            st = {**st}
+            if st.get("alt"):
+                st["alt"] = [{**a, "steps": keep(a.get("steps"))} for a in st["alt"]]
+            out.append(st)
+        return out
+    b = copy.deepcopy(body)
+    b["lifelines"] = [x for x in b.get("lifelines") or [] if x not in gone]
+    b["steps"] = keep(b.get("steps"))
+    return b
+
+
 def thread_view(project: Path, thread: str) -> dict:
     """The thread's scenarios (its OPS ids, then every OPS or WSF they invoke, transitively), with flows,
     subfunctions, elements, actors (lifelines that are product-tree items), interfaces (both ends among its
-    elements and actors) and requirements. `unresolved` lists ids reached but not found."""
+    elements and actors) and requirements. `unresolved` lists ids reached but not found. The thread's `excludes`
+    (spec §1.1) are honoured: an excluded invocation ({invoke, from?, ruling}) is not followed, from the
+    catalogue's `invokes` nor from a step, and its step leaves the view; an excluded element ({element, ruling})
+    leaves the lifelines with every step from or to it. `excluded` lists each exclusion with `used`: whether it
+    left out something the thread would otherwise take. The model's flows are not changed."""
     th = load_thread(project, thread)
     if th is None:
         raise ValueError(f"arch/threads/{thread}.yaml missing")
     m, cat = load_model(project), load_catalogue(project)
+    exs = [x for x in th.get("excludes") or [] if isinstance(x, dict)]
+    gone = {x["element"] for x in exs if x.get("element")}
+    used: set[int] = set()
+
+    def skip(caller: str):
+        def f(target: str) -> bool:
+            hit = [k for k, x in enumerate(exs) if x.get("invoke") == target and x.get("from") in (None, caller)]
+            used.update(hit)
+            return bool(hit)
+        return f
     sc = {s.get("id"): s for s in cat.get("scenarios") or []}
     flows: dict = {}
     for f in m.get("flows") or []:
@@ -217,8 +251,17 @@ def thread_view(project: Path, thread: str) -> dict:
             continue
         order.append(i)
         body = entry if str(i).startswith("WSF-") else flows.get(i)
-        queue += list(entry.get("invokes") or [])
-        queue += [st["invoke"] for st in iter_steps((body or {}).get("steps")) if "invoke" in st]
+        sk = skip(i)
+        queue += [x for x in entry.get("invokes") or [] if not sk(x)]
+        if body is not None:
+            for x in body.get("lifelines") or []:
+                used.update(k for k, e in enumerate(exs) if e.get("element") == x)
+            cut = _cut(body, gone, sk)
+            queue += [st["invoke"] for st in iter_steps(cut.get("steps")) if "invoke" in st]
+            if str(i).startswith("WSF-"):
+                wsf[i] = cut
+            else:
+                flows[i] = cut
     fl = [flows[i] for i in order if not i.startswith("WSF-") and i in flows]
     sf = [wsf[i] for i in order if i.startswith("WSF-")]
     mel = {e.get("id") for e in m.get("elements") or []}
@@ -236,8 +279,10 @@ def thread_view(project: Path, thread: str) -> dict:
     for b in fl + sf:
         for st in iter_steps(b.get("steps")):
             reqs |= {t for t in st.get("traces") or [] if not str(t).startswith("ISS-")}
+    excluded = [{**x, "used": k in used} for k, x in enumerate(exs)]
     return {"thread": thread, "scenarios": order, "flows": fl, "subfunctions": sf, "elements": elements,
-            "actors": actors, "interfaces": interfaces, "requirements": sorted(reqs), "unresolved": unresolved}
+            "actors": actors, "interfaces": interfaces, "requirements": sorted(reqs), "unresolved": unresolved,
+            "excluded": excluded}
 
 
 def element_slice(project: Path, eid: str) -> dict | None:
@@ -303,12 +348,12 @@ def fixture() -> dict:
                 {"id": "if3", "ends": ["EXTEXT", "app"], "items": ["command"], "basis": ["AAAAAA"]},
                 {"id": "if4", "ends": ["app", "DEVDEV"], "items": ["control"], "methods": ["DEVDEV.init"], "basis": ["AAAAAA"]}],
             "methods": [
-                {"id": "mod.set", "element": "mod", "purpose": "set it", "parameters": [], "precondition": "p", "completion": "c", "idempotent": "yes", "basis": ["AAAAAA"]},
-                {"id": "oth.go", "element": "oth", "purpose": "go", "parameters": [], "precondition": "p", "completion": "c", "idempotent": "yes", "basis": ["CCCCCC"]}],
+                {"id": "mod.set", "element": "mod", "purpose": "set it", "parameters": [], "precondition": "p", "completion": "c", "idempotent": "yes", "access": "read", "basis": ["AAAAAA"]},  # read: two flows call it
+                {"id": "oth.go", "element": "oth", "purpose": "go", "parameters": [], "precondition": "p", "completion": "c", "idempotent": "yes", "access": "write", "basis": ["CCCCCC"]}],
             "clocks": [{"id": "clk", "source": "oth", "consumers": ["mod"], "basis": ["AAAAAA"]}],
             "resets": [],
             "parts": {"xchip": {"part_type": "xchip", "methods": [{"id": "init", "purpose": "start", "parameters": [], "precondition": "p",
-                                                                     "completion": "c", "errors": ["e"], "vendor": "x_init", "cite": "x.pdf p.1 (b:0001)", "uses": ["AAAAAA"]}],
+                                                                     "completion": "c", "errors": ["e"], "vendor": "x_init", "access": "write", "cite": "x.pdf p.1 (b:0001)", "uses": ["AAAAAA"]}],
                                 "profile": [{"id": "rate", "range": {"min": 1, "max": 4, "unit": "GHz"}, "cite": "x.pdf p.1 (b:0001)", "uses": ["AAAAAA"]}]}},
             "decisions": [{"id": "SD-001", "question": "q", "options": ["a", "b"], "choice": "a", "rationale": "r", "anchors": ["RC-001"], "status": "draft"}],
             "allocations": [{"requirement": "AAAAAA", "to": ["mod"]}, {"requirement": "BBBBBB", "to": ["if1"]},
@@ -407,6 +452,23 @@ def selftest() -> int:
             seed()
             got = load_model(p)["layout_failures"]
             expect(f"seeded fault: {name}", any(name in x for x in got), True)
+        flows_before = load_model(p)["flows"]
+        for name, ex, want in (
+                ("excluded invocation: not followed, its step and traces leave", [{"invoke": "WSF-01", "ruling": "r"}],
+                 (["OPS-02", "OPS-01"], 3, ["app", "mod"], ["AAAAAA"], [True])),
+                ("invocation excluded from another caller: kept", [{"invoke": "OPS-01", "from": "OPS-03", "ruling": "r"}],
+                 (["OPS-02", "OPS-01", "WSF-01"], 4, ["app", "mod"], ["AAAAAA", "BBBBBB"], [False])),
+                ("excluded element: its lifeline, steps and interfaces leave", [{"element": "mod", "ruling": "r"}],
+                 (["OPS-02", "OPS-01", "WSF-01"], 3, ["app"], ["AAAAAA", "BBBBBB"], [True])),
+                ("element the thread does not take: excludes nothing", [{"element": "oth", "ruling": "r"}],
+                 (["OPS-02", "OPS-01", "WSF-01"], 4, ["app", "mod"], ["AAAAAA", "BBBBBB"], [False]))):
+            write_fixture(p, {**docs, "thr": {**docs["thr"], "excludes": ex}})
+            v = thread_view(p, "t")
+            expect(name, (v["scenarios"], len(v["flows"][0]["steps"]), v["elements"], v["requirements"], [x["used"] for x in v["excluded"]]), want)
+        write_fixture(p, {**docs, "thr": {**docs["thr"], "excludes": [{"element": "mod", "ruling": "r"}]}})
+        v = thread_view(p, "t")
+        expect("excluded element: interfaces and subfunction body", (v["interfaces"], v["subfunctions"][0]["lifelines"], v["subfunctions"][0]["steps"]), (["if3"], ["app"], []))
+        expect("the model's flows unchanged by an exclusion", load_model(p)["flows"], flows_before)
         docs["thr"]["scenarios"] = ["OPS-02", "OPS-99", "WSF-77"]
         write_fixture(p, docs)
         expect("seeded fault: unknown ids are unresolved", thread_view(p, "t")["unresolved"], ["OPS-99", "WSF-77"])
@@ -425,7 +487,8 @@ def main(argv: list[str]) -> int:
             v = thread_view(project, arg)
             out = {"thread": arg, "scenarios": v["scenarios"], "flows": [f["scenario"] for f in v["flows"]],
                    "subfunctions": [w["id"] for w in v["subfunctions"]], "elements": v["elements"],
-                   "actors": v["actors"], "interfaces": v["interfaces"], "requirements": v["requirements"], "unresolved": v["unresolved"]}
+                   "actors": v["actors"], "interfaces": v["interfaces"], "requirements": v["requirements"], "unresolved": v["unresolved"],
+                   "excluded": v["excluded"]}
         elif mode == "--element":
             out = element_slice(project, arg)
         elif mode == "--part":

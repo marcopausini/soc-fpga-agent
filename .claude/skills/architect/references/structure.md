@@ -40,6 +40,7 @@ methods:                           # a developed pl-module only
   precondition: <state required>
   completion: <how the caller knows it is done>
   idempotent: "yes" | "no"
+  access: read | write             # write: a call can change a state another call or the signal path observes (register value, configuration, enable, cleared or clear-on-read event, started sequence, reset, driver instance state); else read (spec §4, AD-05)
   basis: [...]
 ```
 

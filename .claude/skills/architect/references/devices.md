@@ -20,7 +20,7 @@ states: [{id, entry: <condition>, transitions: [{to, when}]}]
 monitors: [{id, reads, meaning}]
 profile: [{id, range}]             # the parameters we set (AD-18); the values chosen are not here
 characteristics: [{id, per: [{configuration, value | range, unit}]}]
-methods: [{id, purpose, parameters: [{name, range}], precondition, completion, idempotent: "yes" | "no", errors, vendor: <driver function>} | {id, purpose, gap: ISS-<n>}]
+methods: [{id, purpose, parameters: [{name, range}], precondition, completion, idempotent: "yes" | "no", access: read | write, errors, vendor: <driver function>} | {id, purpose, gap: ISS-<n>}]   # access as structure.md; written by the thread whose flow calls the method
 # every item also: cite: <citation or list>, uses: [<requirement, OPS-, WSF- ids, clock-view, ISS-n>]
 ```
 
