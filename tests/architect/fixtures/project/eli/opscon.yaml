@@ -1,0 +1,14 @@
+scenarios:
+- id: OPS-01
+  name: Start the DUT
+  level: user-goal
+  actor: HOSTPC
+  trigger: start command
+  outcome: the DUT runs with its core clock locked
+  satisfies:
+  - RQ0001
+  - RQ0011
+  - RQ0012
+  invokes: []
+coverage:
+  uncovered: []

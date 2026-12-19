@@ -1,6 +1,6 @@
 ---
 name: architect
-description: Architect role of the SoC-FPGA methodology - run, with the project authority, the operational concept of the whole system (ELI, ISO/IEC/IEEE 15288 6.4.2) and architecture definition (SYA, 15288 6.4.4) - recovery, structure and allocation of level 1 for the whole system, then one thread at a time its operational scenarios and system-element specifications, release and re-check - one activity per run, and check its products. Use when asked to run, resume, check or review the operational concept, level 1, a thread or an architecture-definition activity. Not for SYR (requirements-engineer) or the inside of a PL module (PLM).
+description: Architect role of the SoC-FPGA methodology - run, with the project authority, the operational concept of the whole system (ELI, ISO/IEC/IEEE 15288 6.4.2) and architecture definition (SYA, 15288 6.4.4) - recovery, one device model per off-the-shelf part type, structure and allocation of level 1 for the whole system with its clock and synchronization view, then one thread at a time its operational scenarios and system-element specifications, release and re-check - one activity per run, and check its products. Use when asked to run, resume, check or review the operational concept, a device model, level 1, a thread or an architecture-definition activity. Not for SYR (requirements-engineer) or the inside of a PL module (PLM).
 ---
 
 # Architect
@@ -13,14 +13,15 @@ The specs `../soc-fpga-engineering/requirements-elicitation/process.md` (`ELI`, 
 |---|---|---|---|
 | 0 | Operational concept (`ELI`), whole system | [opscon.md](references/opscon.md) | `eli/opscon.yaml` |
 | 1 | Recovery | [recovery.md](references/recovery.md) | `arch/recovery/system.yaml` |
-| 2 | Structure and allocation, level 1 | [structure.md](references/structure.md) | `arch/model/system.yaml` |
+| 1 | Device model, one off-the-shelf part type per run | [devices.md](references/devices.md) | `arch/model/parts/<part type>.yaml` |
+| 2 | Structure and allocation, level 1 | [structure.md](references/structure.md) | `arch/model/elements/<id>.yaml`, `arch/model/system.yaml` |
 | 3 | Operational scenarios, one thread | [scenarios.md](references/scenarios.md) | `arch/threads/<thread>.yaml`; flows in `arch/model/system.yaml` |
 | 4 | System-element requirements and specification | [elements.md](references/elements.md) | `arch/modules/<module>/` |
 | – | Release at each gate, re-check (spec §8, `ELI` §4) | [release.md](references/release.md) | tags; `arch/release/<thread>-v<n>/` |
 
-Activities 0 to 2 run once for the whole system, in order, and are revised by change; a long one takes several runs, each ending at a checkpoint. Then one thread at a time (named by the project authority from the approved catalogue, spec §1.1), activities 3 and 4, one activity per run; activity 4 one module per run.
+Activities 0 to 2 run once for the whole system, in order, and are revised by change; a long one takes several runs, each ending at a checkpoint. In activity 1 the device runs follow the recovery list, and every part type of level 1 passes its device gate before activity 2. Then one thread at a time (named by the project authority from the approved catalogue, spec §1.1), activities 3 and 4, one activity per run; activity 4 one module per run.
 
-One model: every element, interface, method, clock, reset, allocation, decision, white-box subfunction and flow is written once, in `arch/model/system.yaml`. A thread file selects catalogue scenarios and holds nothing the model holds; its elements, interfaces and requirements are derived (`archmodel.py`).
+One model, level 1, every item written once (AD-15): one file per element, `arch/model/elements/<id>.yaml`, with the interfaces, clocks, syncs, resets, crossings and driver methods it holds (structure.md); one device model per off-the-shelf part type, `arch/model/parts/<part type>.yaml` (devices.md); the clock modes, allocations, decisions, white-box subfunctions and flows in `arch/model/system.yaml`. `archmodel.py` merges them and reports an item in the wrong file. A thread file selects catalogue scenarios and holds nothing the model holds; its elements, interfaces and requirements are derived.
 
 ## Every activity
 
@@ -43,7 +44,7 @@ Throughout:
 
 ## Run log and commits
 
-`runs/RUN-<nnn>-<activity>-<scope>/log.md` in the project workdesk named in the project's `AGENTS.md`, `<nnn>` = highest run number + 1, `<scope>` `system` or the thread:
+`runs/RUN-<nnn>-<activity>-<scope>/log.md` in the project workdesk named in the project's `AGENTS.md`, `<nnn>` = highest run number + 1, `<scope>` `system`, the thread or the part type:
 
 ```
 # <Activity>, <scope>, <project>, <date>
@@ -63,14 +64,16 @@ Commit at each checkpoint on `main` of the project repository and the workdesk, 
 | Script | Does |
 |---|---|
 | `req_texts.py <project> --thread <t> \| --all \| <id>…` | Requirement texts, every nested list walked |
-| `archmodel.py <project> --thread <t> \| --element <id> \| --scenario <id>` | The slice of the model asked for; a thread's derived elements, interfaces and requirements |
+| `archmodel.py <project> --thread <t> \| --element <id> \| --part <type> \| --scenario <id>` | The slice of the model asked for; a thread's derived elements, interfaces and requirements |
 | `check_opscon.py <project>` | `ELI` §3, operational concept |
 | `check_recovery.py <project> arch/recovery/<file>.yaml` | Spec §7, recovery list |
 | `migrate_thread.py <project> <thread> <tag> [--flows]` | Spec §8: a thread released before level 1 into the recovery list; with `--flows`, its mapped flows into the model |
-| `check_structure.py <project>` | Spec §7, structure and allocation of level 1 |
+| `check_device.py <project> <type>` | Spec §7, device model; counts per item kind |
+| `check_structure.py <project>` | Spec §7, structure and allocation of level 1; the layout of its files |
 | `check_scenarios.py <project> <t>` | Spec §7, flows of a thread |
 | `check_element.py <project> <t> <module>` | Spec §7, module specification |
 | `structure_view.py <project> [<t>]` | `arch/views/system-structure.puml`, or `<t>-structure.puml` from the thread's lifelines |
 | `sequence_views.py <project> <t>` | `arch/views/<scenario id>.puml`, one per scenario of the thread |
+| `clock_view.py <project> [--part <type>]` | `arch/views/clock-<mode>.puml`, one per clock mode, and `part-<type>.puml`; with `--part`, the part view only |
 
-Render the `.puml` with the `plantuml` skill (`-DPLANTUML_LIMIT_SIZE=16384`); never edit them.
+Render the `.puml` with the `plantuml` skill (`-DPLANTUML_LIMIT_SIZE=16384`); the clock views to SVG, where a part links to its part view; never edit them.

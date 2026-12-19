@@ -1,0 +1,9 @@
+id: qz_drv
+name: QZ-7 vendor driver
+parent: SWPSDT
+kind: ps-component
+origin: off-the-shelf
+function: Vendor driver of the QZ-7.
+basis:
+- RQ0011
+part_type: qz7

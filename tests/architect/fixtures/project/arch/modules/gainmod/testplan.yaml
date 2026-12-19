@@ -1,0 +1,14 @@
+format: testplan/1
+testpoints:
+- id: G-T1
+  name: gain set
+  shows:
+  - G-R1
+  test: test_gain
+  stimulus: set_gain(12); the output is 12 dB above the input
+- id: G-T2
+  name: taps
+  shows:
+  - G-R2
+  check: taps parameter
+  stimulus: TAPS 16 in the elaborated design

@@ -1,0 +1,38 @@
+id: app
+name: Application
+parent: SWPSDT
+kind: ps-component
+origin: developed
+function: Runs the flows.
+basis: &id001
+- RQ0001
+interfaces:
+- id: if_cmd
+  ends:
+  - HOSTPC
+  - app
+  items:
+  - start command
+  - status
+  basis: *id001
+- id: if_qz
+  ends:
+  - app
+  - QZDEVC
+  items:
+  - configuration
+  methods:
+  - QZDEVC.init
+  - QZDEVC.read_status
+  basis:
+  - RQ0011
+- id: if_gain
+  ends:
+  - app
+  - gainmod
+  items:
+  - gain
+  methods:
+  - gainmod.set_gain
+  basis:
+  - RQ0012

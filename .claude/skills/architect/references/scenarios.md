@@ -1,6 +1,6 @@
 # 3. Operational scenarios
 
-Spec §1.1, §5 (AD-16). One thread. Products `arch/threads/<thread>.yaml` and, in `arch/model/system.yaml`, the thread's flows, white-box subfunctions and driver methods; sensor `check_scenarios.py`; views `sequence_views.py`, `structure_view.py <project> <thread>`.
+Spec §1.1, §5 (AD-16). One thread. Products `arch/threads/<thread>.yaml`; in `arch/model/system.yaml` the thread's flows and white-box subfunctions; driver methods in the file of their element; sensor `check_scenarios.py`; views `sequence_views.py`, `structure_view.py <project> <thread>`.
 
 | Budget | Limit |
 |---|---|
@@ -14,7 +14,7 @@ Spec §1.1, §5 (AD-16). One thread. Products `arch/threads/<thread>.yaml` and, 
 thread: <thread>
 scope: <one sentence>
 scenarios: [OPS-<nn>]              # named by the project authority from the approved catalogue
-agrees_with: {catalogue: <tag>, level1: <tag>}   # written at release
+agrees_with: {catalogue: <tag>, level1: <tag>, parts: {<part type>: <tag>}}   # written at release
 mapping:                           # only a thread released before level 1
 - {was: <earlier scenario id>, to: <OPS-<nn> or WSF-<nn>>}   # or reason: <text>
 ```
@@ -46,7 +46,7 @@ flows:                             # in the model, one per catalogue scenario
   steps:
   - from: <lifeline>
     to: <lifeline>
-    call: <method of the `to` element>
+    call: <method of the `to` element>   # a vendor method: <driven element>.<method>
     # or message: <text> (to or from an actor or external interface) · reply: <text>
     # or invoke: <OPS- or WSF-id> · wait: {condition, deadline | issue: ISS-<n>}
     args: {<name>: <value>}
@@ -54,6 +54,6 @@ flows:                             # in the model, one per catalogue scenario
     alt: [{when: <branch>, steps: [...]}]
 ```
 
-4. **Flows**, one scenario at a time: precondition check first, so a re-run over a system already in that state reaches the same postconditions; nominal path; then branches for waits and specific failures (a failed call is `on_call_failure`, once per flow). Failure codes `<FLOW>_<CLASS>`, classes PRE_CHECK, ACCESS, TIMEOUT, POST_CHECK. A sequence of calls two flows share becomes a `WSF`. A missing method is added to the model, on an element and interface of level 1, and flagged for the gate; a missing element or interface is a change of level 1 (structure.md). An unstated value (deadline, awaited state) is a TBD issue.
+4. **Flows**, one scenario at a time: precondition check first, so a re-run over a system already in that state reaches the same postconditions; nominal path; then branches for waits and specific failures (a failed call is `on_call_failure`, once per flow). Failure codes `<FLOW>_<CLASS>`, classes PRE_CHECK, ACCESS, TIMEOUT, POST_CHECK. A sequence of calls two flows share becomes a `WSF`. A missing method is added to the model, on an element and interface of level 1, and flagged for the gate; a vendor method is called on the element the vendor driver drives, and a missing one is added to its device model or written as a driver gap (devices.md); a missing element or interface is a change of level 1 (structure.md). An unstated value (deadline, awaited state) is a TBD issue.
 5. **Blind reading**: the reader writes the steps it expects for two random scenarios from their requirement texts and the model; each difference fixed or kept with its reason.
-6. **Scenario gate**: the diagrams, one scenario per row with its open TBDs; the white-box subfunctions; the methods added; changes of level 1 or of the catalogue, each with its own gate held here. After approval, release (release.md): the approved flows go to the software team.
+6. **Scenario gate**: the diagrams, one scenario per row with its open TBDs; the white-box subfunctions; the methods added; changes of level 1, of a device model or of the catalogue, each with its own gate held here. After approval, release (release.md): the approved flows go to the software team.

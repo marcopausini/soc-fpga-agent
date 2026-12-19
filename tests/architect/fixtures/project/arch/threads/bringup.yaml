@@ -1,0 +1,4 @@
+thread: bringup
+scope: Start of the DUT
+scenarios:
+- OPS-01

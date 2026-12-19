@@ -1,0 +1,26 @@
+part_type: qzcore
+ports:
+- id: clk_in
+  kind: clock-in
+  range:
+    min: 50
+    max: 450
+    unit: MHz
+  cite: qz7-datasheet.pdf p.7 (b:0006)
+  uses:
+  - clock-view
+states:
+- id: idle
+  entry: power-up
+  cite: qz7-datasheet.pdf p.7 (b:0006)
+  uses:
+  - RQ0012
+profile:
+- id: gain_mode
+  range:
+    set:
+    - lo
+    - hi
+  cite: qz7-datasheet.pdf p.7 (b:0006)
+  uses:
+  - RQ0012

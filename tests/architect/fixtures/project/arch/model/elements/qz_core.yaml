@@ -1,0 +1,14 @@
+id: qz_core
+name: Logic core
+parent: QZDEVC
+kind: block
+origin: off-the-shelf
+function: 'Logic core of the QZ-7: hosts the logic firmware.'
+basis:
+- RQ0012
+part_type: qzcore
+values:
+- profile: gain_mode
+  value: lo
+  basis:
+  - RQ0012

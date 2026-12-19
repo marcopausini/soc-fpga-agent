@@ -1,0 +1,54 @@
+module: gainmod
+key_prefix: G
+parameters:
+- id: TAPS
+  value: 16
+  range: 8 to 64
+  unit: taps
+  profile: qz_filt#taps
+  basis:
+  - G-R2
+  - PM0001
+clocks:
+- id: core_clk
+  period: 2.5 ns in fast mode
+  basis:
+  - RQ0002
+resets:
+- id: g_rst
+  clock: core_clk
+  basis:
+  - G-R1
+interfaces:
+- id: if_gain
+  protocol: AXI4-Lite
+  ports:
+  - name: s_axi
+    direction: in
+    width: 32
+  basis:
+  - G-R1
+methods:
+- id: gainmod.set_gain
+  purpose: set the gain
+  registers:
+  - GAIN.VALUE
+  basis:
+  - G-R1
+budgets:
+- id: LAT
+  value: 2
+  unit: cycles
+  basis:
+  - G-R1
+held: []
+decisions:
+- id: G-D1
+  question: Gain step?
+  options:
+  - 1 dB
+  - 0.5 dB
+  choice: 1 dB
+  rationale: Enough for the range.
+  anchors:
+  - RQ0012

@@ -1,0 +1,6 @@
+block:
+  name: GAINMOD
+  registers:
+  - name: GAIN
+    fields:
+    - name: VALUE

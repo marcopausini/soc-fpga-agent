@@ -5,7 +5,7 @@
 """Check the operational scenarios and flows of a thread (spec process.md §5, §7).
 
 Usage:
-  uv run check_scenarios.py <project> <thread>   # the thread's view (archmodel.py): arch/threads/<thread>.yaml, eli/opscon.yaml, arch/model/system.yaml
+  uv run check_scenarios.py <project> <thread>   # the thread's view (archmodel.py): arch/threads/<thread>.yaml, eli/opscon.yaml, level 1
   uv run check_scenarios.py --selftest
 Exit 0 OK, 2 failures, 1 error.
 """
@@ -34,10 +34,10 @@ def check(project: Path, thread: str) -> list[str]:
     F: list[str] = []
     if archmodel.load_thread(project, thread) is None:
         return [f"schema: arch/threads/{thread}.yaml missing"]
-    if not (project / "arch/model/system.yaml").exists():
-        return ["schema: arch/model/system.yaml missing"]
-    th = archmodel.load_thread(project, thread) or {}
     m = archmodel.load_model(project)
+    if not m["elements"]:
+        return ["schema: level 1 missing (arch/model/elements/)"]
+    th = archmodel.load_thread(project, thread) or {}
     cat = archmodel.load_catalogue(project)
     v = archmodel.thread_view(project, thread)
     items = {x["id"]: x for x in (yaml.safe_load((project / "syr/context/product-tree.yaml").read_text()) or {}).get("items", [])}
@@ -51,10 +51,10 @@ def check(project: Path, thread: str) -> list[str]:
     reqs = graph_ids(project)
     issues = set(re.findall(r"\bISS-\d+\b", (project / "syr/issues.md").read_text()))
 
-    def passive(x: str) -> bool:  # external system or hardware part: may exchange plain messages
+    def passive(x: str) -> bool:  # external system or bought part: may exchange plain messages
         e = els.get(x)
         if e:
-            return e.get("kind") == "device"
+            return e.get("kind") in archmodel.OTS_KINDS
         return x in tree
 
     def crosses(a: str, b: str, method: str | None) -> bool:

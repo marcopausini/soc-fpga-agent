@@ -1,0 +1,12 @@
+candidates:
+- id: RC-001
+  kind: device-fact
+  for: qz7
+  level: system
+  content:
+    item: ports
+    fact: ref_in 5 to 100 MHz
+  anchors:
+  - old-design.md#The QZ-7 takes a reference of 5 to 100 MHz.
+  outcome: contradicted
+  issue: ISS-3

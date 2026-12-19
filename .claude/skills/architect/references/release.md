@@ -5,12 +5,13 @@ Spec §8, `ELI` §4. Each release is the release approval of methodology §5 at 
 | Approved at | Tag |
 |---|---|
 | Catalogue gate | `eli-opscon-v<n>` |
+| Device gate | `sya-part-<type>-v<n>`, holding `arch/model/parts/<type>.yaml` as approved (`check_structure.py` reads it) |
 | Structure gate | `sya-level1-v<n>`; a thread released before level 1, its mapping approved with it and `check_scenarios.py` and `check_element.py` on its modules passing: its `agrees_with` written, `sya-<thread>-v<n>` |
-| Scenario gate | the thread's `agrees_with` (the catalogue and level-1 tags) written, `sya-<thread>-v<n>` |
+| Scenario gate | the thread's `agrees_with` (the catalogue, level-1 and device-model tags) written, `sya-<thread>-v<n>` |
 | Element gate | `sya-<module>-v<n>` |
 | Release gate of a thread (below) | the thread's `agrees_with` written, `sya-<thread>-v<n>` |
 
-`<n>` is the next number of that name. After a tag of the catalogue or of level 1, the re-check below.
+`<n>` is the next number of that name. After a tag of the catalogue, of level 1 or of a device model, the re-check below.
 
 ## Thread
 
@@ -30,4 +31,4 @@ Packages a thread after activities 3 and 4: one revision of the approved product
 
 ## Re-check
 
-After a new tag of level 1: for every released thread (a thread file with `agrees_with`), `check_scenarios.py` and `check_element.py` on each of its modules. After a new tag of the catalogue: the same, for the threads whose scenarios it changed, and `check_element.py` on the modules whose scope its `coverage.uncovered` changed. Each failure is a change of that thread: made by activity 3 or 4, approved at its scenario or element gate, released under a new tag.
+After a new tag of a device model: `check_structure.py` on level 1, once level 1 exists. After a new tag of level 1 or of a device model: for every released thread (a thread file with `agrees_with`), `check_scenarios.py` and `check_element.py` on each of its modules. After a new tag of the catalogue: the same, for the threads whose scenarios it changed, and `check_element.py` on the modules whose scope its `coverage.uncovered` changed. Each failure is a change of that thread: made by activity 3 or 4, approved at its scenario or element gate, released under a new tag; a failure of level 1, a change of level 1 approved at the structure gate.

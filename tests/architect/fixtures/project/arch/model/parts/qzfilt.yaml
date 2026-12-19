@@ -1,0 +1,16 @@
+part_type: qzfilt
+profile:
+- id: taps
+  range:
+    min: 8
+    max: 64
+    unit: taps
+  cite: qzfilt-guide.html §Taps
+  uses:
+  - RQ0003
+states:
+- id: ready
+  entry: reset released
+  cite: qzfilt-guide.html §Taps
+  uses:
+  - RQ0003

@@ -1,0 +1,8 @@
+id: SWPSDT
+name: Processor software
+kind: ps-software
+origin: developed
+function: Software run on the processors of the QZ-7.
+basis:
+- RQ0001
+allocated_to: QZDEVC

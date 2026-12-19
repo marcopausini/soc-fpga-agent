@@ -1,0 +1,81 @@
+clock_modes:
+- id: normal
+  name: Normal
+  basis:
+  - RQ0002
+- id: fast
+  name: Fast
+  basis:
+  - RQ0002
+allocations:
+- requirement: RQ0001
+  to:
+  - app
+  - if_cmd
+- requirement: RQ0011
+  to:
+  - app
+  - if_qz
+  - QZDEVC
+- requirement: RQ0012
+  to:
+  - gainmod
+  - if_gain
+- requirement: RQ0002
+  to:
+  - QZDEVC
+- requirement: RQ0003
+  to:
+  - gainmod
+decisions:
+- id: SD-001
+  question: Which reference divider?
+  options:
+  - '1'
+  - '2'
+  choice: '1'
+  rationale: 50 MHz needs no division.
+  anchors:
+  - RQ0011
+  status: draft
+flows:
+- scenario: OPS-01
+  anchors:
+  - RQ0001
+  lifelines:
+  - HOSTPC
+  - app
+  - QZDEVC
+  - gainmod
+  on_call_failure: START_ACCESS in telemetry; reply failed
+  steps:
+  - from: HOSTPC
+    to: app
+    message: start
+    traces:
+    - RQ0001
+  - from: app
+    to: QZDEVC
+    call: QZDEVC.init
+    args:
+      ref_div: 1
+    traces:
+    - RQ0011
+  - from: app
+    wait:
+      condition: QZDEVC locked (pll_lock)
+      deadline: 10 ms
+    traces:
+    - RQ0011
+  - from: app
+    to: gainmod
+    call: gainmod.set_gain
+    args:
+      gain: 12
+    traces:
+    - RQ0012
+  - from: app
+    to: HOSTPC
+    reply: started
+    traces:
+    - RQ0001

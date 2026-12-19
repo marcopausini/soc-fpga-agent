@@ -1,0 +1,47 @@
+id: QZDEVC
+name: QZ-7 part
+kind: device
+origin: off-the-shelf
+function: 'Bought QZ-7 part: clocks and hosts the logic core.'
+basis:
+- RQ0011
+part_type: qz7
+values:
+- profile: ref_div
+  value: 1
+  basis:
+  - RQ0011
+clocks:
+- id: ref
+  source: OSCREF
+  consumers:
+  - QZDEVC.ref_in
+  frequency:
+    normal: 50
+    fast: 50
+  unit: MHz
+  basis:
+  - RQ0011
+- id: core_clk
+  source: QZDEVC
+  port: out_clk
+  consumers:
+  - gainmod
+  - qz_core.clk_in
+  frequency:
+    normal: 200
+    fast: 400
+  unit: MHz
+  basis:
+  - RQ0011
+  - RQ0002
+syncs:
+- id: tick
+  source: QZDEVC
+  port: tick_out
+  consumers:
+  - gainmod
+  basis:
+  - RQ0002
+  modes:
+  - normal

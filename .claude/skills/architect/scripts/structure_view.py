@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["pyyaml"]
 # ///
-"""Generate the structure view (spec process.md §4) as PlantUML, from arch/model/system.yaml.
+"""Generate the structure view (spec process.md §4) as PlantUML, from level 1 (archmodel.py).
 
 Usage:
   uv run structure_view.py <project>            # the whole model: arch/views/system-structure.puml
@@ -36,18 +36,16 @@ def render(m: dict, tree: dict, title: str, keep: set[str] | None, keep_ifs: set
     for x in m.get("methods") or []:
         methods.setdefault(x["element"], []).append(x["id"].split(".")[-1])
     groups: dict[str, list[str]] = {}
-    for i, e in els.items():
-        p, seen = e["parent"], set()
-        while p in all_els and p not in seen:
-            seen.add(p)
-            p = all_els[p]["parent"]
-        groups.setdefault(p, []).append(i)
+    for i in els:
+        groups.setdefault(archmodel.root(all_els, i), []).append(i)
     out = ["@startuml", f"title {title}", "skinparam componentStyle rectangle"]
     used_tree: set[str] = set()
     for g, members in groups.items():
         name = tree.get(g, {}).get("name", g)
         out.append(f'package "{name}" as {alias(g)} {{')
         for i in members:
+            if i == g:  # a first-level element is its package
+                continue
             e = els[i]
             st = "<<off-the-shelf>>" if e["origin"] == "off-the-shelf" else ""
             out.append(f'  component "{e["name"]}\\n[{i}]" as {alias(i)} {st}')
@@ -63,6 +61,9 @@ def render(m: dict, tree: dict, title: str, keep: set[str] | None, keep_ifs: set
                 used_tree.add(x)
                 out.insert(3, f'node "{tree.get(x, {}).get("name", x)}" as {alias(x)}')
         out.append(f'{alias(a)} -- {alias(b)} : {f["id"]}')
+    for i, e in els.items():
+        if e.get("allocated_to") in all_els:
+            out.append(f'{alias(i)} ..> {alias(e["allocated_to"])} : allocated to')
     for i, ms in methods.items():
         if i in els:
             out.append(f"note bottom of {alias(i)}\n" + "\n".join(f"  {x}" for x in sorted(ms)) + "\nend note")
@@ -75,11 +76,11 @@ def build(project: Path, thread: str | None) -> Path:
     tree = {x["id"]: x for x in yaml.safe_load((project / "syr/context/product-tree.yaml").read_text())["items"]}
     if thread:
         v = archmodel.thread_view(project, thread)
-        title = f"Structure view, thread {thread} (generated from arch/model/system.yaml)"
+        title = f"Structure view, thread {thread} (generated from level 1)"
         lines = render(m, tree, title, set(v["elements"]), set(v["interfaces"]), set(v["actors"]))
         dst = project / f"arch/views/{thread}-structure.puml"
     else:
-        lines = render(m, tree, "Structure view, system (generated from arch/model/system.yaml)", None, None)
+        lines = render(m, tree, "Structure view, system (generated from level 1)", None, None)
         dst = project / "arch/views/system-structure.puml"
     dst.parent.mkdir(parents=True, exist_ok=True)
     dst.write_text("\n".join(lines) + "\n")

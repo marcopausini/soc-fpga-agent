@@ -4,11 +4,13 @@
 # ///
 """Check the module specification of one PL module (spec process.md §6, §7).
 
+A parameter naming a profile item (`profile: <element>#<item>`) holds a value chosen for a held or wrapped
+off-the-shelf part, checked within its device model's range.
 Form: arch/modules/<module>/spec.md (master: sections and ID'd statements), spec.yaml (structured
 data), regs/*.yaml (regassist registers), testplan.yaml (verification scenarios, testplan/1). Template: ../assets/module-spec/.
 
 Usage:
-  uv run check_element.py <project> <thread> <module>   # model arch/model/system.yaml; scope: the thread's view and eli/opscon.yaml coverage.uncovered
+  uv run check_element.py <project> <thread> <module>   # model: level 1 (archmodel.py); scope: the thread's view and eli/opscon.yaml coverage.uncovered
   uv run check_element.py --selftest
 Exit 0 OK, 2 failures, 1 error.
 """
@@ -76,9 +78,9 @@ def reg_names(files: list[Path]) -> set[str]:
 
 def check(project: Path, thread: str, module: str) -> list[str]:
     F: list[str] = []
-    m = load(project / "arch/model/system.yaml")
-    if not isinstance(m, dict):
-        return ["schema: arch/model/system.yaml missing"]
+    m = archmodel.load_model(project)
+    if not m["elements"]:
+        return ["schema: level 1 missing (arch/model/elements/)"]
     try:
         view = archmodel.thread_view(project, thread)
     except ValueError as ex:
@@ -190,6 +192,30 @@ def check(project: Path, thread: str, module: str) -> list[str]:
         if not p.get("range"):
             F.append(f"{p.get('id')}: parameter without a legal range")
         basis(p.get("id"), p.get("basis"))
+    allels = {x["id"]: x for x in m.get("elements") or []}
+    for prm in y.get("parameters") or []:  # a value chosen for a held or wrapped off-the-shelf part (AD-18)
+        ref = prm.get("profile")
+        if ref is None:
+            continue
+        oid = str(ref).partition("#")[0]
+        oe = allels.get(oid) or {}
+        up, seen = oe.get("parent"), set()
+        while up in allels and up not in seen and up != module:
+            seen.add(up)
+            up = allels[up].get("parent")
+        if oe and up != module:
+            F.append(f"{prm.get('id')}: profile {ref}: {oid} is not held or wrapped by {module} (below it)")
+            continue
+        item = str(ref).partition("#")[2]
+        prof = {x.get("id"): x for x in (m["parts"].get(oe.get("part_type")) or {}).get("profile") or []}
+        if oe.get("origin") != "off-the-shelf" or item not in prof:
+            F.append(f"{prm.get('id')}: profile {ref} not a profile item of the device model of an off-the-shelf element")
+            continue
+        v = prm.get("value")
+        for x in (v.values() if isinstance(v, dict) and "tbd" not in v else [v]):
+            why = archmodel.within(x, prm.get("unit"), prof[item].get("range"))
+            if why:
+                F.append(f"{prm.get('id')}: value {why} (device model range of {ref})")
     for c in (y.get("clocks") or []) + (y.get("resets") or []) + (y.get("budgets") or []):
         basis(c.get("id"), c.get("basis"))
     sifs = {i.get("id"): i for i in y.get("interfaces") or []}
@@ -330,6 +356,8 @@ def selftest() -> int:
     with tempfile.TemporaryDirectory() as td:
         p = Path(td)
         docs = archmodel.fixture()
+        docs["model"]["elements"].append({"id": "wrapped", "name": "W", "parent": "mod", "kind": "ip", "origin": "off-the-shelf",
+                                          "function": "f", "basis": ["AAAAAA"], "part_type": "xchip"})
         archmodel.write_fixture(p, docs)
         (p / "arch/modules/mod/regs").mkdir(parents=True)
         (p / "arch/recovery/mod.yaml").write_text(yaml.safe_dump({"element": "mod", "thread": "t", "candidates": [{"id": "RC-001"}]}))
@@ -337,7 +365,8 @@ def selftest() -> int:
             {"name": "CTRL", "fields": [{"name": "EN"}]}, {"name": "STAT", "fields": [{"name": "X"}]}]}}))
         good = {
             "module": "mod", "key_prefix": "M",
-            "parameters": [{"id": "N", "value": 3, "range": "1 to 4", "unit": "-", "basis": ["M-R1"]}],
+            "parameters": [{"id": "N", "value": 3, "range": "1 to 4", "unit": "-", "basis": ["M-R1"]},
+                           {"id": "RATE", "value": {"a": 2, "b": 3}, "range": "1 to 4 GHz", "unit": "GHz", "profile": "wrapped#rate", "basis": ["M-R1"]}],
             "clocks": [{"id": "clk", "period": "ISS-1", "basis": ["ISS-1"]}],
             "resets": [{"id": "rst", "clock": "clk", "basis": ["M-R1"]}],
             "interfaces": [{"id": "if1", "protocol": "AXI4-Lite", "ports": [{"name": "s_axi", "direction": "in", "width": 32}], "basis": ["M-R1"]}],
@@ -403,6 +432,9 @@ def selftest() -> int:
             "2 to 4 options": Y(lambda g: g["decisions"][0].update(options=["a"], choice="a")),
             "choice is not": Y(lambda g: g["decisions"][0].update(choice="z")),
             "legal range": Y(lambda g: g["parameters"][0].pop("range")),
+            "(device model range of wrapped#rate)": Y(lambda g: g["parameters"][1].update(unit="MHz")),
+            "not a profile item of the device model": Y(lambda g: g["parameters"][1].update(profile="wrapped#nope")),
+            "is not held or wrapped by mod": Y(lambda g: g["parameters"][1].update(profile="DEVDEV#rate")),
             "missing from spec.yaml": Y(lambda g: g.update(interfaces=[])),
             "no ports": Y(lambda g: g["interfaces"][0].pop("ports")),
             "needs name, direction": Y(lambda g: g["interfaces"][0]["ports"][0].update(direction="both")),

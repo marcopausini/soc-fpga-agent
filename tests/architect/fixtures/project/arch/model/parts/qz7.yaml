@@ -1,0 +1,161 @@
+part_type: qz7
+blocks:
+- id: core
+  part_type: qzcore
+  cite: qz7-datasheet.pdf p.2 (b:0002)
+  uses:
+  - RQ0012
+ports:
+- id: ref_in
+  kind: clock-in
+  range:
+    min: 10
+    max: 100
+    unit: MHz
+  cite: qz7-datasheet.pdf p.2 (b:0002)
+  uses:
+  - clock-view
+- id: out_clk
+  kind: clock-out
+  range:
+    min: 100
+    max: 500
+    unit: MHz
+  from:
+  - div
+  lock: pll_lock
+  cite: qz7-datasheet.pdf p.2 (b:0002)
+  uses:
+  - RQ0011
+  - clock-view
+- id: tick_out
+  kind: sync-out
+  from:
+  - ref_in
+  cite: qz7-datasheet.pdf p.2 (b:0002)
+  uses:
+  - clock-view
+  range:
+    min: 1
+    max: 1
+    unit: Hz
+- id: cfg
+  kind: control
+  cite: qz7-datasheet.pdf p.2 (b:0002)
+  uses:
+  - RQ0001
+interfaces:
+- id: spi
+  to: ps
+  ports:
+  - cfg
+  cite: qz7-datasheet.pdf p.2 (b:0002)
+  uses:
+  - RQ0001
+internals:
+- id: pll
+  kind: pll
+  inputs:
+  - ref_in
+  cite: qz7-datasheet.pdf p.3 (b:0003)
+  uses:
+  - clock-view
+- id: div
+  kind: divider
+  inputs:
+  - pll
+  cite: qz7-datasheet.pdf p.3 (b:0003)
+  uses:
+  - clock-view
+states:
+- id: 'off'
+  entry: power-up
+  transitions:
+  - to: configured
+    when: qz_init returns 0
+  cite: qz7-datasheet.pdf p.4 (b:0004)
+  uses:
+  - OPS-01
+- id: configured
+  entry: qz_init returns 0
+  transitions:
+  - to: locked
+    when: PLL lock bit set
+  cite: qz7-datasheet.pdf p.4 (b:0004)
+  uses:
+  - OPS-01
+- id: locked
+  entry: PLL lock bit set
+  cite: qz7-datasheet.pdf p.5 (b:0004)
+  uses:
+  - RQ0011
+monitors:
+- id: pll_lock
+  reads: qz_status bit 0
+  meaning: PLL locked
+  cite: qz7-datasheet.pdf p.5 (b:0004)
+  uses:
+  - RQ0011
+profile:
+- id: ref_div
+  range:
+    set:
+    - 1
+    - 2
+    - 4
+  cite: qz7-datasheet.pdf p.3 (b:0003)
+  uses:
+  - RQ0011
+characteristics:
+- id: latency
+  per:
+  - configuration: normal
+    value: 12
+    unit: ns
+  - configuration: fast
+    value: 8
+    unit: ns
+  cite: qz7-datasheet.pdf p.6 (b:0005)
+  uses:
+  - RQ0002
+- id: jitter
+  tbd: ISS-1
+  cite: qz7-datasheet.pdf p.6 (b:0005)
+  uses:
+  - RQ0011
+methods:
+- id: init
+  purpose: configure the part
+  parameters:
+  - name: ref_div
+    range:
+      set:
+      - 1
+      - 2
+      - 4
+  precondition: 'off'
+  completion: returns 0
+  errors:
+  - '-1: ref_div is 0'
+  vendor: qz_init
+  cite: qz7-drv/qz7.c#qz_init
+  uses:
+  - OPS-01
+  idempotent: 'no'
+- id: read_status
+  purpose: read the lock bit
+  parameters: []
+  precondition: configured
+  completion: returns the status word
+  errors: []
+  vendor: qz_status
+  cite: qz7-drv/qz7.c#qz_status
+  uses:
+  - RQ0011
+  idempotent: 'yes'
+- id: trim
+  purpose: trim the output phase
+  gap: ISS-2
+  cite: qz7-datasheet.pdf p.3 (b:0003)
+  uses:
+  - ISS-2

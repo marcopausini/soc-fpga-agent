@@ -1,0 +1,8 @@
+id: FWPLDT
+name: Logic firmware
+kind: pl-firmware
+origin: developed
+function: Logic firmware loaded into the logic core.
+basis:
+- RQ0012
+allocated_to: qz_core

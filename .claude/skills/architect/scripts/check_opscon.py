@@ -5,7 +5,7 @@
 """Check the operational concept of ELI (spec requirements-elicitation process.md §3).
 
 Reads eli/opscon.yaml, syr/context/product-tree.yaml, syr/graph/, syr/issues.md,
-arch/model/system.yaml and arch/recovery/system.yaml (the last two when they exist).
+level 1 (archmodel.py) and arch/recovery/system.yaml (the last two when they exist).
 
 Usage:
   uv run check_opscon.py <project>   # exit 0 OK, 2 failures, 1 error
@@ -19,6 +19,7 @@ from pathlib import Path
 
 import yaml
 
+import archmodel
 import check_recovery
 import req_texts
 
@@ -93,7 +94,7 @@ def check(project: Path) -> list[str]:
     if F:
         return F
     tree = {x["id"]: x for x in (load(project / "syr/context/product-tree.yaml") or {}).get("items") or []}
-    model = load(project / "arch/model/system.yaml") or {}
+    model = archmodel.load_model(project)
     model_els = {e["id"] for e in model.get("elements") or [] if isinstance(e, dict) and "id" in e}
     allr = req_texts.collect(project)
     issues = set(re.findall(r"\bISS-\d+\b", (project / "syr/issues.md").read_text())) if (project / "syr/issues.md").exists() else set()
@@ -135,7 +136,7 @@ def check(project: Path) -> list[str]:
 
     def boundary(owner: str, name, what: str) -> None:
         if name not in allowed:
-            hint = " (an element of arch/model/system.yaml: not black box)" if name in model_els else ""
+            hint = " (an element of level 1: not black box)" if name in model_els else ""
             F.append(f"{owner}: black box: {what} {name} is not an actor, external or interface item, first-level element or system{hint}")
 
     def trace_of(sid: str, seen: set[str]) -> set[str]:
@@ -250,7 +251,7 @@ def selftest() -> int:
         (p / "syr/context/product-tree.yaml").write_text(yaml.safe_dump({"items": [
             {"id": "ext_a", "kind": "external"}, {"id": "ext_b", "kind": "external"},
             {"id": "if_a", "kind": "interface"}, {"id": "el_a", "kind": "element"}]}))
-        (p / "arch/model/system.yaml").write_text(yaml.safe_dump({"elements": [{"id": "mod_a"}]}))
+        archmodel.save_model(p, {"elements": [{"id": "mod_a"}]})
         (p / "reference/existing-architecture/old.md").write_text("OLD-1 text\n")
         rc = {"candidates": [{
             "id": "RC-001", "kind": "operational-scenario", "for": "eli", "level": "system",

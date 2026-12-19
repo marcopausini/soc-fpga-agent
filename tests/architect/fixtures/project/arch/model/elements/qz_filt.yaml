@@ -1,0 +1,9 @@
+id: qz_filt
+name: Filter IP
+parent: gainmod
+kind: ip
+origin: off-the-shelf
+function: Bought filter IP wrapped by the gain module.
+basis:
+- RQ0003
+part_type: qzfilt

@@ -1,0 +1,8 @@
+id: gain_drv
+name: Gain driver
+parent: SWPSDT
+kind: ps-component
+origin: developed
+function: Driver of the gain module.
+basis:
+- RQ0012

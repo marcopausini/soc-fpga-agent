@@ -1,0 +1,19 @@
+rows:
+- id: RQ0001
+  sid: S1
+  text: The DUT shall start on a command of the host.
+  subrequirements:
+  - id: RQ0011
+    text: The DUT shall lock its core clock to the reference before it reports started.
+  - id: RQ0012
+    text: The DUT shall set the gain of its signal path on start.
+- id: RQ0002
+  sid: S2
+  text: The DUT shall run in a normal and a fast clock mode.
+- id: RQ0003
+  sid: S3
+  text: The DUT shall filter its signal path with a configurable number of taps.
+parameters:
+- id: PM0001
+  name: taps
+  value: 16

@@ -2,29 +2,175 @@
 # requires-python = ">=3.10"
 # dependencies = ["pyyaml"]
 # ///
-"""Read the model of level 1, the catalogue and a thread file; slice the model (spec process.md §4, §5).
+"""Read and write level 1, the catalogue and a thread file; slice the model (spec process.md §3, §4, §5; AD-15, AD-17).
 
-Module: load_model, load_catalogue, load_thread, iter_steps, thread_view (used by the checks and views).
+Level 1 is stored as files (AD-15): arch/model/elements/<id>.yaml, one per element, with the items it holds;
+arch/model/parts/<part type>.yaml, one device model per off-the-shelf part type; arch/model/system.yaml, the
+items of the whole system (SYSTEM_KEYS). load_model merges them into one model, `layout_failures` listing what is
+stored in the wrong place, and offers each part type's methods on its elements as `<element>.<method>`.
+Module: load_model, save_model, load_catalogue, load_thread, iter_steps, thread_view, root, within (used by the
+checks and views).
 Command (YAML on stdout):
   uv run archmodel.py <project> --thread <thread>     # the thread's view: scenarios, flows, subfunctions, elements, actors, interfaces, requirements (ids)
-  uv run archmodel.py <project> --element <id>        # the element, its interfaces, methods, clocks, resets, allocations, decisions
+  uv run archmodel.py <project> --element <id>        # the element, its interfaces, methods, clocks, syncs, resets, allocations, decisions
+  uv run archmodel.py <project> --part <part type>    # the device model and the elements of that part type
   uv run archmodel.py <project> --scenario <id>       # a catalogue entry with its flow, or a subfunction
   uv run archmodel.py --selftest
-Files: arch/model/system.yaml, eli/opscon.yaml, arch/threads/<thread>.yaml. Exit 0 OK, 1 error.
+Also read: eli/opscon.yaml, arch/threads/<thread>.yaml. Exit 0 OK, 1 error.
 """
+import shutil
 import sys
 import tempfile
 from pathlib import Path
 
 import yaml
 
+HELD = ("interfaces", "clocks", "syncs", "resets", "crossings", "methods")  # items an element file holds
+SYSTEM_KEYS = ("clock_modes", "allocations", "decisions", "subfunctions", "flows")
+OTS_KINDS = {"device", "block", "ip"}
+DEV_KINDS = {"pl-firmware", "ps-software", "pl-module", "ps-component"}
+
 
 def _load(p: Path):
     return yaml.safe_load(p.read_text()) if p.exists() else None
 
 
+def _el(x) -> str:
+    """The element of a consumer: `<element>.<port>` or `<element>`."""
+    return str(x).split(".", 1)[0]
+
+
+def holder(kind: str, x: dict, els, ifs: dict) -> str | None:
+    """The element whose file holds the item: an interface its first end that is an element; a clock, sync or
+    reset its source, or its first consuming element for an external source; a crossing the element it is at, or
+    the holder of the interface it is at; a method its element."""
+    if kind == "interfaces":
+        return next((e for e in x.get("ends") or [] if e in els), None)
+    if kind in ("clocks", "syncs", "resets"):
+        cons = x.get("consumers") or []
+        cand = [x.get("source")] + [_el(c) for c in ([cons] if isinstance(cons, str) else cons)]
+        return next((e for e in cand if e in els), None)
+    if kind == "crossings":
+        at = x.get("at")
+        return at if at in els else holder("interfaces", ifs.get(at) or {}, els, ifs)
+    return x.get("element")
+
+
 def load_model(project: Path) -> dict:
-    return _load(project / "arch/model/system.yaml") or {}
+    """The merged model: elements and the items they hold, the keys of system.yaml, `parts` (part type -> device
+    model), `layout_failures`. Each part type's methods are added to `methods` once per element of that type, as
+    `<element>.<method>` with `element`, `part_type` and the device model's fields."""
+    d = project / "arch/model"
+    sysm = _load(d / "system.yaml") or {}
+    m: dict = {"elements": [], **{k: [] for k in HELD}, **{k: list(sysm.get(k) or []) for k in SYSTEM_KEYS}, "parts": {}}
+    bad: list[str] = [f"system.yaml: {k} belongs in an element file or is not an item of level 1" for k in sysm if k not in SYSTEM_KEYS]
+    where: dict[tuple[str, str], str] = {}
+    for f in sorted((d / "elements").glob("*.yaml")):
+        e = _load(f) or {}
+        if e.get("id") != f.stem:
+            bad.append(f"elements/{f.name}: id '{e.get('id')}' is not the file name")
+        m["elements"].append({k: v for k, v in e.items() if k not in HELD})
+        for k in HELD:
+            for x in e.get(k) or []:
+                m[k].append(x)
+                where[(k, str(x.get("id")))] = e.get("id")
+    for f in sorted((d / "parts").glob("*.yaml")):
+        pt = _load(f) or {}
+        if pt.get("part_type") != f.stem:
+            bad.append(f"parts/{f.name}: part_type '{pt.get('part_type')}' is not the file name")
+        m["parts"][f.stem] = pt
+    els = {e.get("id") for e in m["elements"]}
+    ifs = {i.get("id"): i for i in m["interfaces"]}
+    for k in HELD:
+        for x in m[k]:
+            h, w = holder(k, x, els, ifs), where[(k, str(x.get("id")))]
+            if h != w:
+                bad.append(f"{x.get('id')}: held by elements/{w}.yaml, belongs to {h or 'no element'}")
+    ids = [x.get("id") for k in ("elements",) + HELD for x in m[k]] + [x.get("id") for x in m["decisions"]]
+    bad += [f"{x}: id defined twice" for x in sorted({str(i) for i in ids if ids.count(i) > 1})]
+    for e in m["elements"]:  # on the driven element, never on a vendor driver component (spec §4 driver-method row)
+        if e.get("kind") not in OTS_KINDS or not isinstance(e.get("part_type"), str):
+            continue
+        for mt in (m["parts"].get(e.get("part_type")) or {}).get("methods") or []:
+            m["methods"].append({**mt, "id": f"{e['id']}.{mt.get('id')}", "element": e["id"], "part_type": e["part_type"]})
+    m["layout_failures"] = bad
+    return m
+
+
+def save_model(project: Path, m: dict) -> None:
+    """Write a merged model as files (the inverse of load_model, offered methods left out): each item of HELD in the
+    file of its holder, `parts` one file each, SYSTEM_KEYS in system.yaml."""
+    d = project / "arch/model"
+    for sub in ("elements", "parts"):
+        (d / sub).mkdir(parents=True, exist_ok=True)
+    els = {e["id"]: {**e} for e in m.get("elements") or []}
+    ifs = {i.get("id"): i for i in m.get("interfaces") or []}
+    for k in HELD:
+        for x in m.get(k) or []:
+            if k == "methods" and x.get("part_type"):
+                continue
+            h = holder(k, x, els, ifs)
+            if h is None:
+                raise ValueError(f"{x.get('id')}: no element holds it")
+            els[h].setdefault(k, []).append(x)
+    for i, e in els.items():
+        (d / f"elements/{i}.yaml").write_text(dump(e))
+    for t, pt in (m.get("parts") or {}).items():
+        (d / f"parts/{t}.yaml").write_text(dump(pt))
+    (d / "system.yaml").write_text(dump({k: m[k] for k in SYSTEM_KEYS if m.get(k)}))
+
+
+def root(els: dict, i: str) -> str:
+    """The first-level item an element is below: its id if it has no parent, else its topmost ancestor's."""
+    seen: set[str] = set()
+    while i in els and i not in seen and els[i].get("parent"):
+        seen.add(i)
+        i = els[i]["parent"]
+    return i
+
+
+SI = {"": 1.0, "p": 1e-12, "n": 1e-9, "u": 1e-6, "µ": 1e-6, "m": 1e-3, "k": 1e3, "M": 1e6, "G": 1e9}
+
+
+def _factor(a: str, b: str) -> float | None:
+    """Factor that turns a value in unit a into unit b; None if not comparable."""
+    a, b = str(a or ""), str(b or "")
+    if a == b:
+        return 1.0
+    for base in ("Hz", "s", "V", "A", "W"):
+        if a.endswith(base) and b.endswith(base) and a[:-len(base)] in SI and b[:-len(base)] in SI:
+            return SI[a[:-len(base)]] / SI[b[:-len(base)]]
+    return None
+
+
+def within(value, unit, rng) -> str | None:
+    """None if the value lies within the range ({min, max, unit} or {set: [...]}) or either is a TBD (`{tbd: ISS-n}`),
+    else the reason."""
+    if isinstance(value, dict) and "tbd" in value or isinstance(rng, dict) and "tbd" in rng:
+        return None
+    if not isinstance(rng, dict):
+        return "no range"
+    if "set" in rng:
+        if "unit" not in rng:
+            return None if value in rng["set"] else f"{value} not in {rng['set']}"
+        f = _factor(unit if unit is not None else rng["unit"], rng["unit"])
+        try:
+            hit = f is not None and any(abs(float(value) * f - float(x)) <= 1e-9 * max(1.0, abs(float(x))) for x in rng["set"])
+        except (TypeError, ValueError):  # a set of names: compared as they are
+            hit = value in rng["set"]
+        return None if hit else f"{value} {unit or rng['unit']} not in {rng['set']} {rng['unit']}"
+    f = _factor(unit if unit is not None else rng.get("unit"), rng.get("unit"))
+    if f is None:
+        return f"unit {unit} not comparable with {rng.get('unit')}"
+    try:
+        v = float(value) * f
+    except (TypeError, ValueError):
+        return f"{value} is not a number"
+    lo, hi = rng.get("min"), rng.get("max")
+    tol = 1e-9 * max(1.0, abs(v))
+    if lo is not None and v < float(lo) - tol or hi is not None and v > float(hi) + tol:
+        return f"{value} {unit or rng.get('unit')} outside {lo} to {hi} {rng.get('unit')}"
+    return None
 
 
 def load_catalogue(project: Path) -> dict:
@@ -105,15 +251,23 @@ def element_slice(project: Path, eid: str) -> dict | None:
 
     def uses(c) -> bool:
         cons = c.get("consumers") or []
-        return c.get("source") == eid or eid in ([cons] if isinstance(cons, str) else cons)
+        return c.get("source") == eid or eid in {_el(x) for x in ([cons] if isinstance(cons, str) else cons)}
 
     clocks = [c for c in m.get("clocks") or [] if uses(c)]
+    syncs = [c for c in m.get("syncs") or [] if uses(c)]
     resets = [c for c in m.get("resets") or [] if uses(c)]
     allocs = [a for a in m.get("allocations") or [] if targets & set(a.get("to") or [])]
-    named = {b for x in [e] + ifs + mts + clocks + resets for b in x.get("basis") or []}
+    named = {b for x in [e] + ifs + mts + clocks + syncs + resets for b in x.get("basis") or []}
     decs = [d for d in m.get("decisions") or [] if d.get("id") in named]
-    return {"element": e, "interfaces": ifs, "methods": mts, "clocks": clocks, "resets": resets,
+    return {"element": e, "interfaces": ifs, "methods": mts, "clocks": clocks, "syncs": syncs, "resets": resets,
             "allocations": allocs, "decisions": decs}
+
+
+def part_slice(project: Path, pt: str) -> dict | None:
+    m = load_model(project)
+    if pt not in m["parts"]:
+        return None
+    return {"part": m["parts"][pt], "elements": [e["id"] for e in m["elements"] if e.get("part_type") == pt]}
 
 
 def scenario_slice(project: Path, sid: str) -> dict | None:
@@ -141,16 +295,21 @@ def fixture() -> dict:
             "elements": [
                 {"id": "app", "name": "App", "parent": "PSPSPS", "kind": "ps-component", "origin": "developed", "function": "f", "basis": ["AAAAAA"]},
                 {"id": "mod", "name": "Mod", "parent": "PLPLPL", "kind": "pl-module", "origin": "developed", "function": "f", "basis": ["AAAAAA", "SD-001"]},
-                {"id": "oth", "name": "Oth", "parent": "PLPLPL", "kind": "pl-module", "origin": "developed", "function": "f", "basis": ["CCCCCC"]}],
+                {"id": "oth", "name": "Oth", "parent": "PLPLPL", "kind": "pl-module", "origin": "developed", "function": "f", "basis": ["CCCCCC"]},
+                {"id": "DEVDEV", "name": "Dev", "kind": "device", "origin": "off-the-shelf", "function": "f", "basis": ["AAAAAA"], "part_type": "xchip"}],
             "interfaces": [
                 {"id": "if1", "ends": ["app", "mod"], "items": ["control"], "methods": ["mod.set"], "basis": ["BBBBBB"]},
                 {"id": "if2", "ends": ["app", "oth"], "items": ["control"], "methods": ["oth.go"], "basis": ["CCCCCC"]},
-                {"id": "if3", "ends": ["EXTEXT", "app"], "items": ["command"], "basis": ["AAAAAA"]}],
+                {"id": "if3", "ends": ["EXTEXT", "app"], "items": ["command"], "basis": ["AAAAAA"]},
+                {"id": "if4", "ends": ["app", "DEVDEV"], "items": ["control"], "methods": ["DEVDEV.init"], "basis": ["AAAAAA"]}],
             "methods": [
                 {"id": "mod.set", "element": "mod", "purpose": "set it", "parameters": [], "precondition": "p", "completion": "c", "idempotent": "yes", "basis": ["AAAAAA"]},
                 {"id": "oth.go", "element": "oth", "purpose": "go", "parameters": [], "precondition": "p", "completion": "c", "idempotent": "yes", "basis": ["CCCCCC"]}],
             "clocks": [{"id": "clk", "source": "oth", "consumers": ["mod"], "basis": ["AAAAAA"]}],
             "resets": [],
+            "parts": {"xchip": {"part_type": "xchip", "methods": [{"id": "init", "purpose": "start", "parameters": [], "precondition": "p",
+                                                                     "completion": "c", "errors": ["e"], "vendor": "x_init", "cite": "x.pdf p.1 (b:0001)", "uses": ["AAAAAA"]}],
+                                "profile": [{"id": "rate", "range": {"min": 1, "max": 4, "unit": "GHz"}, "cite": "x.pdf p.1 (b:0001)", "uses": ["AAAAAA"]}]}},
             "decisions": [{"id": "SD-001", "question": "q", "options": ["a", "b"], "choice": "a", "rationale": "r", "anchors": ["RC-001"], "status": "draft"}],
             "allocations": [{"requirement": "AAAAAA", "to": ["mod"]}, {"requirement": "BBBBBB", "to": ["if1"]},
                             {"requirement": "CCCCCC", "to": ["oth"]}, {"requirement": "DDDDDD", "to": ["mod"]},
@@ -190,8 +349,10 @@ def write_fixture(p: Path, docs: dict) -> None:
     (p / "syr/issues.md").write_text("| ISS-1 | x |\n")
     (p / "syr/context/product-tree.yaml").write_text(yaml.safe_dump({"items": [
         {"id": "PLPLPL", "name": "Pl", "kind": "element"}, {"id": "PSPSPS", "name": "Ps", "kind": "element"},
+        {"id": "DEVDEV", "name": "Dev", "kind": "element"},
         {"id": "EXTEXT", "name": "Ext", "kind": "external"}, {"id": "IFIFIF", "name": "Link", "kind": "interface"}]}, sort_keys=False))
-    (p / "arch/model/system.yaml").write_text(yaml.safe_dump(docs["model"], sort_keys=False))
+    shutil.rmtree(p / "arch/model", ignore_errors=True)
+    save_model(p, docs["model"])
     (p / "eli/opscon.yaml").write_text(yaml.safe_dump(docs["cat"], sort_keys=False))
     (p / f"arch/threads/{docs['thr']['thread']}.yaml").write_text(yaml.safe_dump(docs["thr"], sort_keys=False))
 
@@ -224,6 +385,28 @@ def selftest() -> int:
         expect("element slice: decisions named in a basis", [x["id"] for x in s["decisions"]], ["SD-001"])
         expect("scenario slice: entry and flow", sorted(scenario_slice(p, "OPS-01")), ["flow", "scenario"])
         expect("scenario slice: subfunction", sorted(scenario_slice(p, "WSF-01")), ["subfunction"])
+        expect("part slice: device model and its elements", part_slice(p, "xchip")["elements"], ["DEVDEV"])
+        m = load_model(p)
+        expect("files: one per element, one per part type", (sorted(f.stem for f in (p / "arch/model/elements").glob("*.yaml")),
+               [f.stem for f in (p / "arch/model/parts").glob("*.yaml")]), (["DEVDEV", "app", "mod", "oth"], ["xchip"]))
+        expect("an interface held by its first end that is an element", [i["id"] for i in yaml.safe_load((p / "arch/model/elements/app.yaml").read_text())["interfaces"]], ["if1", "if2", "if3", "if4"])
+        expect("a part type's method offered on its element", [(x["element"], x["vendor"]) for x in m["methods"] if x["id"] == "DEVDEV.init"], [("DEVDEV", "x_init")])
+        expect("no layout failure", m["layout_failures"], [])
+        expect("within: SI prefixes", (within(0.2, "GHz", {"set": [200, 400], "unit": "MHz"}) or within(0.12288, "GHz", {"min": 122.88, "max": 122.88, "unit": "MHz"}) or within("lo", None, {"set": ["lo", "hi"], "unit": "-"}) or within(250, "MHz", {"min": 0.1, "max": 0.3, "unit": "GHz"}), within(2, "GHz", {"min": 1, "max": 1500, "unit": "MHz"}) is not None,
+                                       within("b", None, {"set": ["a", "b"]}), within(1, "V", {"min": 0, "max": 2, "unit": "Hz"}) is not None), (None, True, None, True))
+        E = p / "arch/model/elements"
+        seeds = {
+            "is not the file name": lambda: (E / "mod.yaml").rename(E / "mod2.yaml"),
+            "belongs to app": lambda: (E / "oth.yaml").write_text(dump({**yaml.safe_load((E / "oth.yaml").read_text()), "interfaces": [{"id": "ifx", "ends": ["app", "oth"]}]})),
+            "id defined twice": lambda: (E / "oth.yaml").write_text(dump({**yaml.safe_load((E / "oth.yaml").read_text()), "clocks": [{"id": "mod", "source": "oth", "consumers": ["mod"]}]})),
+            "system.yaml: elements belongs": lambda: (p / "arch/model/system.yaml").write_text(dump({"elements": []})),
+            "parts/xchip.yaml: part_type": lambda: (p / "arch/model/parts/xchip.yaml").write_text(dump({"part_type": "y"})),
+        }
+        for name, seed in seeds.items():
+            write_fixture(p, fixture())
+            seed()
+            got = load_model(p)["layout_failures"]
+            expect(f"seeded fault: {name}", any(name in x for x in got), True)
         docs["thr"]["scenarios"] = ["OPS-02", "OPS-99", "WSF-77"]
         write_fixture(p, docs)
         expect("seeded fault: unknown ids are unresolved", thread_view(p, "t")["unresolved"], ["OPS-99", "WSF-77"])
@@ -233,7 +416,7 @@ def selftest() -> int:
 def main(argv: list[str]) -> int:
     if argv[1:] == ["--selftest"]:
         return selftest()
-    if len(argv) != 4 or argv[2] not in ("--thread", "--element", "--scenario"):
+    if len(argv) != 4 or argv[2] not in ("--thread", "--element", "--part", "--scenario"):
         print(__doc__)
         return 1
     project, mode, arg = Path(argv[1]), argv[2], argv[3]
@@ -245,6 +428,8 @@ def main(argv: list[str]) -> int:
                    "actors": v["actors"], "interfaces": v["interfaces"], "requirements": v["requirements"], "unresolved": v["unresolved"]}
         elif mode == "--element":
             out = element_slice(project, arg)
+        elif mode == "--part":
+            out = part_slice(project, arg)
         else:
             out = scenario_slice(project, arg)
     except ValueError as e:

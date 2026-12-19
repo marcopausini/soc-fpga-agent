@@ -30,6 +30,7 @@ KINDS = {
     "clock-reset": {"name", "source", "consumers"},
     "driver-method": {"module", "name", "purpose", "parameters", "precondition", "completion"},
     "flow": {"name", "trigger", "steps"},
+    "device-fact": {"item", "fact"},  # for: <part type>; item: the list of the device model it enters
 }
 OUTCOMES = {"taken", "excluded", "contradicted"}
 
@@ -105,7 +106,12 @@ def check(project: Path, recovery: Path) -> list[str]:
             missing = need(kind, c["content"]) - set(c["content"]) if isinstance(c.get("content"), dict) else KINDS[kind]
             fails.append(f"{cid}: content of a {kind} lacks {sorted(missing)}")
         fo = c.get("for")
-        if fo not in FORS and not (isinstance(fo, str) and fo and (project / f"arch/threads/{fo}.yaml").is_file()):
+        if kind == "device-fact":
+            if not (isinstance(fo, str) and fo and (project / f"arch/model/parts/{fo}.yaml").is_file()):
+                fails.append(f"{cid}: for '{fo}' of a device fact not a part type of arch/model/parts/")
+            if c.get("level") != "system":
+                fails.append(f"{cid}: a device fact is of level system (spec §3 rule 5)")
+        elif fo not in FORS and not (isinstance(fo, str) and fo and (project / f"arch/threads/{fo}.yaml").is_file()):
             fails.append(f"{cid}: for '{fo}' not eli, level-1 or a thread of arch/threads/")
         if kind == "decision" and isinstance(c.get("content"), dict):
             n = len(c["content"].get("options") or [])
@@ -180,6 +186,8 @@ def selftest() -> int:
         (p / OLD / "adr/old.md").write_text("---\nstatus: withdrawn\n---\n# Old\n")
         (p / "arch/threads").mkdir(parents=True)
         (p / "arch/threads/thr_a.yaml").write_text("name: thr_a\n")
+        (p / "arch/model/parts").mkdir(parents=True)
+        (p / "arch/model/parts/wid.yaml").write_text("part_type: wid\n")
         (p / "arch/modules/mod").mkdir(parents=True)
         (p / "arch/modules/mod/spec.md").write_text("## Requirements\n\n| Key | Statement | Kind | Verification | Basis |\n|---|---|---|---|---|\n| M-R1 | x | allocated | test | AAAAAA |\n\n## Verification\n")
         (p / "arch/recovery").mkdir(parents=True)
@@ -197,7 +205,9 @@ def selftest() -> int:
                      "requirements": ["BBBBBB", "M-R1"]},
                     {"id": "RC-002", "kind": "operational-scenario", "for": "eli", "level": "system",
                      "content": {"name": "n", "actor": "ext_a", "goal": "g", "trigger": "t", "outcome": "o"},
-                     "anchors": ["adr/ok.md#INV-01"], "outcome": "taken", "issue": "ISS-1"}]}
+                     "anchors": ["adr/ok.md#INV-01"], "outcome": "taken", "issue": "ISS-1"},
+                    {"id": "RC-003", "kind": "device-fact", "for": "wid", "level": "system", "content": {"item": "ports", "fact": "ref in 10 to 100 MHz"},
+                     "anchors": ["adr/ok.md#INV-01"], "outcome": "contradicted", "issue": "ISS-1"}]}
         seeds = {
             "duplicate id, also in": lambda c: c[0].update(id="RC-900"),
             "duplicate id": lambda c: c.append(dict(c[0])),
@@ -222,6 +232,9 @@ def selftest() -> int:
             "anchor not found at tag": lambda c: c[0].update(anchors=["old.md@v9#SD-01"]),
             "anchor id not found in": lambda c: c[0].update(anchors=["old.md@v1#SD-99"]),
             "requirement M-R9 not in": lambda c: c[0].update(requirements=["M-R9"]),
+            "of a device fact not a part type": lambda c: c[2].update({"for": "level-1"}),
+            "a device fact is of level system": lambda c: c[2].update(level="pl"),
+            "content of a device-fact lacks": lambda c: c[2]["content"].pop("fact"),
         }
         f = p / "arch/recovery/mod.yaml"
         f.write_text(yaml.safe_dump(good, allow_unicode=True))

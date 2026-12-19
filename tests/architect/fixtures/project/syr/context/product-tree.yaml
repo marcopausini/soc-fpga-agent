@@ -1,0 +1,19 @@
+items:
+- id: QZDEVC
+  name: QZ-7 part
+  kind: element
+- id: FWPLDT
+  name: Logic firmware
+  kind: element
+- id: SWPSDT
+  name: Processor software
+  kind: element
+- id: OSCREF
+  name: Reference oscillator
+  kind: external
+- id: HOSTPC
+  name: Host
+  kind: external
+- id: IFHOST
+  name: Host link
+  kind: interface

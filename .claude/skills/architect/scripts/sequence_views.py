@@ -5,7 +5,7 @@
 """Generate one PlantUML sequence diagram per flow and white-box subfunction of a thread's view (spec process.md §5).
 
 Usage:
-  uv run sequence_views.py <project> <thread>   # writes arch/views/<scenario id>.puml (flows from arch/model/system.yaml, names and triggers from eli/opscon.yaml)
+  uv run sequence_views.py <project> <thread>   # writes arch/views/<scenario id>.puml (flows from level 1, names and triggers from eli/opscon.yaml)
   uv run sequence_views.py --selftest
 Render with the plantuml skill of aeo-agent. Never edit the .puml by hand.
 """
@@ -71,7 +71,7 @@ def build(project: Path, thread: str) -> list[Path]:
         sid, sc = body
         head = info.get(sid, {})
         first = a(sc["lifelines"][0])
-        L = ["@startuml", f'title {sid} {head.get("name", "")} (generated from arch/model/system.yaml)', "autonumber"]
+        L = ["@startuml", f'title {sid} {head.get("name", "")} (generated from level 1)', "autonumber"]
         for x in sc["lifelines"]:
             e = els.get(x)
             kind = "actor" if (e and e.get("kind") == "external") or (not e and tree.get(x, {}).get("kind") == "external") else "participant"
@@ -99,7 +99,7 @@ def selftest() -> int:
         t1 = (p / "arch/views/OPS-01.puml").read_text()
         checks = {
             "one diagram per flow and subfunction of the view": got == ["OPS-01.puml", "WSF-01.puml"],
-            "title names the scenario and the model": t1.splitlines()[1] == "title OPS-01 one (generated from arch/model/system.yaml)",
+            "title names the scenario and the model": t1.splitlines()[1] == "title OPS-01 one (generated from level 1)",
             "invoke step is a reference": "ref over n_app : WSF-01 w" in t1,
             "alt branch drawn": "alt fails" in t1,
         }

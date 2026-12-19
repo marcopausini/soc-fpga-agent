@@ -1,0 +1,28 @@
+id: gainmod
+name: Gain module
+parent: FWPLDT
+kind: pl-module
+origin: developed
+function: Sets the gain of the signal path.
+basis:
+- RQ0012
+- RQ0003
+methods:
+- id: gainmod.set_gain
+  element: gainmod
+  purpose: set the gain
+  parameters:
+  - name: gain
+    range: 0 to 31
+  precondition: core clock locked
+  completion: returns when the gain is applied
+  idempotent: 'yes'
+  basis:
+  - RQ0012
+resets:
+- id: g_rst
+  source: gainmod
+  consumers:
+  - gainmod
+  basis:
+  - RQ0012
