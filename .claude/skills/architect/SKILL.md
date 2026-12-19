@@ -63,7 +63,7 @@ Commit at each checkpoint on `main` of the project repository and the workdesk, 
 
 | Script | Does |
 |---|---|
-| `req_texts.py <project> --thread <t> \| --all \| <id>…` | Requirement texts, every nested list walked |
+| `req_texts.py <project> --thread <t> \| --all \| <id>…` | Requirement texts, every nested list walked; a subrequirement with the statements above it |
 | `archmodel.py <project> --thread <t> \| --element <id> \| --part <type> \| --scenario <id>` | The slice of the model asked for; a thread's derived elements, interfaces and requirements |
 | `check_opscon.py <project>` | `ELI` §3, operational concept |
 | `check_recovery.py <project> arch/recovery/<file>.yaml` | Spec §7, recovery list |

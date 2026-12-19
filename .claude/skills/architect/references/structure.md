@@ -1,6 +1,6 @@
 # 2. Structure and allocation
 
-Spec §3 rule 5, §4 (AD-15, AD-17, AD-18). Level 1, the whole system, after the device gate of every part type it uses (devices.md). Product the element files and `arch/model/system.yaml`; sensor `check_structure.py`; views `structure_view.py`, `clock_view.py`.
+Spec §3 rule 5, §4 (AD-15, AD-17, AD-18, AD-19). Level 1, the whole system, after the device gate of every part type it uses (devices.md). Product the element files and `arch/model/system.yaml`; sensor `check_structure.py`; views `structure_view.py`, `clock_view.py`.
 
 | Budget | Limit |
 |---|---|
@@ -66,9 +66,13 @@ Run once for the whole system after the catalogue gate; one checkpoint per step,
 2. **Elements and interfaces** under every first-level element of the product tree, with their resets and crossings: the elements an allocated requirement or an interface needs. Each bought part and its blocks refer to their part type; each developed whole is allocated to its block; the values chosen for a part no developed element holds or wraps go in its file, within the profile's range. Earlier elements enter only through their candidates. Open issues are flagged on the items they hold.
 3. **Clocks and synchronization.** The clock modes; every clock and sync from its source (an external item, an `oscillator` of a part, or a lane's clock through a `cdr`) through the parts' ports to the clock domains of the elements, its frequency in each of its modes within the ports' ranges; the lock conditions come from the device models. `clock_view.py`, rendered to SVG.
 4. **Driver methods** are not written here: the thread whose flow or allocated requirement needs one writes it (spec §4 rule 4; scenarios.md, elements.md). The methods of a thread released before level 1 move with their elements; its vendor methods go to the device model of the driven part (devices.md) and its calls to `<driven element>.<method>`, at the scenario gate held with this gate.
-5. **Allocation** of every subrequirement of `SYR`, one functional area at a time (`syr/areas/`), along the **whole chain**: every element and interface that must act for the requirement to hold, from the external command through the application, the stored value, the interface carrying the call and the module behind it, the vendor driver, its bus and device, to the signal path. Developed drivers and application-to-driver interfaces carry no method and stay out. Write this rule as a comment above `allocations`.
+5. **Allocation** of every subrequirement of `SYR`, one functional area at a time (`syr/areas/`), each read in `req_texts.py` with the statements above it (spec §4 rule 2):
+   - a stated requirement (kind `row`): along its **whole chain**, once: every element and interface that must act for it to hold, from the external command through the application, the stored value, the interface carrying the call and the module behind it, the vendor driver, its bus and device, to the signal path;
+   - a subrequirement below it (kind `sub` or `reworded`): only the elements and interfaces its own words name, read with the statements above it; it does not repeat their chain. A tap point it names: the elements that provide the tap, not the command path to it.
+
+   Developed drivers and application-to-driver interfaces carry no method and stay out. Write this rule as a comment above `allocations`.
 6. **Decisions.** Each taken `system` decision candidate becomes an `SD`, its RC-id an anchor. Each design statement of the source (`syr/stated/passages.yaml`) is taken up or rejected with its reason.
-7. **Blind reading**: the reader allocates 20 random subrequirements (texts from `req_texts.py`, the step-5 rule) from the elements, interfaces and methods. Limit 5.
+7. **Blind reading**: the reader allocates 20 random subrequirements from the elements, interfaces and methods, given each text with the statements above it (`req_texts.py`) and the step-5 rule in full, both kinds. Limit 5.
 8. **Structure gate**, in order: the structure view; the clock views; elements per first-level element with their methods, part types and hosts; allocation counts per element and requirements held by issues; `SD` decisions (question, choice); the recovery list with its exclusions; parked candidates (a `pl` one whose module step 2 did not keep: reason "not required"); for a thread released before level 1, its candidates' outcomes and its scenario mapping (scenarios.md, held with this gate); one unit per open issue. After approval, release (release.md).
 
 A later change a thread needs (an element, an interface, an allocation) is made by these rules, flagged, and approved at the structure gate held with the thread's scenario gate; then released anew.

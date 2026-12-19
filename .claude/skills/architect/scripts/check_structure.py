@@ -355,7 +355,7 @@ def check(project: Path) -> list[str]:
     for r, n in count.items():
         if n > 1:
             F.append(f"allocation: {r} has {n} allocation records, needs exactly one")
-    for r, (kind, _, _, _) in sorted(req_texts.collect(project).items()):
+    for r, (kind, *_) in sorted(req_texts.collect(project).items()):
         if kind in ("row", "sub", "reworded") and r not in count:
             F.append(f"allocation: subrequirement {r} has no allocation record and no issue")
     roots = {archmodel.root(els, i) for i in els}

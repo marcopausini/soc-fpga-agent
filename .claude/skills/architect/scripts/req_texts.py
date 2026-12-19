@@ -9,8 +9,10 @@ Usage:
   uv run req_texts.py <project> <id> [<id> ...]
   uv run req_texts.py <project> --all                    # every id
   uv run req_texts.py --selftest
-Each line: id, kind (row, sub, reworded, parameter), the conditions (`when`) of its parents, its text,
-and the code of its stated row. Use it for the thread list and for the brief of an independent reading.
+Each line: id, kind (row, sub, reworded, parameter), the code of its stated row, the conditions (`when`)
+of its parents, its text. Under a `sub` or `reworded`, one line `parent <id>: <text>` per ancestor that has
+a text, its row first: a subrequirement is read with its parent's statement (spec §4 rule 2).
+Use it for the thread list and for the brief of an independent reading.
 Kinds `row`, `sub` and `reworded` are the subrequirements; `group` and `parameter` are not.
 """
 import sys
@@ -22,7 +24,8 @@ import yaml
 import archmodel
 
 
-def walk(node, sid: str, whens: list[str], kind: str, out: dict) -> None:
+def walk(node, sid: str, whens: list[str], kind: str, out: dict, parents: tuple = ()) -> None:
+    """out[id] = (kind, when, text, sid, parents); parents: (id, text) of each ancestor with a text, row first."""
     if not isinstance(node, dict):
         return
     w = whens + ([node["when"]] if node.get("when") else [])
@@ -33,13 +36,14 @@ def walk(node, sid: str, whens: list[str], kind: str, out: dict) -> None:
                 text += f' ({node["notes"]})'
         else:
             text = node["text"]
-        out[node["id"]] = (kind, " / ".join(w), text, sid)
+        out[node["id"]] = (kind, " / ".join(w), text, sid, parents)
     elif node.get("id") and node.get("subrequirements"):
-        out.setdefault(node["id"], ("group", " / ".join(w), "", sid))
+        out.setdefault(node["id"], ("group", " / ".join(w), "", sid, parents))
+    below = parents + (((node["id"], node["text"]),) if node.get("id") and node.get("text") else ())
     for sub in node.get("subrequirements") or []:
-        walk(sub, sid, w, "sub", out)
+        walk(sub, sid, w, "sub", out, below)
     for sub in node.get("reworded_subrequirements") or []:
-        walk(sub, sid, w, "reworded", out)
+        walk(sub, sid, w, "reworded", out, below)
 
 
 def collect(project: Path) -> dict:
@@ -65,7 +69,20 @@ def selftest() -> int:
         ids = archmodel.thread_view(p, "t")["requirements"]
         hit2 = ids == ["AAAAAA", "BBBBBB"] and all(i in c for i in ids)
         print(f"{'OK  ' if hit2 else 'MISS'} requirements of the thread view")
-        return 0 if hit and hit2 else 1
+        # a subrequirement nested two deep carries its row's statement and its parent's, row first
+        (p / "syr/graph/b.yaml").write_text(
+            "rows:\n- id: RRRRRR\n  sid: S9\n  text: The unit shall support two taps, T1 and T2\n"
+            "  subrequirements:\n  - id: MMMMMM\n    text: two taps\n    subrequirements:\n"
+            "    - id: LLLLLL\n      text: T1 (before the gain)\n"
+            "  reworded_subrequirements:\n  - id: WWWWWW\n    text: T2 after the gain\n")
+        c = collect(p)
+        row = ("RRRRRR", "The unit shall support two taps, T1 and T2")
+        got = {i: c[i][4] for i in ("RRRRRR", "MMMMMM", "LLLLLL", "WWWWWW", "BBBBBB", "CCCCCC")}
+        want3 = {"RRRRRR": (), "MMMMMM": (row,), "LLLLLL": (row, ("MMMMMM", "two taps")), "WWWWWW": (row,),
+                 "BBBBBB": (("AAAAAA", "first"),), "CCCCCC": ()}
+        hit3 = got == want3
+        print(f"{'OK  ' if hit3 else 'MISS'} parent statements of each subrequirement" + ("" if hit3 else f"  {got}"))
+        return 0 if hit and hit2 and hit3 else 1
 
 
 def main(argv: list[str]) -> int:
@@ -92,8 +109,11 @@ def main(argv: list[str]) -> int:
             print(f"{i}\tMISSING")
             missing += 1
             continue
-        kind, when, text, sid = allr[i]
+        kind, when, text, sid, parents = allr[i]
         print(f"{i}\t{kind}\t{sid}\t" + (f"[{when}] " if when else "") + text)
+        if kind in ("sub", "reworded"):
+            for pid, ptext in parents:
+                print(f"\tparent {pid}: {ptext}")
     return 2 if missing else 0
 
 
