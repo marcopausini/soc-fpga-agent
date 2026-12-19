@@ -15,9 +15,34 @@ import re
 
 from syr.common import collapse
 
-DEFAULT_COLS = {"id": "ID", "question": "Question or finding", "raised_by": "Raised by", "owner": "Owner",
-                "status": "Status", "answer": "Answer"}
-ORDER = ("id", "question", "raised_by", "owner", "status", "answer")
+DEFAULT_COLS = {"id": "ID", "question": "Question or finding", "raised_by": "Raised by", "kind": "Kind",
+                "owner": "Owner", "status": "Status", "answer": "Answer"}
+ORDER = ("id", "question", "raised_by", "kind", "owner", "status", "answer")
+
+# Kind of an issue and its default owner: `system-requirements-analysis/process.md` §1.1 (SYR-28).
+KIND_OWNER = {
+    "stub": "source authority",
+    "finding": "source authority",
+    "contradiction": "project authority",
+    "boundary": "project authority",
+    "placement": "project authority",
+    "tool": "requirements engineer",
+    "driver-gap": "software team",
+    "tbd-device": "source authority",
+    "tbd-value": "bench",
+    "architecture": "project authority",
+    "microarchitecture": "PL team",
+    "verification": "verification team",
+    "legacy": "project authority",
+}
+OWNERS = ("project authority", "source authority", "software team", "PL team", "verification team", "bench",
+          "requirements engineer")
+
+
+def owners_of(text):
+    """The owners an Owner cell names: one owner, or several, each with its parts (`bench (a, c); software team
+    (b)`), separated by `;`."""
+    return [re.sub(r"\s*\([^)]*\)\s*$", "", part).strip() for part in (text or "").split(";") if part.strip()]
 REF = re.compile(r"`(passage|section|area) ([^`\s]+)`")
 
 
@@ -86,7 +111,9 @@ class IssueFile:
                               "status": row.get(self.cols["status"], "").strip().lower(),
                               "question": row.get(self.cols["question"], ""),
                               "answer": row.get(self.cols["answer"], ""),
-                              "raised_by": row.get(self.cols["raised_by"], "")})
+                              "raised_by": row.get(self.cols["raised_by"], ""),
+                              "owner": row.get(self.cols["owner"], ""),
+                              "kind": row.get(self.cols["kind"], "")})
 
     def get(self, num):
         return next((r for r in self.rows if r["id"] == num), None)
@@ -194,17 +221,17 @@ class IssueBook:
         nums += [self.value(x) for x in self.created]
         return max([n for n in nums if n is not None] or [0]) + 1
 
-    def number_for(self, iss, question, raised_by, owner=None):
+    def number_for(self, iss, question, raised_by, owner=None, kind=None):
         """SYRA.R221: an issue item's number. An item of an earlier issue (a number an issues file holds) keeps it;
         an item without a number, or with a number of no issues file, gets the next free number and its row is
         appended (raised by, default owner, `open`)."""
         if iss and self.known(iss):
             return iss
-        return self.new_issue(question, raised_by, owner)
+        return self.new_issue(question, raised_by, owner, kind)
 
-    def new_issue(self, question, raised_by, owner=None):
+    def new_issue(self, question, raised_by, owner=None, kind=None):
         num = self.format(self.next_free())
-        self.append(num, question, raised_by, owner)
+        self.append(num, question, raised_by, owner, kind=kind)
         return num
 
     # ------------------------------------------------------------ writes (the file new issues go to)
@@ -213,16 +240,21 @@ class IssueBook:
         self.store.write_text(rel, "\n".join(lines) + "\n")
         self.files[self.new_index] = self._read(self.confs[self.new_index])
 
-    def append(self, num, question, raised_by, owner=None, status="open", answer="", to=None):
+    def default_owner(self, kind=None):
+        """The owner of a new issue: the default owner of its kind (SYR-28), else the configured default."""
+        return KIND_OWNER.get(kind or "") or self.cfg["issues"]["owner"]
+
+    def append(self, num, question, raised_by, owner=None, status="open", answer="", to=None, kind=None):
         """Append a row to the file new issues go to, or to the issues file `to` of the project tree (the run's
-        `issues.md` of iteration 0, SYRA.R186), created with the columns of §2.4 where it does not exist."""
+        `issues.md` of iteration 0, SYRA.R186), created with the columns of §2.4 where it does not exist. The owner
+        given, else the default owner of the kind (SYR-28); the kind is written where the file has a Kind column."""
         rel = to or self.cfg["issues"]["new"]
         f = self.file(rel) if to else self.new_file
         lines = list(f.lines)
         header = f.header or [DEFAULT_COLS[k] for k in ORDER]
         c = f.cols
-        vals = {"id": num, "question": question, "raised_by": raised_by, "owner": owner or self.cfg["issues"]["owner"],
-                "status": status, "answer": answer}
+        vals = {"id": num, "question": question, "raised_by": raised_by, "kind": kind or "",
+                "owner": owner or self.default_owner(kind), "status": status, "answer": answer}
         by_head = {c[k]: v for k, v in vals.items()}
         line = table_line([by_head.get(h, "") for h in header])
         if f.header is None:
@@ -239,14 +271,15 @@ class IssueBook:
     def close(self, num, answer, question=None):
         """SYRA.R46: status `closed` and the answer verbatim on the number's row of the file new issues go to; a
         number with a row only in another file (or on the base branch) gets a row there first, with its number,
-        question and raiser (the other row's raiser, else the file that holds it, §2.4)."""
+        question, raiser (the other row's raiser, else the file that holds it, §2.4), kind and owner (SYR-28)."""
         f = self.new_file
         if not f.get(num):
             src = next(((g, r) for g, r in self.rows() if r["id"] == num), None) or \
                 (lambda r: (self.base, r) if r else None)(self.base.get(num))
             other = src[1] if src else {}
             raised = other.get("raised_by") or (src[0].rel if src else "")  # §2.4: or the earlier file that raised it
-            self.append(num, question or other.get("question") or "", raised, status="open")
+            self.append(num, question or other.get("question") or "", raised, owner=other.get("owner") or None,
+                        status="open", kind=other.get("kind") or None)
             self.created.remove(num)
             f = self.new_file
         r = f.get(num)

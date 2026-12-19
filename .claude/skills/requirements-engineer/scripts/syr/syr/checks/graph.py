@@ -3,7 +3,7 @@
 Registered for the work product `graph` (in this order): `graph.schema`, `graph.vocabulary`, `graph.link-kind`,
 `graph.direction`, `graph.dangling`, `graph.cycle`, `graph.quote` (SYRA.R63), `graph.import`, `graph.verbatim`,
 `graph.condition`, `graph.number`, `graph.rationale`, `graph.tree-ref` (SYRA.R204), `graph.id`, and the information
-checks `graph.tbx`, `graph.ears`; for `issues`: `issues.number`; for `passages`: `passages.schema`. `syr check graph`
+checks `graph.tbx`, `graph.ears`; for `issues`: `issues.number`, `issues.owner`; for `passages`: `passages.schema`. `syr check graph`
 runs the three products.
 
 Every finding names what it is on (`item`, `passage`, `section`), so that an open issue can hold it (SYRA.R217).
@@ -73,6 +73,7 @@ RULES = {
     "graph.tree-ref": "An element is an identifier of an approved item of the product-tree file.",
     "graph.id": "Every identifier is held once in the passage index, the graph files, reserved.yaml, the product-tree file and the namespace files.",
     "issues.number": "An issue number once in the file new issues go to; one issue item per number; a ruling identifier once.",
+    "issues.owner": "With `issues.owners` configured: the file new issues go to has a Kind column, and every open issue names owners of `issues.owners` and a kind of the method (SYR-28); without it, reported as information.",
     "passages.schema": "The passage index has the form of its schema and each identifier once.",
 }
 
@@ -710,6 +711,33 @@ def issues_number(ctx):
     for rid, n in rc.items():
         if n > 1:
             out.append(Finding("issues.number", f"ruling {rid} given {n} times in {RULINGS}"))
+    return out
+
+
+@check("issues.owner", "issues")
+def issues_owner(ctx):
+    """SYR-28: each open row of the file new issues go to names one or more owners (`issues.owners_of`), each a key
+    of the configured `issues.owners`, and, where the file has a Kind column, a kind of `issues.KIND_OWNER`."""
+    from syr.issues import KIND_OWNER, IssueBook, owners_of
+    book = ctx.book or IssueBook(ctx.store)
+    f = book.new_file
+    allowed = ctx.cfg["issues"].get("owners")
+    if not allowed:
+        return [Finding("issues.owner", "no owners configured (`issues.owners` of the configuration): not checked",
+                        info=True)]
+    has_kind = f.header is not None and f.cols["kind"] in f.header
+    out = [] if has_kind else [Finding("issues.owner", f"{f.rel} has no column {f.cols['kind']!r}")]
+    for r in f.rows:
+        if r["status"] != "open":
+            continue
+        names = owners_of(r["owner"])
+        bad = [n for n in names if n not in allowed]
+        if not names:
+            out.append(Finding("issues.owner", f"{r['id']}: no owner"))
+        elif bad:
+            out.append(Finding("issues.owner", f"{r['id']}: owner {', '.join(bad)} not in issues.owners"))
+        if has_kind and r["kind"] not in KIND_OWNER:
+            out.append(Finding("issues.owner", f"{r['id']}: kind {r['kind'] or '(none)'} not a kind of SYR-28"))
     return out
 
 

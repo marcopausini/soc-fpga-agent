@@ -34,7 +34,7 @@ One model, level 1, every item written once (AD-15): one file per element, `arch
 Throughout:
 
 - **Top-down.** The requirements of `SYR` lead; the earlier architecture offers candidates only. Requirements come from `SYR`, never from an earlier design.
-- **Ask.** What the inputs leave open becomes a question, then an issue in `syr/issues.md` (next free number); the run goes on. A change of the thread's scope is always a question.
+- **Ask.** What the inputs leave open becomes a question, then an issue in `syr/issues.md` (next free number), with its kind and its owner, who can answer it (`SYR` spec §1.1, SYR-28): a driver gap `driver-gap`, software team; a value of a part no source states `tbd-device`, source authority, or bench where only a measurement gives it; a value of a flow `tbd-value`, bench; a contradiction `contradiction`, project authority (SYR-06; source authority where it asks only what a source means); an external item with only a signal or power link `boundary`, project authority; a gap of the architecture `architecture`, project authority; a µarch value `microarchitecture`, PL team. The run goes on. A change of the thread's scope is always a question.
 - **Draft first.** Write the draft before reading the earlier product of the same kind (an earlier run; recovery candidates excepted); show each difference at the gate.
 - **Done** is the spec's done criteria, not a full-looking output or a spent budget.
 - **Budget.** Tokens written = output + cache written; report cache read beside them (`python3 ../aeo-agent/.claude/skills/aeo-workflow/scripts/session_usage.py`). At any budget limit, stop and report what is done and left.
@@ -72,6 +72,7 @@ Commit at each checkpoint on `main` of the project repository and the workdesk, 
 | `check_structure.py <project>` | Spec §7, structure and allocation of level 1; the layout of its files |
 | `check_scenarios.py <project> <t> [--owners]` | Spec §7, flows of a thread: exclusions, read-or-write marks, one caller per write method; `APART` lines, conflicts no kept step of the thread calls; with `--owners`, the called methods with their marks and owners |
 | `check_element.py <project> <t> <module>` | Spec §7, module specification |
+| `release_issues.py <project> <t>` | Spec §8, AD-22: the open issues of a thread by owner, for its release; fails on an open issue without an owner of `issues.owners` |
 | `structure_view.py <project> [<t>]` | `arch/views/system-structure.puml`, or `<t>-structure.puml` from the thread's lifelines |
 | `sequence_views.py <project> <t>` | `arch/views/<scenario id>.puml`, one per scenario of the thread |
 | `clock_view.py <project> [--part <type>]` | `arch/views/clock-<mode>.puml`, one per clock mode, and `part-<type>.puml`; with `--part`, the part view only |

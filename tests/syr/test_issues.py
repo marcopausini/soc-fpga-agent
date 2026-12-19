@@ -111,7 +111,7 @@ def test_answer_written_to_a_row(project):
     s.flush()
     text = project.read("syr/issues.md")
     assert "| ISS-7 | How many ports does the DUT have? | border call | project authority | closed | Two ports. |" in text
-    assert "| ISS-4 | Is the minimum supply measured at the pin? | syr/reference/earlier-issues.md | project authority | closed | Measured at the pin. |" in text
+    assert "| ISS-4 | Is the minimum supply measured at the pin? | syr/reference/earlier-issues.md | architect | closed | Measured at the pin. |"  # owner kept (SYR-28) in text
     assert "| ISS-4 | Is the minimum supply measured at the pin? | §3.1 | architect | open | |" in project.read("syr/reference/earlier-issues.md")
 
 
@@ -125,6 +125,84 @@ def test_run_issues_file(project):
     book.append(num, f"Area {ref('area', 'io')} has an empty basis", "check areas.basis", to=run_file)
     s.flush()
     assert num == "ISS-14"
-    assert project.read(run_file).startswith("| ID | Question or finding | Raised by | Owner | Status | Answer |\n|---|")
+    assert project.read(run_file).startswith("| ID | Question or finding | Raised by | Kind | Owner | Status | Answer |\n|---|")  # Kind column (SYR-28)
     assert ("area", "io") in IssueBook(project.store(), extra=[run_file]).named()
     assert "ISS-14" not in project.read("syr/issues.md")
+
+
+# ------------------------------------------------------------------------------------------------ kind and owner (SYR-28)
+
+def owners_config(project, owners="    project authority: the architect\n    bench: the lab\n"):
+    text = project.read("syr/config.yaml")
+    project.write("syr/config.yaml", text.replace("  owner: project authority\n",
+                                                  "  owner: project authority\n  owners:\n" + owners, 1))
+
+
+def test_owner_by_kind(project):
+    """SYR-28: a new issue takes the owner given, else the default owner of its kind, else the configured default."""
+    s = project.store()
+    book = IssueBook(s)
+    book.new_issue("Which method reads the lock flag?", "device run", kind="driver-gap")
+    book.new_issue("What is the lock time?", "device run", owner="bench", kind="tbd-device")
+    book.new_issue("Is the link rate fixed?", "reconcile-2.1")
+    s.flush()
+    text = project.read("syr/issues.md")
+    assert "| ISS-14 | Which method reads the lock flag? | device run | software team | open | |" in text
+    assert "| ISS-15 | What is the lock time? | device run | bench | open | |" in text
+    assert "| ISS-16 | Is the link rate fixed? | reconcile-2.1 | project authority | open | |" in text
+
+
+def test_close_keeps_owner(project):
+    """SYR-28: a number closed from another issues file keeps that row's owner in the file new issues go to."""
+    s = project.store()
+    book = IssueBook(s)
+    book.close("ISS-4", "At the pin.")
+    s.flush()
+    assert "| ISS-4 | Is the minimum supply measured at the pin? | syr/reference/earlier-issues.md | architect | closed | At the pin. |" \
+        in project.read("syr/issues.md")
+
+
+def owner_findings(project):
+    C.load_checks()
+    s = project.store()
+    names, f = C.run("issues", C.Context(s, IssueBook(s)))
+    return [x.line() for x in f if x.check == "issues.owner"]
+
+
+def test_issues_owner_check(project):
+    """SYR-28, check `issues.owner`: fails without configured owners; with them, fails on an open issue whose owner is
+    not configured or is missing, passes an owner per part and a closed issue; INFO where the file has no Kind
+    column."""
+    assert owner_findings(project) == [
+        "INFO issues.owner: no owners configured (`issues.owners` of the configuration): not checked"]
+    owners_config(project)
+    project.write("syr/issues.md", project.read("syr/issues.md")
+                  + "| ISS-13 | Lock time and its method? | device run | bench (a); software team (b) | open | |\n"
+                  + "| ISS-14 | Which grade is fitted? | device run | bench (a); project authority (b) | open | |\n"
+                  + "| ISS-15 | Unowned? | device run | | open | |\n"
+                  + "| ISS-16 | Old? | device run | vendor | closed | Done. |\n")
+    assert owner_findings(project) == [
+        "FAIL issues.owner: syr/issues.md has no column 'Kind'",
+        "FAIL issues.owner: ISS-13: owner software team not in issues.owners",
+        "FAIL issues.owner: ISS-15: no owner",
+    ]
+
+
+def test_issues_owner_check_kind(project):
+    """SYR-28, check `issues.owner`: where the file has a Kind column, an open issue whose kind is not a kind of the
+    method fails; a new issue's kind is written in that column."""
+    owners_config(project, "    project authority: the architect\n    software team: the SW team\n")
+    text = project.read("syr/issues.md").replace("| Raised by | Owner |", "| Raised by | Kind | Owner |") \
+        .replace("|---|---|---|---|---|---|", "|---|---|---|---|---|---|---|")
+    text = "\n".join(l.replace("| border call | project authority |", "| border call | boundary | project authority |")
+                     for l in text.splitlines()) + "\n"
+    project.write("syr/issues.md", text + "| ISS-13 | Odd? | test | oddity | project authority | open | |\n")
+    cfg = project.read("syr/config.yaml").replace("      raised_by: Raised by\n      owner: Owner\n",
+                                                  "      raised_by: Raised by\n      kind: Kind\n      owner: Owner\n", 1)
+    project.write("syr/config.yaml", cfg)
+    s = project.store()
+    IssueBook(s).new_issue("Which method reads the lock flag?", "device run", kind="driver-gap")
+    s.flush()
+    assert "| ISS-14 | Which method reads the lock flag? | device run | driver-gap | software team | open | |" \
+        in project.read("syr/issues.md")
+    assert owner_findings(project) == ["FAIL issues.owner: ISS-13: kind oddity not a kind of SYR-28"]

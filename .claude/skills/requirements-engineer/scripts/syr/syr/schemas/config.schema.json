@@ -304,6 +304,10 @@
          "answer": {
           "type": "string",
           "minLength": 1
+         },
+         "kind": {
+          "type": "string",
+          "minLength": 1
          }
         },
         "required": [
@@ -336,6 +340,26 @@
      "type": "string",
      "minLength": 1,
      "format": "regex"
+    },
+    "owners": {
+     "type": "object",
+     "description": "The owners an open issue may name (SYR-28), each with who holds the role in the project",
+     "propertyNames": {
+      "enum": [
+       "project authority",
+       "source authority",
+       "software team",
+       "PL team",
+       "verification team",
+       "bench",
+       "requirements engineer"
+      ]
+     },
+     "additionalProperties": {
+      "type": "string",
+      "minLength": 1
+     },
+     "minProperties": 1
     }
    },
    "required": [

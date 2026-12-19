@@ -170,7 +170,9 @@ def test_tc_114_open_issues_and_stub(imported):
     md = imported.read("syr/issues.md")
     for n in nums:
         line = next(ln for ln in md.splitlines() if ln.startswith(f"| {n} |"))
-        assert "| syr import:" in line and "| project authority | open |" in line
+        owner = {"stub": "source authority"}.get(next(i["mark"] for i in items if i["iss"] == n))
+        owner = owner or ("source authority" if "open-issue row" in line else "project authority")  # SYR-28, by kind
+        assert "| syr import:" in line and f"| {owner} | open |" in line
 
 
 def test_tc_115_adopted_identifiers(imported):

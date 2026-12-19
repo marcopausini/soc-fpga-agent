@@ -528,7 +528,8 @@ class Import:
                 it["area"] = area
             prev = by_sig.get(sig(it))
             it["id"] = str(prev["id"]) if prev and prev.get("id") else self.key(key)
-            it["iss"] = self.book.number_for(prev.get("iss") if prev else None, question, raised_by)
+            kind = {"issue/stub": "stub", "issue/area": "placement", "issue/open": "finding"}.get(key.rsplit("/", 1)[0])
+            it["iss"] = self.book.number_for(prev.get("iss") if prev else None, question, raised_by, kind=kind)  # SYR-28
             if prev:
                 prev.clear()
                 prev.update(ordered(it, ISSUE_ORDER))
