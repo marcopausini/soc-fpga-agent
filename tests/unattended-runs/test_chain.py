@@ -281,3 +281,11 @@ def test_reviewer_comes_from_the_plan(setup, monkeypatch):
     st = chain.get_status(str(folder))
     assert st["runs"]["a"]["sessions"][0]["reviewer"] == "yes"
     assert st["runs"]["b"]["sessions"][0]["reviewer"] == "no"
+
+
+def test_result_line_contradicts_with_spaces():
+    line = ("RESULT state=gate run=runs/R gate=runs/R/gate.md limits=met "
+            "contradicts=R-1 element gate (U6y),level-1 v2 reviewer=no")
+    m = chain.RESULT_RE.search(line)
+    assert m and m.group("state") == "gate" and m.group("reviewer") == "no"
+    assert m.group("contradicts") == "R-1 element gate (U6y),level-1 v2"

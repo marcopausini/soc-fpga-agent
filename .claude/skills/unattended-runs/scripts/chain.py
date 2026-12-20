@@ -31,7 +31,7 @@ RUN_KEYS = ["id", "activity", "prompt", "waits_for", "estimate_usd", "base"]
 STATES = ("gate", "checkpoint", "stopped", "failed")
 RESULT_RE = re.compile(
     r"RESULT\s+state=(?P<state>\S+)\s+run=(?P<run>\S+)\s+gate=(?P<gate>\S+)\s+"
-    r"limits=(?P<limits>met|breach)\s+contradicts=(?P<contradicts>\S+)\s+reviewer=(?P<reviewer>yes|no)")
+    r"limits=(?P<limits>met|breach)\s+contradicts=(?P<contradicts>.+?)\s+reviewer=(?P<reviewer>yes|no)")
 MAIN = os.environ.get("CHAIN_MAIN", "main")
 
 RULES = """
@@ -44,7 +44,7 @@ Rules of this chain (method: architecture-definition/process.md section 2.1; cap
 - At the skill's budget without a breach, stop at a checkpoint: state=checkpoint; a new session resumes from your run log.
 - The chain ends at {end_time}: before it, stop at a checkpoint (state=stopped) with the reason in your run log.
 - End your last message with exactly one line:
-RESULT state=<gate|checkpoint|stopped|failed> run=<run folder> gate=<gate file or none> limits=<met|breach> contradicts=<none or comma-separated earlier gates whose answers your product contradicts> reviewer=<{reviewer}>
+RESULT state=<gate|checkpoint|stopped|failed> run=<run folder> gate=<gate file or none> limits=<met|breach> contradicts=<none or the run ids of the earlier gates whose answers your product contradicts, comma-separated, no spaces> reviewer=<{reviewer}>
 """
 
 
