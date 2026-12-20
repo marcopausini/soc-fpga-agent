@@ -1,8 +1,0 @@
-# Made-up functional areas of the system views tests; no project content.
-areas:
-- {id: host-link, name: Host link, subject: The DUT exchanges commands with the host., basis: [IFHOST, DEVCPU]}
-- {id: clocking, name: Clocking, subject: The DUT derives its clocks., basis: [DEVCLK, DEVPLL, IFCHN]}
-sections:
-  '1': {area: none, note: "Opening."}
-  '2': {area: host-link}
-  '3': {area: clocking, note: "Also host-link."}

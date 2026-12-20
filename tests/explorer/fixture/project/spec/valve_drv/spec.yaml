@@ -1,9 +1,0 @@
-# Made-up fixture of the explorer (evaluation §3): a greenhouse irrigation controller. No project content.
-module: valve_drv
-ports:
-- name: coil
-  direction: out
-  width: 1
-behaviour:
-- row: open
-  within: coil drive time

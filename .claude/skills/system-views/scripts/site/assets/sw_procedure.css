@@ -1,0 +1,98 @@
+/* WI-050 S3: the view of one procedure of the software page (sw_procedure.py). Colours from site.css only;
+   no text under 12 px (html is 15 px at 1440 wide: 0.82rem is the smallest size here). */
+.swp-sheet { padding-top: 0.9rem; padding-bottom: 1rem; }
+.swp { --swp-h: calc(100vh - 8.2rem); }
+.swp-h { display: flex; align-items: baseline; gap: 0.9rem; padding-bottom: 0.5rem; border-bottom: 1.5px solid var(--ink); margin-bottom: 0.8rem; }
+.swp-h h2 { font-size: 1.55rem; line-height: 1.2; }
+.swp-lvl { font-family: var(--mono); font-size: 0.82rem; border: 1px solid var(--hair); background: var(--card); padding: 0.05rem 0.45rem; color: var(--ink2); }
+.swp-grid { display: grid; grid-template-columns: minmax(19rem, 24rem) minmax(0, 1fr); gap: 1.1rem; height: var(--swp-h); min-height: 30rem; }
+.swp-side { display: flex; flex-direction: column; gap: 0.9rem; overflow: auto; padding: 4px 6px 4px 4px; min-height: 0; }
+.swp-card { padding: 0.55rem 0.8rem 0.6rem; }
+.swp-ch { font-family: var(--mono); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 0.2rem 0 0.3rem; }
+.swp-bb { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 0.3rem 0.8rem; margin: 0; font-size: 0.88rem; }
+.swp-bb dt { color: var(--muted); font-size: 0.84rem; }
+.swp-bb dd { margin: 0; overflow-wrap: anywhere; }
+.swp-slot { display: flex; justify-content: space-between; align-items: center; padding: 0.3rem 0; border-top: 1px solid var(--hair2); font-size: 0.88rem; }
+.swp-slot:first-of-type { border-top: 0; }
+.swp-ny { font-family: var(--mono); font-size: 0.82rem; color: var(--muted); border: 1px dashed var(--hair); padding: 0 0.45rem; }
+.swp-list { list-style: none; margin: 0 0 0.4rem; padding: 0; font-size: 0.86rem; }
+.swp-list li { padding: 0.25rem 0; border-top: 1px solid var(--hair2); }
+.swp-list li:first-child { border-top: 0; }
+.swp-list a.id, .swp-dets a.id { white-space: normal; font-family: var(--sans); font-size: 1em; }
+.swp-meta { display: flex; flex-wrap: wrap; gap: 0.2rem 0.6rem; margin-top: 0.15rem; font-size: 0.82rem; color: var(--muted); }
+.swp-st { font-family: var(--mono); }
+.swp-iss.st-open .swp-st { color: var(--s-open); }
+.swp-own::before { content: "owner: "; }
+.swp-kind { display: inline-block; min-width: 6.6rem; font-family: var(--mono); font-size: 0.82rem; color: var(--muted); }
+.swp-main { display: flex; flex-direction: column; min-height: 0; min-width: 0; }
+.swp-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 0.4rem 1rem; padding: 0.4rem 0.8rem; border-bottom: 1px solid var(--hair); }
+.swp-bar .swp-ch { margin: 0; }
+.swp-leg { display: flex; gap: 0.8rem; font-size: 0.82rem; color: var(--muted); }
+.swp-leg span::before { content: ""; display: inline-block; width: 1.6rem; height: 0; border-top: 1.5px solid var(--ink2); vertical-align: middle; margin-right: 0.35rem; }
+.swp-leg .lg-call::before { border-color: var(--k-call); }
+.swp-leg .lg-rep::before { border-top-style: dashed; }
+.swp-fail { font-size: 0.84rem; color: var(--muted); }
+.swp-fail b { font-family: var(--mono); font-weight: 500; color: var(--fork); }
+.swp-note { position: relative; margin-left: auto; font-size: 0.84rem; border: 1px solid var(--hair); background: var(--card); padding: 0.05rem 0.55rem; cursor: help; }
+.swp-pop { display: none; position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: min(38rem, 70vw); padding: 0.6rem 0.8rem;
+  background: var(--card); border: 1px solid var(--ink2); box-shadow: 0 6px 18px var(--shadow-c); font-size: 0.86rem; line-height: 1.45; color: var(--ink); cursor: auto; }
+.swp-note:hover .swp-pop, .swp-note:focus .swp-pop, .swp-note:focus-within .swp-pop { display: block; }
+.swp-scroll { flex: 1 1 auto; overflow: auto; min-height: 0; padding: 0.4rem 0.6rem; }
+.seq { display: block; font-family: var(--sans); }
+.seq .q-head { fill: var(--card); stroke: var(--ink); stroke-width: 1.3; }
+.seq .q-hn { fill: var(--ink); font-size: 13px; font-weight: 500; }
+.seq .q-life { stroke: var(--hair); stroke-width: 1.2; stroke-dasharray: 5 4; }
+.seq .q-lbl { fill: var(--ink); font-size: 13px; }
+.seq .q-lbl.q-mono { font-family: var(--mono); font-size: 12.5px; }
+.seq .q-no { fill: var(--muted); font-family: var(--mono); font-size: 12px; }
+.seq .q-arr { stroke: var(--ink2); stroke-width: 1.4; fill: none; stroke-dasharray: none; }
+.seq .q-arr.q-dash { stroke-dasharray: 6 4; }
+.seq .q-call .q-arr { stroke: var(--k-call); }
+.seq .q-ahp { fill: var(--ink2); }
+.seq .q-fail { fill: var(--fork); font-family: var(--mono); font-size: 12px; cursor: help; }
+.seq .q-hit { fill: transparent; stroke: none; }
+.seq .q-msg { cursor: pointer; outline: none; }
+.seq .q-msg:hover .q-hit, .seq .q-msg:focus-visible .q-hit { fill: var(--tint); }
+.seq .q-msg.on .q-hit { fill: var(--lit-tint); }
+.seq .q-msg.on .q-no { fill: var(--lit); font-weight: 600; }
+.seq .q-frm { fill: none; stroke: var(--ink2); stroke-width: 1; }
+.seq .q-tab { fill: var(--card); stroke: var(--ink2); stroke-width: 1; }
+.seq .q-altk { fill: var(--ink); font-family: var(--mono); font-size: 12px; font-weight: 600; }
+.seq .q-cond { fill: var(--ink2); font-size: 13px; font-style: italic; }
+.swp-dets { flex: none; border-top: 1px solid var(--hair); padding: 0.45rem 0.8rem 0.5rem; max-height: 13rem; overflow: auto; background: var(--panel); }
+.swp-dh { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.8rem; font-size: 0.88rem; }
+.swp-no { font-family: var(--mono); font-weight: 600; color: var(--lit); }
+.swp-who { color: var(--muted); }
+.swp-dc.mono { font-size: 0.86rem; }
+.swp-dg { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 0.2rem 1.4rem; margin-top: 0.25rem; }
+.swp-k { font-family: var(--mono); font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); }
+.swp-dg ul { margin: 0; padding-left: 1.1rem; font-size: 0.86rem; }
+.swp-h .eyebrow { font-size: 0.82rem; }
+.swp-page .theme .th { font-size: max(12px, 0.78rem); }   /* the shared switch is 11.8 px at 1440 wide */
+.swp-dr { margin-top: 0.3rem; }
+.swp-dr ul { margin: 0; padding-left: 1.1rem; font-size: 0.86rem; }
+.swp-val { font-family: var(--mono); font-size: 0.78rem; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+/* procedures tab: the procedures a procedure invokes, in the order of its flow steps */
+.swt .swcs.seq, .swcs.seq { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; }
+.swcs.seq .swch { line-height: 1.3; }
+.swno { display: inline-block; min-width: 1.15rem; margin-right: 0.35rem; text-align: center; font-family: var(--mono);
+  font-size: max(12px, 0.75rem); line-height: 1.3; background: var(--ink2); color: var(--card); }
+/* call matrix: PL drivers and devices as two blocks; group names on lanes so none is cut */
+.swcm tr.blk th.blk { text-align: left; padding: 0.15rem 0.45rem; border: 0; border-left: 2px solid var(--ink); border-bottom: 1.5px solid var(--ink);
+  font-size: max(12px, 0.8rem); font-weight: 400; white-space: nowrap; color: var(--ink); }
+.swcm tr.blk th.blk span { color: var(--muted); }
+.swcm tr.blk th.b-i { border-left-width: 4px; }
+.swcm tr.grow th.grp { position: relative; height: calc(var(--lanes) * 1.15rem + 0.35rem); vertical-align: bottom; overflow: visible; }
+.swcm tr.grow th.grp span { position: absolute; left: 3px; bottom: calc(var(--lane) * 1.15rem + 0.15rem); white-space: nowrap;
+  line-height: 1.15rem; overflow: visible; text-overflow: clip; max-width: none; }
+.swcm td.nsb { font-family: var(--sans); font-size: max(12px, 0.78rem); color: var(--muted); text-align: left; padding: 0 0.4rem; font-style: italic; }
+.swcm tr.grow th.grp span.ra { left: auto; right: 3px; }
+/* sequence diagram: never scaled below 85 % (the panel scrolls instead); an invoked procedure is a UML ref frame */
+.swp .seq { width: 100%; height: auto; }
+.seq .q-ref { fill: var(--panel); stroke: var(--ink2); stroke-width: 1.2; }
+.seq .q-refn { fill: var(--ink); font-size: 13.5px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--hair); }
+.seq a:hover .q-refn { fill: var(--lit); }
+/* a step the thread excludes: drawn grey, labelled */
+.seq .q-ex text, .seq .q-ex .q-refn { fill: var(--muted); }
+.seq .q-ex .q-arr { stroke: var(--hair); stroke-dasharray: 3 3; }
+.seq .q-ex .q-ref { fill: none; stroke: var(--hair); stroke-dasharray: 3 3; }

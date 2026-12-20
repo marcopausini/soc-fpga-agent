@@ -1,0 +1,133 @@
+/* software page, tab "Driver index" (WI-050 step S5). Loaded after site.css; every rule is scoped
+   to .swd (and the preview frame .swd-sheet). Colours from the theme variables of site.css; no text under 12 px. */
+
+.swd-sheet { padding-top: 0.9rem; padding-bottom: 0.9rem; }
+.swd-title { display: flex; align-items: baseline; gap: 1rem; margin-bottom: 0.7rem; }
+.swd-title h1 { font-size: 1.35rem; }
+
+.swd { display: grid; grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem); gap: 1.2rem;
+  height: calc(100vh - 7.6rem); min-height: 30rem; font-size: max(12px, 0.86rem); }
+.swd .frame { padding: 0.7rem 0.9rem; display: flex; flex-direction: column; min-height: 0; }
+.swd-h { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0.3rem 0.9rem; margin-bottom: 0.45rem; }
+.swd h2 { font-size: 1.05rem; font-weight: 600; }
+.swd h3 { font-size: max(12px, 0.84rem); font-weight: 600; margin: 0.7rem 0 0.25rem; }
+.swd-sum, .swd-foot, .swd-note { color: var(--muted); font-size: max(12px, 0.8rem); }
+.swd-foot { margin: 0.45rem 0 0; }
+.swd .mono, .swd code { font-size: max(12px, 0.84rem); }
+.swd-ns { color: var(--s-open); font-style: italic; font-size: max(12px, 0.8rem); white-space: nowrap; }
+
+/* index */
+.swd-idx { min-width: 0; }
+.swd-filters { margin-bottom: 0.45rem; }
+.swd-filters button { font-size: max(12px, 0.8rem); color: var(--ink); padding: 0.15rem 0.55rem; }
+.swd-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; border-top: 1px solid var(--hair); }
+.swd-t { font-size: max(12px, 0.84rem); }
+.swd-t thead th { position: sticky; top: 0; z-index: 2; background: var(--card); font-size: max(12px, 0.74rem); }
+.swd-t td { line-height: 1.35; }
+.swd-t td:nth-child(1) { width: 12%; }
+.swd-t td:nth-child(2) { width: 5%; white-space: nowrap; }
+.swd-t td:nth-child(3) { width: 17%; }
+.swd-t td:nth-child(4) { width: 20%; }
+.swd-t td:nth-child(7) { width: 16%; }
+.swd-reg { color: var(--ink2); font-size: max(12px, 0.78rem); }
+.swd-reg + .swd-reg { margin-top: 0.2rem; }
+.swd-reg .mono { color: var(--ink); overflow-wrap: anywhere; }
+.swd-g th { position: sticky; top: 1.75rem; z-index: 1; background: var(--paper); text-align: left; font-family: var(--sans);
+  text-transform: none; letter-spacing: 0; font-size: max(12px, 0.84rem); color: var(--ink); font-weight: 500;
+  border-bottom: 1px solid var(--hair); padding: 0.4rem 0.45rem 0.25rem; }
+.swd-g .swd-mod { font-weight: 600; font-size: max(12px, 0.88rem); }
+.swd-g .swd-el { font-weight: 600; }
+.swd-g .swd-regs, .swd-g .swd-note { margin-left: 0.8rem; font-size: max(12px, 0.78rem); }
+.swd-g .swd-regs { color: var(--ink2); text-decoration: underline dotted var(--hair); text-underline-offset: 3px; }
+.swd-g .swd-regs:hover { color: var(--ink); background: var(--tint); }
+.swd-cnt { float: right; color: var(--muted); font-family: var(--mono); font-size: max(12px, 0.78rem); }
+.swd-name { cursor: help; }
+.swd-name .mono { font-weight: 600; color: var(--ink); }
+.swd-m:hover td { background: var(--tint); }
+.swd-rng { color: var(--ink2); }
+.swd-free { color: var(--ink2); border-bottom: 1px dashed var(--hair); cursor: help; }
+.swd a.swd-proc { white-space: normal; font-size: 1em; font-family: var(--sans); }
+.swd tr.swd-off { display: none; }
+
+/* side: lab tools, release */
+.swd-side { display: flex; flex-direction: column; gap: 1.2rem; min-height: 0; }
+.swd-lab { flex: 0 0 auto; }
+.swd-rel { flex: 1 1 auto; overflow: auto; }
+.swd-dl { display: grid; grid-template-columns: max-content 1fr; gap: 0.2rem 0.8rem; margin: 0; }
+.swd-dl dt { color: var(--muted); font-size: max(12px, 0.8rem); }
+.swd-dl dd { margin: 0; }
+.swd-list { margin: 0; padding-left: 1.05rem; }
+.swd-list li { margin: 0.2rem 0; line-height: 1.38; }
+.swd-list b { font-weight: 600; }
+
+/* tooltip */
+.swd-tip { position: fixed; z-index: 60; max-width: 30rem; background: var(--card); color: var(--ink); border: 1px solid var(--ink);
+  padding: 0.45rem 0.6rem; font-size: max(12px, 0.8rem); line-height: 1.4; box-shadow: 3px 3px 0 var(--shadow-c); pointer-events: none; }
+.swd-tip .mono { font-size: max(12px, 0.78rem); overflow-wrap: anywhere; }
+.swd-tip .swd-tp { margin: 0.2rem 0 0.35rem; }
+.swd-tip .swd-th { color: var(--muted); font-family: var(--mono); font-size: 12px; text-transform: uppercase; letter-spacing: 0.05em;
+  margin-top: 0.2rem; }
+
+/* WI-050 S-int: a read method shows the procedures that call it */
+.swd-by { font-family: var(--mono); font-size: max(12px, 0.8rem); color: var(--muted); }
+.swd-proc + .swd-proc::before { content: " · "; }
+.swd-iss { flex: 1 1 0; min-height: 14rem; }
+.swd-iscroll { flex: 1 1 auto; overflow: auto; min-height: 0; }
+.swd-iss h3:first-child { margin-top: 0; }
+.swd-ig { margin: 0.2rem 0 0.4rem; }
+.swd-il { color: var(--ink2); font-weight: 500; }
+.swd-iq { padding: 0.12rem 0; }
+.swd-iqt { color: var(--ink); cursor: help; }
+.swd-ist { font-family: var(--mono); font-size: max(12px, 0.76rem); color: var(--muted); }
+.swd-ist.st-open { color: var(--s-open); }
+.swd-rel, .swd-lab { flex: none; }
+.swd-rel { max-height: 45%; overflow: auto; }
+.swd-rm { color: var(--muted); font-size: max(12px, 0.76rem); overflow-wrap: anywhere; }
+/* tab "CW thread": what runs on the board */
+.swth { display: grid; grid-template-columns: minmax(0, 1fr) minmax(19rem, 24rem); gap: 1.2rem; font-size: max(12px, 0.9rem);
+  height: calc(100vh - 7.6rem); min-height: 30rem; }
+.swth-main { overflow: auto; min-height: 0; padding-right: 0.4rem; }
+.swth h2 { font-size: 1.05rem; font-weight: 600; margin: 0.9rem 0 0.4rem; }
+.swth-scope { margin: 0.2rem 0 0.2rem; color: var(--ink2); line-height: 1.45; max-width: 70rem; }
+.swth-scope .eyebrow { margin-right: 0.4rem; }
+.swth-t { width: 100%; }
+.swth-t td { vertical-align: top; line-height: 1.4; }
+.swth-t1 td:first-child { width: 2.2rem; }
+.swth-t:not(.swth-t1) td:first-child { width: 16rem; }
+.swth-t a { color: var(--ink); font-weight: 500; text-decoration: underline dotted var(--hair); text-underline-offset: 3px; }
+.swth-t tr.ex td { color: var(--muted); }
+.swth-x { font-family: var(--mono); font-size: max(12px, 0.76rem); color: var(--s-open); }
+.swth-foot { color: var(--muted); font-size: max(12px, 0.8rem); margin-top: 0.6rem; }
+.swth-side { display: flex; flex-direction: column; gap: 1.2rem; min-height: 0; }
+.swth-card { padding: 0.7rem 0.9rem; }
+.swth-card h2 { margin-top: 0; }
+.swth .swp-ny { font-family: var(--mono); font-size: max(12px, 0.78rem); color: var(--muted); border: 1px dashed var(--hair); padding: 0 0.4rem; }
+/* procedures tab: goal panels folded */
+.swg.fold > .swt { display: none; }
+.swtog { align-self: flex-start; font-size: max(12px, 0.8rem); color: var(--ink2); background: none; border: 1px dashed var(--hair); padding: 0.05rem 0.5rem; cursor: pointer; }
+.swtog:hover { color: var(--ink); border-color: var(--ink2); }
+.swg:not(.fold) .swtog-i { display: inline-block; transform: rotate(90deg); }
+/* the release tab stands out */
+.vtab.vtab-rel { border-color: var(--s-cand); font-weight: 600; }
+.vtab.vtab-rel .mono { font-weight: 400; font-size: max(12px, 0.76rem); opacity: 0.85; }
+.vtab.vtab-rel:not(.on) { background: color-mix(in srgb, var(--s-cand) 22%, var(--panel)); color: var(--ink); }
+.swth-rel { border: 1px solid var(--s-cand); background: color-mix(in srgb, var(--s-cand) 14%, transparent); padding: 0.45rem 0.7rem; }
+.swth-rel span:last-child { color: var(--ink2); margin-left: 0.4rem; }
+/* procedures tab: one row per actor */
+.swgoals.swrows { display: flex; flex-direction: column; gap: 0.7rem; overflow: auto; columns: auto; }
+.swrow { display: grid; grid-template-columns: 9rem minmax(0, 1fr); gap: 0.8rem; align-items: start; border-top: 1px solid var(--hair); padding-top: 0.5rem; }
+.swrow-a { padding-top: 0.35rem; }
+.swrow-g { display: grid; grid-template-columns: repeat(auto-fill, minmax(14.5rem, 1fr)); gap: 0.6rem; align-items: start; }
+.swrows .swg .swact { display: none; }
+body.swpage[data-view="thread"] .lg-proc, body.swpage[data-view="thread"] .lg-matrix { display: none; }
+.swgoals.swrows, .swrow, .swrow-g { width: 100%; }
+.swrows .swg { width: auto; max-width: none; }
+.swth-t1 td:nth-child(n+4), .swth-t:not(.swth-t1) td:nth-child(n+3) { white-space: nowrap; width: 5rem; }
+/* the lab test of the release: marked, its goal open */
+.swrel { font-family: var(--mono); font-size: max(12px, 0.74rem); font-weight: 600; color: var(--ink); background: color-mix(in srgb, var(--s-cand) 45%, transparent);
+  border: 1px solid var(--s-cand); padding: 0 0.35rem; margin-left: 0.4rem; white-space: nowrap; }
+.swg.lab { border-color: var(--s-cand); }
+.swt:has(.swrel) { border-color: var(--s-cand); box-shadow: inset 3px 0 0 var(--s-cand); }
+.swrow-g > .swg.lab:not(.fold) { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.3rem 0.6rem; align-items: start; }
+.swrow-g > .swg.lab:not(.fold) > .swgh, .swrow-g > .swg.lab:not(.fold) > .swtog { grid-column: 1 / -1; }
+.swrow-g > .swg.lab:not(.fold) > .swgh { flex-wrap: nowrap; }

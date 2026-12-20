@@ -19,7 +19,7 @@ Checkpoint after each step: run every check of the project (SKILL.md rule 5), wr
 4. **Assessment.** Candidate findings of the kinds of rule 3, each with its quotes and the question it raises: `<run>/findings.md`.
 5. **Independent reading.** Start `aeo-judgement` with: read `<run>/unit.md` and spec §5a rules 1 and 3 only; write `<run>/reading.md` with the statements of each row and the findings; do not open `singularity.md`, `findings.md` or the graph files. List each difference from your draft in the log; never apply one.
 6. **Decide.** No gate. Decide every split, every difference from the reading and every finding yourself, by the calibration below, and apply: fix the subrequirements; append the findings that count to `syr/issues.md` (kind `finding`; owner the source authority, or the owner spec §1.1 names for what the finding asks); for "the text adds a condition or value", one issue per row and the reworded subrequirements (`reworded_subrequirements`: `id`, `text` in EARS, `source` quotes, `issue`). Write `<run>/decisions.md` in the form of that `gate-answers.md` (one line per decision: the choice, the alternative, the reason in a few words), as evidence. Run every check again.
-7. **Close.** Rebuild the views (`system-views`, layer 3), commit `[SYR] items <a>: <what>`; record in the log any change of the finding kinds.
+7. **Close.** Rebuild the pages (`system-views`), commit `[SYR] items <a>: <what>`; record in the log any change of the finding kinds.
 
 ## Calibration
 
