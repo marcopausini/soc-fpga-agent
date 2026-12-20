@@ -134,7 +134,7 @@ def proj(tmp_path, monkeypatch):
             "sim": {"command": f"{py} {tools / 'sim.py'} {{rtl}} {{out}} {{extra}} {{seed}}", "result": "{out}/results.json",
                     "coverage": "true"},
             "tb_compile": "true",
-            "cdc": {"script": "lint/cdc/cdc_check.tcl", "waivers": "lint/cdc/cdc_waivers.tcl"}}},
+            "cdc": {"script": "lint/cdc/check.tcl", "waivers": "lint/cdc/waivers.tcl"}}},
     }
     (root / "pl" / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
     pr = C.Project(root, "qgain")

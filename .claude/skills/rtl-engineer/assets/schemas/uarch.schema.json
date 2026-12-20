@@ -388,6 +388,11 @@
         },
         "next": {
          "type": "string"
+        },
+        "path": {
+         "type": "string",
+         "pattern": "^[A-Za-z_][A-Za-z0-9_$]*(\\[[0-9]+\\])?(\\.[A-Za-z_][A-Za-z0-9_$]*(\\[[0-9]+\\])?)*$",
+         "description": "instance path of the flag below the DUT (e.g. u_sat), when the flag is not in the module's top"
         }
        },
        "additionalProperties": false
@@ -396,6 +401,31 @@
      "reason": {
       "type": "string",
       "minLength": 3
+     },
+     "override": {
+      "type": "object",
+      "required": [
+       "parameter",
+       "value"
+      ],
+      "additionalProperties": false,
+      "description": "faulty variant of the rows of a decision with no flag: the parameter override that removes the decision",
+      "properties": {
+       "parameter": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_]*$"
+       },
+       "value": {
+        "type": [
+         "integer",
+         "string"
+        ]
+       },
+       "path": {
+        "type": "string",
+        "pattern": "^[A-Za-z_][A-Za-z0-9_$]*(\\[[0-9]+\\])?(\\.[A-Za-z_][A-Za-z0-9_$]*(\\[[0-9]+\\])?)*$"
+       }
+      }
      }
     },
     "additionalProperties": false

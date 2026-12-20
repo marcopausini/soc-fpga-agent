@@ -307,19 +307,34 @@ def now():
     return dt.datetime.now().astimezone().isoformat(timespec="seconds")
 
 
-def write_result(project, check, verdict, failures, extra=None):
-    """Write checks/<check>.json and print the verdict; return the exit status."""
-    held = []
+def held_entries(project):
+    """Entries of `pl/<m>/held.yaml`, the one record of what an open issue holds (`held: [...]`, each with `issue`):
+    with `check` and `match`, a failure of that check whose text contains `match` (the issue open; never a check of
+    the RTL exit criteria); with `basis`, an open µarch issue whose provisional answer the project authority ruled,
+    the basis citing the ruling (`rtl.py` does not stop on it). The former `ruled.yaml` is refused: merged here."""
+    if project.wp("ruled.yaml").is_file():
+        raise Broken("ruled.yaml: merged into held.yaml (entries `issue`, `basis`); move its entries and remove it")
     hp = project.wp("held.yaml")
-    if hp.is_file():
-        entries = (load_yaml(hp) or {}).get("held", [])
-        for e in entries:
-            if not (e.get("check") and e.get("match") and ISSUE_RE.match(str(e.get("issue", "")))):
-                raise Broken(f"held.yaml: an entry needs check, match and issue: {e}")
+    entries = ((load_yaml(hp) or {}).get("held") or []) if hp.is_file() else []
+    for e in entries:
+        ok = isinstance(e, dict) and ISSUE_RE.match(str(e.get("issue", "")))
+        has_check = ok and (e.get("check") or e.get("match"))
+        has_basis = ok and str(e.get("basis") or "").strip()
+        if not ok or not (has_check or has_basis) or (has_check and not (e.get("check") and e.get("match"))):
+            raise Broken(f"held.yaml: an entry needs issue and either check with match, or basis: {e}")
+        if has_check:
             if e["check"] in ("rtl-check", "impl", "variants"):
                 raise Broken(f"held.yaml: check {e['check']} cannot be held (RTL exit criteria: every check passes)")
             if issue_status(project, e["issue"]) != "open":
                 raise Broken(f"held.yaml: {e['issue']} is not open on the issues list")
+    return entries
+
+
+def write_result(project, check, verdict, failures, extra=None):
+    """Write checks/<check>.json and print the verdict; return the exit status."""
+    held = []
+    entries = [e for e in held_entries(project) if e.get("check")]
+    if entries:
         if verdict == "fail":
             keep = []
             for f in failures:

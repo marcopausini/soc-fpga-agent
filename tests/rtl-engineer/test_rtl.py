@@ -426,14 +426,14 @@ def test_check_undeclared_module_still_fails(proj, tmp_path):
 
 def test_ruled_uarch_issue(proj):
     """An open µarch issue whose provisional answer the project authority ruled does not stop the check: ruled in
-    pl/<m>/ruled.yaml (with its basis) or by a `provisional` entry of the configuration; it is named in the result.
+    pl/<m>/held.yaml (an entry with its basis) or by a `provisional` entry of the configuration; it is named in the result.
     An open issue without a ruling, or a ruling without its basis, still stops."""
     ready(proj)
     issues = proj / "syr/issues.md"
     issues.write_text(issues.read_text().rstrip("\n") + "\n| ISS-12 | A gain width. | test | finding | source authority | open | |\n")
     edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d.update(issues=["ISS-11", "ISS-12"]))
-    ruled = proj / "pl/qgain/ruled.yaml"
-    ruled.write_text(yaml.safe_dump({"ruled": [{"issue": "ISS-11", "basis": "project authority, test prompt"}]}))
+    ruled = proj / "pl/qgain/held.yaml"
+    ruled.write_text(yaml.safe_dump({"held": [{"issue": "ISS-11", "basis": "project authority, test prompt"}]}))
     rc, out = run("rtl.py", proj, M, "check", "--only", "latch")
     assert rc == 4 and "open µarch issue ISS-12" in out
     edit_yaml(proj / "pl/config.yaml", lambda d: d["modules"][M].update(
@@ -441,6 +441,6 @@ def test_ruled_uarch_issue(proj):
     rc, out = run("rtl.py", proj, M, "check", "--only", "latch")
     assert rc == 0, out
     assert result(proj, "rtl-check")["ruled_issues"] == {"ISS-11": "project authority, test prompt", "ISS-12": "project authority, test"}
-    ruled.write_text(yaml.safe_dump({"ruled": [{"issue": "ISS-11", "basis": " "}]}))
+    ruled.write_text(yaml.safe_dump({"held": [{"issue": "ISS-11", "basis": " "}]}))
     rc, out = run("rtl.py", proj, M, "check", "--only", "latch")
-    assert rc == 1 and "ruled.yaml" in out
+    assert rc == 1 and "held.yaml" in out

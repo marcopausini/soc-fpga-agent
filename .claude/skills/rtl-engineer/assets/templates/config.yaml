@@ -9,6 +9,15 @@ issues:
 company:
   common: {path: <checkout of the company common repository>, commit: <rev>}
   plugin: {path: <checkout of the company plugin repository>, commit: <rev>}
+rules:   # role -> <company entry>:<path>, read at run time (config.md)
+  reset_policy: <entry>:<path>
+  conventions: [<entry>:<path>]
+  coding_standard: [<entry>:<path>]
+  shared_blocks: <entry>:<path>
+  uarch_template: <entry>:<path>
+  self_check: <entry>:<path>
+  tb_kit: <entry>:<path>
+  lint: <entry>:<path>
 tools:
   xcelium: <install root>
   vivado: vivado

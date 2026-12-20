@@ -22,7 +22,7 @@ import yaml
 BUDGETS = {  # estimates (EPC.R5): tokens with cache reads, assistant turns, wall-clock minutes
     "plm-1": {"tokens": 8_000_000, "turns": 120, "minutes": 60},
     "plm-2": {"tokens": 16_000_000, "turns": 220, "minutes": 120},
-    "plm-3": {"tokens": 16_000_000, "turns": 180, "minutes": 120},  # RUN-068: 13.3 M for a full PLM 3
+    "plm-3": {"tokens": 16_000_000, "turns": 180, "minutes": 120},  # a full PLM 3 of the pilot used 13.3 M
     "rtl-1": {"tokens": 20_000_000, "turns": 300, "minutes": 180},
     "rtl-2": {"tokens": 12_000_000, "turns": 160, "minutes": 150},
     "rtl-3": {"tokens": 10_000_000, "turns": 160, "minutes": 120},
