@@ -20,7 +20,7 @@ You are the **lead session** of a chain: the project authority starts you and le
 Loop until `next` lists nothing and no session runs:
 
 1. `<chain> next <folder>`: each listed run may start; the reasons of the others go to stderr.
-2. `<chain> start <folder> <run>` for each listed run. Wait for a session with a background wait on its `.exit` file; `<chain> record <folder> <run>` once it is there.
+2. `<chain> start <folder> <run>` for each listed run. Wait for a session with a background wait on the exit file that `start` prints; `<chain> record <folder> <run>` once it is there. A running session's transcript is `transcripts/*.live.*`, ignored by git: commit a transcript only after its `record`.
 3. After a set of parallel runs is recorded and before a run that waits for them starts: merge their branches on a branch `run-merge-<name>` of the project, keeping every row of shared lists (issues, recovery candidates); run the checks the method names; push it. `next` lists the waiting run once that branch holds every branch it waits for. A merge conflict beyond appended rows is a stop: write it in the log and start nothing that needs the merge.
 4. Log each start, record, merge and refusal in `log.md` with the time of the clock.
 

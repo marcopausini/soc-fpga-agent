@@ -289,3 +289,37 @@ def test_result_line_contradicts_with_spaces():
     m = chain.RESULT_RE.search(line)
     assert m and m.group("state") == "gate" and m.group("reviewer") == "no"
     assert m.group("contradicts") == "R-1 element gate (U6y),level-1 v2"
+
+
+def test_answered_failure_releases_dependents(setup, monkeypatch):
+    proj, folder, tmp = setup
+    write(folder, plan(proj))
+    results(tmp, monkeypatch, a="no line here", b=ok("b"))
+    run_and_record(folder, "a")
+    run_and_record(folder, "b")
+    nxt, why = chain.startable(chain.load(str(folder), "chain.yaml"), chain.get_status(str(folder)))
+    assert nxt == [] and "stopped behind a" in why["c"]
+    chain.cmd_answer(str(folder), "a", "a, approved as it stands", "the project authority", "chat 2026-12-20", False)
+    nxt, _ = chain.startable(chain.load(str(folder), "chain.yaml"), chain.get_status(str(folder)))
+    assert nxt == ["c"]
+
+
+def test_live_transcript_ignored_until_record(setup, monkeypatch):
+    proj, folder, tmp = setup
+    subprocess.run(["git", "init", "-q", str(folder)], check=True)
+    write(folder, plan(proj))
+    results(tmp, monkeypatch, a=ok("a"), b=ok("b"))
+    monkeypatch.setenv("FAKE_SH_a", "sleep 1")
+    assert chain.cmd_start(str(folder), "a") == 0
+    tdir = folder / "transcripts"
+    assert (tdir / "a-s1.live.jsonl").exists()
+    seen = subprocess.run(["git", "-C", str(folder), "status", "--porcelain", "--untracked-files=all"],
+                          capture_output=True, text=True).stdout
+    assert "a-s1.live" not in seen
+    for _ in range(200):
+        if (tdir / "a-s1.exit").exists():
+            break
+        time.sleep(0.05)
+    assert chain.cmd_record(str(folder), "a") == 0
+    assert (tdir / "a-s1.jsonl").exists() and not (tdir / "a-s1.live.jsonl").exists()
+    assert chain.get_status(str(folder))["runs"]["a"]["sessions"][0]["usd"] == 1.5

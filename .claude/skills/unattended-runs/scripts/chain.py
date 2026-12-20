@@ -33,6 +33,7 @@ RESULT_RE = re.compile(
     r"RESULT\s+state=(?P<state>\S+)\s+run=(?P<run>\S+)\s+gate=(?P<gate>\S+)\s+"
     r"limits=(?P<limits>met|breach)\s+contradicts=(?P<contradicts>.+?)\s+reviewer=(?P<reviewer>yes|no)")
 MAIN = os.environ.get("CHAIN_MAIN", "main")
+LIVE = ".live"  # a running session's transcript; ignored by git until `record` renames it
 
 RULES = """
 Rules of this chain (method: architecture-definition/process.md section 2.1; capability: agent/unattended-runs/specification.md):
@@ -172,8 +173,9 @@ def predecessor_ok(entry):
 
 
 def blocked_reason(entry):
+    """Why a run blocks the runs that wait for it, directly or not; an answered run blocks nothing."""
     s = last(entry)
-    if not s:
+    if not s or (entry.get("answer") or {}).get("by"):
         return None
     if s.get("state") in ("stopped", "failed"):
         return s["state"]
@@ -320,6 +322,8 @@ def cmd_start(folder, rid):
     n = len(entry["sessions"]) + 1
     tdir = os.path.join(os.path.abspath(folder), "transcripts")
     os.makedirs(tdir, exist_ok=True)
+    with open(os.path.join(tdir, ".gitignore"), "w") as f:
+        f.write(f"*{LIVE}*\n")
     stem = os.path.join(tdir, f"{rid}-s{n}")
     numbers = ", ".join(f"{k} {v}" for k, v in (r.get("numbers") or {}).items()) or "as the skill says"
     prompt = r["prompt"].rstrip() + "\n" + RULES.format(branch=branch, base=base, numbers=numbers, main=MAIN,
@@ -331,7 +335,7 @@ def cmd_start(folder, rid):
         "--permission-mode", "auto", "--output-format", "stream-json", "--verbose"]
     for a in plan.get("add_dirs") or []:
         argv += ["--add-dir", os.path.abspath(a)]
-    with open(stem + ".jsonl", "w") as out, open(stem + ".stderr", "w") as err:
+    with open(stem + LIVE + ".jsonl", "w") as out, open(stem + LIVE + ".stderr", "w") as err:
         subprocess.Popen(["sh", "-c", '"$@"; echo "$?" > "$0.exit"', stem] + argv,
                          cwd=wt, stdout=out, stderr=err, start_new_session=True)
     entry["sessions"].append({"session": n, "state": "running", "branch": branch, "base": base,
@@ -341,7 +345,7 @@ def cmd_start(folder, rid):
                               "tags_before": {k: v for k, v in tags_before.items() if k != "names"}})
     save_status(folder, status)
     print(f"started {rid} session {n}: cap {cap:.2f} USD, ends by {plan['end_time']}, working copy {wt}, "
-          f"transcript {stem}.jsonl")
+          f"exit file {stem}.exit")
     return 0
 
 
@@ -383,6 +387,9 @@ def cmd_record(folder, rid):
     if not os.path.exists(stem + ".exit"):
         print(f"{rid} session {s['session']} still running", file=sys.stderr)
         return 2
+    for ext in (".jsonl", ".stderr"):
+        if os.path.exists(stem + LIVE + ext):
+            os.replace(stem + LIVE + ext, stem + ext)
     result, msgs, texts = read_transcript(path)
     failures = []
     m = None
