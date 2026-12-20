@@ -13,6 +13,7 @@ Exit 0 pass, 2 fail, 1 broken tool or error. Results in pl/<module>/checks/<chec
 """
 import argparse
 import itertools
+import os
 import json
 import re
 import sys
@@ -88,8 +89,13 @@ def check_config(pr, spec, prov):
     fails += [f"refmodel.{k}: missing (PLM 3 needs it)" for k in ("gen", "check") if not rm.get(k)]
     if not (pr.mcfg.get("cdc") or {}).get("script"):
         fails.append("modules.<m>.cdc.script: missing (RTL §4.2 runs the company CDC script)")
-    if not (pr.cfg.get("tools") or {}).get("jasper"):
+    jg = (pr.cfg.get("tools") or {}).get("jasper")
+    if not jg:
         fails.append("tools.jasper: missing (RTL §4.2 formal)")
+    else:
+        p = Path(os.path.expandvars(str(jg)))
+        if p.is_dir() and not any((p / s / "jg").exists() for s in ("bin", "tools/bin")):
+            fails.append(f"tools.jasper: {jg} is a folder of releases; name one release")
     return fails
 
 
@@ -182,7 +188,7 @@ def check_agreement(spec, regs, facts, prov):
             spec_regs[r.get("name")] = reg_offset(r)
     if regs and not spec_regs:
         fails.append("regs/*.yaml: no register read (neither `registers` nor `block.registers`)")
-    model_regs = {r["name"]: r.get("offset") for r in facts.get("registers") or []}
+    model_regs = {r["name"]: reg_offset(r) for r in facts.get("registers") or []}
     if spec_regs and not model_regs:
         fails.append("the model's facts list no registers: register agreement not shown")
     if model_regs and spec_regs:

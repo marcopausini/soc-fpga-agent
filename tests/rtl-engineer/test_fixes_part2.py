@@ -55,10 +55,11 @@ def test_sg1_guard_start_before_configuration(proj):
 def test_sg2_issue_owner_roles(proj):
     (proj / "syr/config.yaml").write_text(yaml.safe_dump({"issues": {"owners": {"project authority": "A. Person", "verification team": "B. Team"}}}))
     args = [proj, M, "--raised-by", "RUN-1, PLM 1", "--text", "Which model?"]
+    assert run("issue.py", *args, "--id", "ISS-12", "--kind", "verification", "--owner", "project authority")[0] == 2  # needs issues.kinds
+    edit_yaml(proj / CFG, lambda d: d["issues"].update(kinds={"verification": "verification team"}))
     rc, out = run("issue.py", *args, "--id", "ISS-12", "--kind", "verification", "--owner", "project authority")
     assert rc == 0, out                                                      # SG-16: an explicit role is accepted
     assert run("issue.py", *args, "--id", "ISS-13", "--kind", "verification", "--owner", "nobody")[0] == 2
-    edit_yaml(proj / CFG, lambda d: d["issues"].update(kinds={"verification": "verification team"}))
     rc, out = run("issue.py", *args, "--id", "ISS-14", "--kind", "verification")
     assert rc == 0 and "owner verification team" in out, out
     assert run("issue.py", *args, "--id", "ISS-15", "--kind", "wish")[0] == 2
@@ -336,3 +337,59 @@ def test_sg70_8_run_record_notifications_and_subagents(tmp_path):
     rec = yaml.safe_load(r.stdout)
     assert rec["human_interventions"] == 0 and rec["gate_approvals"] == 1
     assert rec["tokens"]["subagents_with_cache_reads"] == 10 and rec["tokens"]["total_with_cache_reads"] == 20
+
+
+# ---------------------------------------------------------------- findings of the independent reading of this fix
+def test_reading_guard_testbench_search_allowed_and_long_options(proj):
+    ready(proj)
+    assert guard(proj, "plm-3", "Bash", {"command": "grep -rn foo pl/qgain/tb"}) == "allow"
+    assert guard(proj, "plm-3", "Bash", {"command": "python3 plm.py tb P qgain --find-x"}) == "allow"
+    assert guard(proj, "plm-3", "Bash", {"command": "grep --recursive foo pl"}) == "deny"
+    assert guard(proj, "plm-3", "Bash", {"command": "git grep foo"}) == "deny"
+    assert guard(proj, "plm-3", "Glob", {"pattern": f"{proj}/pl/*/r*/*.sv", "path": str(proj / "pl/qgain/tb")}) == "deny"
+
+
+def test_reading_guard_other_writing_commands(proj):
+    ready(proj)
+    for c in ("cp /tmp/a pl/qgain/checks", "cp -t pl/qgain/checks /tmp/a", "rsync /tmp/a pl/qgain/checks/r.json",
+              "dd of=pl/qgain/tb/x.py if=/dev/zero", "ln -sf /tmp/a pl/qgain/tb/x.py"):
+        assert guard(proj, "rtl-1", "Bash", {"command": c}) == "deny", c
+    assert guard(proj, "rtl-1", "Bash", {"command": "cat pl/qgain/checks/rtl-check.json"}) == "allow"
+
+
+def test_reading_issue_unknown_kind_refused(proj):
+    args = [proj, M, "--raised-by", "x", "--text", "y", "--id", "ISS-12"]
+    assert run("issue.py", *args, "--kind", "bogus", "--owner", "finding")[0] == 2
+
+
+def test_reading_dsp_pins_before_name_and_strict_names():
+    ua = {"stages": [{"id": "S1", "registers": ["a_q"], "levels": 1, "dsp": ["AREG", "BREG"]},
+                     {"id": "S2", "registers": ["m"], "levels": 1, "dsp": ["MREG"]}, {"id": "S3", "registers": ["acc"], "levels": 1}]}
+    worst, _ = R.structure(ua, [{"startpoint": "x_reg/C", "endpoint": "acc_reg/DSP_A_B_DATA_INST/A[0]", "logic_levels": "5"},
+                                {"startpoint": "in_reg[0]/C", "endpoint": "acc_reg/DSP_M_DATA_INST/U[0]", "logic_levels": "1"}])
+    assert worst == {"S1": 5, "S2": 1}
+    assert not R.reg_match("u/data_reg_valid_reg", "data")
+    assert R.endpoint_cell("u/DSP_CORE/acc_reg/D") == ("u/DSP_CORE/acc_reg", None)
+
+
+def test_reading_licence_message_and_string_offsets(tmp_path):
+    assert not R.LICENCE_RE.search("INFO: Checking out license 'X' (will wait up to 0 min)")
+    assert not R.LICENCE_RE.search("License server: ok. ERROR: elaboration failed")
+    assert R.LICENCE_RE.search("License checkout failed: feature not available")
+    regs = {"r.yaml": {"registers": [{"name": "G", "offset": 4}]}}
+    assert P.check_agreement({}, regs, {"registers": [{"name": "G", "offset": "0x4"}]}, {}) == []
+
+
+def test_reading_cdc_waiver_object_bounded(tmp_path):
+    (tmp_path / "cdc_report_full.csv").write_text("src_clk,dst_clk,row,id,severity,description,from,to,waived\n"
+                                                  "a,b,1,CDC-1,Critical,x,s,u_cfg/metadata_q_reg/D,N\n")
+    assert len(R.parse_cdc(tmp_path, [{"file": "*", "rule": "CDC-1", "tool": "cdc", "object": "data", "reason": "r"}])) == 1
+
+
+def test_reading_release_order_and_folder_refused(proj, tmp_path):
+    root = tmp_path / "jg"
+    for rel in ("jg_2025.3", "jg_2025.12"):
+        script((root / rel / "bin").mkdir(parents=True) or root / rel / "bin" / "jg", "exit 0\n")
+    edit_yaml(proj / CFG, lambda d: d["tools"].update(jasper=str(root)))
+    assert C.Project(proj, M).tool("jasper", "jg").endswith("jg_2025.12/bin/jg")
+    assert any("folder of releases" in f for f in P.check_config(C.Project(proj, M), C.Project(proj, M).spec(), {}))

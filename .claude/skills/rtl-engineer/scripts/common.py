@@ -144,7 +144,8 @@ class Project:
             found = under(p)
             if found:
                 return found
-            releases = sorted((d for d in p.iterdir() if d.is_dir() and under(d)), key=lambda d: d.name)
+            nat = lambda d: [int(x) if x.isdigit() else x for x in re.split(r"(\d+)", d.name)]  # noqa: E731
+            releases = sorted((d for d in p.iterdir() if d.is_dir() and under(d)), key=nat)
             if releases:
                 found = under(releases[-1])
                 print(f"tool {name}: release {releases[-1].name} of {p} (newest of {len(releases)})")

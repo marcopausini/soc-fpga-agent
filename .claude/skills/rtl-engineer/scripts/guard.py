@@ -29,7 +29,9 @@ from pathlib import Path
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
 HOOK_CMD = ("sh -c 'd=$PWD; while [ \"$d\" != / ]; do g=\"$d/.rtl-engineer/guard\"; if [ -x \"$g\" ]; then exec \"$g\"; fi; "
             "d=$(dirname \"$d\"); done; exit 0'")
-SEARCH_RE = re.compile(r"\b(grep|egrep|fgrep|rg|ag)\b[^|;&]*\s-\w*[rR]\w*\b|\b(rg|ag|find|tree)\b|\bls\b[^|;&]*\s-\w*R")
+# a recursive search: the command word at the start of a segment (not inside an option such as --find-x)
+SEARCH_RE = re.compile(r"(^|[|;&(]|\s&&|\s\|\|)\s*(\S*/)?((e|f)?grep\b[^|;&]*\s(-\w*[rR]\w*|--recursive|--dereference-recursive)\b"
+                       r"|git\s+grep\b|rg\b|ag\b|find\b|tree\b|du\b|ls\b[^|;&]*\s(-\w*R|--recursive))")
 
 
 def find_marker(start):
@@ -67,15 +69,22 @@ def denied(root, marker, tool, inp):
                     return f"PLM activity 3 is kept from every RTL file (D-14): {d}"
         rtl_abs = str((Path(root) / "pl" / module / "rtl").resolve())
         if tool in ("Grep", "Glob"):
-            base = inp.get("path") or marker.get("cwd") or os.getcwd()
+            base = os.path.expanduser(os.path.expandvars(inp.get("path") or marker.get("cwd") or os.getcwd()))
             b = str(Path(base).resolve() if os.path.isabs(base) else (Path(marker.get("cwd") or os.getcwd()) / base).resolve())
-            if rtl_abs.startswith(b.rstrip(os.sep) + os.sep):
+            pat = os.path.expanduser(os.path.expandvars(str(inp.get("pattern") or inp.get("glob") or "")))
+            if tool == "Glob" and os.path.isabs(pat):  # an absolute pattern: its folder before the first wildcard
+                b = str(Path(re.split(r"[*?\[{]", pat)[0] or "/").resolve()) if re.search(r"[*?\[{]", pat) else str(Path(pat).resolve())
+            if rtl_abs.startswith(b.rstrip(os.sep) + os.sep) or rtl_abs == b.rstrip(os.sep):
                 return f"PLM activity 3 is kept from every RTL file (D-14): a search over {b} reaches pl/{module}/rtl; search the testbench's folders only"
         if tool == "Bash" and SEARCH_RE.search(inp.get("command", "")):
             cmd = inp.get("command", "")
             cwd = Path(marker.get("cwd") or os.getcwd()).resolve()
-            words = [w.strip("'\"") for w in re.split(r"[\s|;&]+", cmd) if w and not w.startswith("-")]
-            for w in words + ["."]:
+            words = [os.path.expanduser(os.path.expandvars(w.strip("'\""))) for w in re.split(r"[\s|;&]+", cmd) if w and not w.startswith("-")]
+            dirs = [w for w in words if ("/" in w or w in (".", "..", "~") or (cwd / w).is_dir())]
+            tools_ = {"grep", "egrep", "fgrep", "rg", "ag", "find", "tree", "du", "ls", "git"}
+            if not [w for w in dirs if Path(w).name not in tools_] or re.search(r"\b(rg|ag|git\s+grep)\b", cmd):
+                dirs.append(".")  # no folder named, or a tool that searches its working folder by default
+            for w in dirs:
                 if w != "." and "/" not in w and not (cwd / w).is_dir():
                     continue
                 p = Path(w) if os.path.isabs(w) else cwd / w
@@ -99,11 +108,15 @@ def denied(root, marker, tool, inp):
                 return "pl/<m>/checks/ holds the check scripts' results; only the scripts write it"
     if act in ("rtl-1", "rtl-2", "rtl-3") and tool == "Bash":
         cmd = inp.get("command", "")
-        for f in marker.get("frozen", []) + [f"pl/{module}/checks/"]:
-            # a write names the file as its target: after >, tee, sed -i, mv, rm, touch, or as the last word of cp
-            if re.search(rf"(>\s*|\btee\b(\s+-a)?\s+|\bsed\s+-i\S*\s+[^|;&]*?|\bmv\b[^|;&]*?|\brm\b[^|;&]*?|\btouch\b[^|;&]*?)\S*{re.escape(f)}", cmd) \
-                    or re.search(rf"\bcp\b[^|;&]*\s\S*{re.escape(f)}\S*\s*($|[|;&])", cmd):
-                return f"{f}: frozen or a check result; the RTL session does not write it"
+        targets = marker.get("frozen", []) + [f"pl/{module}/checks", marker.get("tb_dir") or f"pl/{module}/tb"]
+        for seg in re.split(r"[|;&]+", cmd):
+            for f in targets:
+                if f not in seg:
+                    continue
+                # a write: a writing command anywhere in the segment, or cp whose target (last word, or -t) names it
+                if re.search(r"(>|\b(tee|mv|rm|touch|truncate|rsync|dd|ln|install|chmod|patch|unzip|tar)\b|\bsed\s+-i|\bcp\b[^|;&]*\s(-t|--target-directory)\b)", seg) \
+                        or re.search(rf"\bcp\b[^|;&]*\s\S*{re.escape(f)}\S*\s*$", seg):
+                    return f"{f}: frozen, testbench or a check result; the RTL session does not write it"
     return None
 
 

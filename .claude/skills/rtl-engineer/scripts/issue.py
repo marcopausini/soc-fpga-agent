@@ -55,7 +55,7 @@ def main():
                 return C.FAIL
         own = owners(pr)
         kinds = pr.cfg["issues"].get("kinds") or {}
-        if kinds or (own and a.kind not in own and a.owner):
+        if kinds:
             # owners_from maps role -> holder: the kind's default owner from issues.kinds, any role or holder by --owner
             roles = set(own) | {str(v) for v in own.values()}
             if kinds and a.kind not in kinds:
@@ -70,7 +70,7 @@ def main():
                 return C.FAIL
         else:
             if own and a.kind not in own:
-                print(f"refused: kind {a.kind} not among {sorted(own)} (a role -> holder map needs issues.kinds or --owner)", file=sys.stderr)
+                print(f"refused: kind {a.kind} not among {sorted(own)} (a role -> holder map needs issues.kinds in pl/config.yaml)", file=sys.stderr)
                 return C.FAIL
             owner = a.owner or own.get(a.kind)
             if not owner:

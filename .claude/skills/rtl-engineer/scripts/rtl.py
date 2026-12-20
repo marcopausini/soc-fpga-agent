@@ -87,8 +87,11 @@ def gen_regs(pr, a):
         shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True, exist_ok=True)
     src = pr.checks / "gen" / "regs-src"
+    shutil.rmtree(src, ignore_errors=True)
     src.mkdir(parents=True, exist_ok=True)
     for name in pr.spec_list("regs"):
+        if not name.endswith((".yaml", ".yml")):
+            continue
         txt = pr.spec_file(f"regs/{name}")
         if txt is not None:
             (src / name).write_text(txt)
@@ -668,7 +671,7 @@ def parse_impl(pr, ua, results_dir, ws):
 # DSP48E2 sub-primitives (the cell of an inferred DSP is a macro of these) and the DSP registers their pins load
 DSP_SUB = {"DSP_A_B_DATA": ["AREG", "BREG"], "DSP_C_DATA": ["CREG"], "DSP_PREADD_DATA": ["ADREG", "DREG"],
            "DSP_M_DATA": ["MREG"], "DSP_OUTPUT": ["PREG"], "DSP_ALU": ["PREG"], "DSP_MULTIPLIER": [], "DSP_PREADD": []}
-SUB_RE = re.compile(r"/(DSP_[A-Z_]+?)(?:_INST)?(?=/|$)")
+SUB_RE = re.compile(r"/(" + "|".join(sorted(DSP_SUB, key=len, reverse=True)) + r")(?:_INST)?(?=/|$)")
 
 
 def endpoint_cell(pin):
@@ -684,7 +687,7 @@ def endpoint_cell(pin):
 def reg_match(cell, reg):
     """A register cell of RTL name `reg`: `<scope>/reg_reg[i]`, `<scope>/gen[i].reg_reg`, a merged shift register
     `reg_reg[i]_<…>`; scopes of a `generate` are separated by `.` as well as `/`."""
-    return re.search(rf"(^|[/.]){re.escape(reg)}(_reg(\[\d+\])*(_[^/.]*)?|(\[\d+\])*)$", cell) is not None
+    return re.search(rf"(^|[/.]){re.escape(reg)}(_reg(\[\d+\])+(_[^/.]*)?|_reg|(\[\d+\])*)$", cell) is not None
 
 
 def structure(ua, paths):
@@ -698,9 +701,11 @@ def structure(ua, paths):
         cell, sub = endpoint_cell(p["endpoint"])
         lv = int(p["logic_levels"])
         inside = sub is not None and start == cell
-        st = next((s for s in ua["stages"] for reg in s["registers"] if reg_match(cell, reg)), None)
-        if st is None and sub:
+        st = None
+        if sub:  # a DSP pin: the stage that names the DSP register its sub-primitive loads, before any name match
             st = next((s for s in ua["stages"] if set(s.get("dsp") or []) & set(DSP_SUB.get(sub, []))), None)
+        if st is None:
+            st = next((s for s in ua["stages"] for reg in s["registers"] if reg_match(cell, reg)), None)
         key = re.sub(r"\[\d+\]", "[]", cell) + (f"/{sub}" if sub else "")
         g = groups.setdefault(key, {"group": key, "stage": st["id"] if st else None, "paths": 0, "worst_levels": 0, "inside_one_dsp": 0})
         g["paths"] += 1
@@ -736,12 +741,14 @@ def cdc_waived(ws, row):
         terms = [t.strip() for t in str(w.get("object") or "").split(",") if t.strip()]
         if w["file"] in ("*", "") and not terms:
             raise C.Broken(f"waivers.yaml: CDC waiver of {w['rule']} names no object (file or object): it would cover every row")
-        if (w["file"] not in ("*", "") and w["file"] in objs) or any(t in objs for t in terms):
+        names = [w["file"]] if w["file"] not in ("*", "") else []
+        if any(re.search(rf"(^|[\s/]){re.escape(t)}($|[\s/\[])", objs) for t in names + terms):
             return True
     return False
 
 
-LICENCE_RE = re.compile(r"licen[cs]e[^\n]*(not available|unavailable|denied|fail|could not|cannot|no such feature|queued|wait)", re.I)
+LICENCE_RE = re.compile(r"licen[cs]e[^\n]*(not available|unavailable|denied|checkout failed|could not be checked out|"
+                        r"no such feature|feature[^\n]*not found)", re.I)
 
 
 def parse_jg(csv_path):
@@ -867,7 +874,7 @@ def run_jasper(pr, a, pkg, tcl, fl, clocks, rst):
         if rc is None:
             return None
         log = (pkg / "jg.log").read_text(errors="replace") if (pkg / "jg.log").exists() else ""
-        no_lic = not (pkg / "results" / "jg.csv").is_file() and LICENCE_RE.search(log)
+        no_lic = rc not in (0, 124) and not (pkg / "results" / "jg.csv").is_file() and LICENCE_RE.search(log)
         if not no_lic:
             break
         waited = time.monotonic() - t0
