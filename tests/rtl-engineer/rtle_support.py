@@ -141,7 +141,7 @@ def proj(tmp_path, monkeypatch):
     params = {"W": 16, "SSR": 2}
     (tmp_path / "ports.json").write_text(json.dumps([(n, d, C.width(w, params)) for n, d, w in ports]))
     monkeypatch.setenv("FAKE_PORTS", str(tmp_path / "ports.json"))
-    for k in ("FAKE_DROP_PORT", "FAKE_LATCH", "FAKE_SIM_FAIL", "FAKE_VACUOUS", "FAKE_SLANG_FAIL"):
+    for k in ("FAKE_DROP_PORT", "FAKE_LATCH", "FAKE_SIM_FAIL", "FAKE_VACUOUS", "FAKE_SLANG_FAIL", "FAKE_SUB"):
         monkeypatch.delenv(k, raising=False)
     return root
 

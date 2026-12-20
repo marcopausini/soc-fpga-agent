@@ -44,6 +44,7 @@ Work products of `PLM` and `RTL` live in `<project>/pl/<m>/`, never in the modul
 | `pl/<m>/gen/` | Generated package `<m>_pkg.sv` | `PLM` 3 (`rtl.py gen`) |
 | `pl/<m>/rtl/` | RTL, `waivers.yaml`, `check_waivers.tcl` | `RTL` 1 |
 | `pl/<m>/held.yaml` | Check failures held by an open issue: `held: [{check, match, issue}]`; a held failure does not fail its check and is listed in the result | any activity, when it raises the issue |
+| `pl/<m>/ruled.yaml` | Open µarch issues whose provisional answer the project authority ruled: `ruled: [{issue, basis}]`, the basis citing the ruling; `rtl.py` does not stop on them and names them in the result | the run that cites the ruling |
 | `pl/<m>/checks/` | Result of every check (`<check>.json`), check log, tool logs | every activity |
 | `pl/<m>/reports/` | Convention reading, completion report | `RTL` 3 |
 

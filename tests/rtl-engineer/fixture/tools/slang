@@ -1,5 +1,8 @@
 #!/usr/bin/env python3
-"""Stand-in for slang in the tests: --ast-json writes the ports of FAKE_PORTS (JSON file) as the top's ports."""
+"""Stand-in for slang in the tests: --ast-json writes the ports of FAKE_PORTS (JSON file) as the top's ports.
+FAKE_SUB adds a hierarchy below the top as slang writes it: two instances of a submodule `qgain_lane` (the second with
+its body as the string "<address> <definition>"), an interface instance `qgain_bus_if` and a block `qgain_sync` with
+its own sub-block `qgain_bit`, each with ports of its own."""
 import json, os, sys
 a = sys.argv[1:]
 if "--ast-json" in a:
@@ -9,6 +12,15 @@ if "--ast-json" in a:
     drop = os.environ.get("FAKE_DROP_PORT")
     members = [{"kind": "Port", "name": n, "direction": {"in": "In", "out": "Out"}[d], "type": f"logic[{w - 1}:0]" if w > 1 else "logic"}
                for n, d, w in ports if n != drop]
+    if os.environ.get("FAKE_SUB"):
+        port = lambda n, d, w=1: {"kind": "Port", "name": n, "direction": d, "type": f"logic[{w - 1}:0]" if w > 1 else "logic"}  # noqa: E731
+        body = lambda name, *m: {"kind": "InstanceBody", "name": name, "members": list(m)}  # noqa: E731
+        members += [
+            {"kind": "Instance", "name": "u_lane0", "body": body("qgain_lane", port("lane_x", "In", 16), port("lane_y", "Out", 16))},
+            {"kind": "Instance", "name": "u_lane1", "body": "140000000001 qgain_lane", "connections": [port("lane_x", "In", 16)]},
+            {"kind": "Instance", "name": "u_bus", "body": body("qgain_bus_if")},
+            {"kind": "Instance", "name": "u_sync", "body": body("qgain_sync", port("sync_d", "In"), {
+                "kind": "Instance", "name": "u_bit", "body": body("qgain_bit", port("bit_d", "In"))})}]
     json.dump({"kind": "Root", "members": [{"kind": "Instance", "name": top, "body": {"name": top, "members": members}}]}, open(out, "w"))
 if os.environ.get("FAKE_SLANG_FAIL"):
     print("error: fake"); sys.exit(1)

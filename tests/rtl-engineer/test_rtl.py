@@ -1,6 +1,8 @@
 """RTL checks of the rtl-engineer skill: §4.1 loop with its limit, §4.2 parsers and broken tools, §4.3 variants and
 mutants, §5 report; the guard, issues and run records."""
 import json
+import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -26,7 +28,8 @@ def ready(proj):
 def test_gen(proj):
     ready(proj)
     pkg = (proj / "pl/qgain/gen/qgain_pkg.sv").read_text()
-    assert "localparam int LATENCY = 3;" in pkg and "N_OUT_W = W;" in pkg and "ADDR_GAIN = 'h0;" in pkg
+    assert "parameter int LATENCY = 3;" in pkg and "function automatic int N_OUT_W(int W);" in pkg
+    assert "parameter int unsigned ADDR_GAIN = 'h0;" in pkg and "localparam" not in pkg
     xdc = (proj / "pl/qgain/checks/gen/ooc.xdc").read_text()
     assert "create_clock -name clk -period 3.478 [get_ports clk]" in xdc
     assert "set_clock_groups -asynchronous" in xdc
@@ -342,3 +345,102 @@ def test_guard_marker_in_working_directory(proj, tmp_path):
     run("guard.py", "stop", proj)
     assert not (here / "activity.json").exists() and not (here / "guard").exists()
     assert not (proj / ".rtl-engineer" / "activity.json").exists()
+
+
+# ---------------------------------------------------------------- defects found on a parametric, hierarchical module
+def test_gen_package_parametric_widths(proj):
+    """A width naming a µarch parameter is a constant function of it (a package cannot see module parameters); a
+    number stays a package parameter; the package compiles on its own."""
+    edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d.update(parameters={"W": [16, 18], "WG": [18]}) or
+              d["nodes"][1].update(width="W + WG", frac="WG - 3"))
+    assert run("rtl.py", proj, M, "gen")[0] == 0
+    pkg = (proj / "pl/qgain/gen/qgain_pkg.sv").read_text()
+    assert "function automatic int N_IN_W(int W);" in pkg and "return W;" in pkg
+    assert "function automatic int N_PROD_W(int W, int WG);" in pkg and "return W + WG;" in pkg
+    assert "function automatic int N_PROD_F(int WG);" in pkg and "parameter int N_IN_F = 15;" in pkg
+    assert not re.search(r"^\s*(local)?parameter int \w+ = [^;]*\bW", pkg, re.M)
+    slang = shutil.which("slang")
+    if slang:  # the real compiler, when installed: the package elaborates alone
+        r = subprocess.run([slang, "-q", str(proj / "pl/qgain/gen/qgain_pkg.sv")], capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout + r.stderr
+
+
+def slang_like_ast():
+    """A slang AST JSON as slang writes it: a repeated instance whose body is the string "<address> <definition>",
+    an interface instance, a block with its own sub-block, ports below the top."""
+    port = lambda n, d, w=1: {"kind": "Port", "name": n, "direction": d, "type": f"logic[{w - 1}:0]" if w > 1 else "logic"}  # noqa: E731
+    body = lambda name, *m: {"kind": "InstanceBody", "name": name, "members": list(m)}  # noqa: E731
+    return {"kind": "Root", "members": [{"kind": "Instance", "name": "top", "body": body(
+        "top", port("clk", "In"), port("a", "In", 16), port("y", "Out", 18),
+        {"kind": "Instance", "name": "u0", "body": body("lane", port("x", "In", 16), port("ly", "Out", 18))},
+        {"kind": "Instance", "name": "u1", "body": "5740999138872 lane", "connections": [port("x", "In", 16)]},
+        {"kind": "Instance", "name": "bi", "body": body("bus_if")},
+        {"kind": "Instance", "name": "us", "body": body("sync_x", port("d", "In"),
+                                                       {"kind": "Instance", "name": "u", "body": body("inner_bit", port("q", "Out"))})})}]}
+
+
+def test_ast_modules_repeated_instance():
+    """A repeated instance (body given as a string) neither crashes the walk nor hides its definition."""
+    assert R.ast_modules(slang_like_ast()) == {"top", "lane", "bus_if", "sync_x", "inner_bit"}
+
+
+def test_ast_ports_top_only():
+    """The ports of the top only: the ports of the instances below it are not ports of the module."""
+    assert R.ast_ports(slang_like_ast(), "top") == [("clk", "in", 1), ("a", "in", 16), ("y", "out", 18)]
+
+
+def hierarchical(proj, tmp_path):
+    """The fixture with a submodule of the µarch and a shared block file (a module with its own sub-block, an interface)."""
+    shared = tmp_path / "common" / "shared"
+    shared.mkdir(parents=True, exist_ok=True)
+    (shared / "sync.sv").write_text("// shared blocks (test fixture)\ninterface qgain_bus_if; logic a; endinterface\n"
+                                    "module qgain_bit (input logic d); endmodule\n"
+                                    "module qgain_sync (input logic d);\n  qgain_bit u_bit (.d);\nendmodule\n")
+    edit_yaml(proj / "pl/config.yaml", lambda d: d["modules"][M].update(rtl_extra=["shared/sync.sv"]))
+    edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d["modules"].append(
+        {"name": "qgain_lane", "implements": ["E-mul"], "top": False}))
+
+
+def test_check_hierarchical_top(proj, tmp_path):
+    """`rtl.py check` on a top with a repeated submodule, an interface and a shared block that holds a sub-block:
+    no crash, no sub-instance port counted, no shared module or interface counted as undeclared."""
+    hierarchical(proj, tmp_path)
+    ready(proj)
+    rc, out = run("rtl.py", proj, M, "check", "--seed", "3", env={"FAKE_SUB": "1"})
+    assert rc == 0, out
+    r = result(proj, "rtl-check")
+    assert r["checks"]["ports"] == "pass" and r["checks"]["trace"] == "pass"
+
+
+def test_check_undeclared_module_still_fails(proj, tmp_path):
+    """The fix does not hide a module of the RTL that the µarch does not declare, nor a shared file that is missing."""
+    hierarchical(proj, tmp_path)
+    edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d.update(modules=[m for m in d["modules"] if m["name"] != "qgain_lane"]))
+    ready(proj)
+    rc, out = run("rtl.py", proj, M, "check", "--seed", "3", env={"FAKE_SUB": "1"})
+    assert rc == 2 and "module qgain_lane: elaborated, not declared in uarch.yaml" in out
+    (tmp_path / "common" / "shared" / "sync.sv").unlink()
+    rc, out = run("rtl.py", proj, M, "check", "--seed", "3", env={"FAKE_SUB": "1"})
+    assert rc == 1 and "rtl_extra file" in out
+
+
+def test_ruled_uarch_issue(proj):
+    """An open µarch issue whose provisional answer the project authority ruled does not stop the check: ruled in
+    pl/<m>/ruled.yaml (with its basis) or by a `provisional` entry of the configuration; it is named in the result.
+    An open issue without a ruling, or a ruling without its basis, still stops."""
+    ready(proj)
+    issues = proj / "syr/issues.md"
+    issues.write_text(issues.read_text().rstrip("\n") + "\n| ISS-12 | A gain width. | test | finding | source authority | open | |\n")
+    edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d.update(issues=["ISS-11", "ISS-12"]))
+    ruled = proj / "pl/qgain/ruled.yaml"
+    ruled.write_text(yaml.safe_dump({"ruled": [{"issue": "ISS-11", "basis": "project authority, test prompt"}]}))
+    rc, out = run("rtl.py", proj, M, "check", "--only", "latch")
+    assert rc == 1 and "open µarch issue ISS-12" in out
+    edit_yaml(proj / "pl/config.yaml", lambda d: d["modules"][M].update(
+        provisional={"gain width": {"value": 18, "issue": "ISS-12", "basis": "project authority, test"}}))
+    rc, out = run("rtl.py", proj, M, "check", "--only", "latch")
+    assert rc == 0, out
+    assert result(proj, "rtl-check")["ruled_issues"] == {"ISS-11": "project authority, test prompt", "ISS-12": "project authority, test"}
+    ruled.write_text(yaml.safe_dump({"ruled": [{"issue": "ISS-11", "basis": " "}]}))
+    rc, out = run("rtl.py", proj, M, "check", "--only", "latch")
+    assert rc == 1 and "ruled.yaml" in out
