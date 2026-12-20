@@ -237,7 +237,7 @@ def payload(D, ovw=None):
     for k, b in T.backward.items():
         back[k] = {'label': b['label'], 'basis': b['basis'], 'req': b['req'], 'reason': b['reason'], 'orphan': b['orphan'],
                    'names': {x: short(n, 160) for x, n in b['names'].items() if x not in D.items}}
-    return {'short': {'none': 'No area', **(pres('area_short') or {})}, 'areas': D.areas, 'params': D.param_ids, 'items': keep, 'thread': THREAD, 'src': SRC, 'model': T.l1_file, 'module': MODULE,
+    return {'short': {'none': 'No area', **(pres('area_short') or {})}, 'sid_prefix': pres('project', 'id_prefix') or '', 'areas': D.areas, 'params': D.param_ids, 'items': keep, 'thread': THREAD, 'src': SRC, 'model': T.l1_file, 'module': MODULE,
             'elements': D.element_order, 'groups': [[g, GROUP_LABEL[g]] for g, _ in GROUPS],
             'stages': stages, 'back': back, 'methods': list(METHODS), 'modules': list(D.P.specs),
             'leaves': len(T.leaves), 'issuesFile': D.cfg['issues']['new'], 'ovw': ovw}

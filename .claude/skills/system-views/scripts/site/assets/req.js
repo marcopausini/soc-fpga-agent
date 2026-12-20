@@ -29,7 +29,7 @@
     outside: 'allocated · outside the RFSoC' };
 
   function h(s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
-  function shortSid(s) { return (s || '').replace(/^[A-Z0-9]+-(?=[A-Z]+-[0-9])/, ''); }
+  function shortSid(s) { var p = window.REQ.sid_prefix || ''; return (s || '').indexOf(p) === 0 ? s.slice(p.length) : (s || ''); }
   function label(id) {     // visible names: requirement identifier, statement, name; the 6-character keys stay in the hover only
     var it = I[id];
     if (!it) return id;
