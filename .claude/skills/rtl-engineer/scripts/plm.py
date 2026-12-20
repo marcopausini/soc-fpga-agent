@@ -27,16 +27,70 @@ SPEC_KEYS = ["parameters", "clocks", "resets", "interfaces", "budgets"]
 
 
 # ---------------------------------------------------------------- activity 1: input readiness
+# the budgets of PLM §2.1 (samples per clock, maximum latency, DSP, LUT, FF, BRAM, part): held by an issue without
+# a ruled value, each stops PLM; any other budget held by an issue (e.g. a cycle bound of a control row) is listed only
+STOP_BUDGETS = {"DSP", "LUT", "FF", "BRAM", "LATENCY", "PART", "SAMPLES_PER_CLOCK", "SPC"}
+
+
 def held_fields(spec, prov):
-    """§2.1 fields whose value is an issue: [(field, issue, provisional value or None)]."""
+    """Fields whose value is an issue: [(field, issue, provisional value or None, stops PLM without a ruling)]."""
     out = []
     for p in spec.get("parameters") or []:
         if isinstance(p.get("value"), str) and C.ISSUE_RE.match(p["value"]):
-            out.append((f"parameter {p['id']}", p["value"], prov.get(p["id"])))
+            out.append((f"parameter {p['id']}", p["value"], prov.get(p["id"]), True))
     for b in spec.get("budgets") or []:
         if isinstance(b.get("value"), str) and C.ISSUE_RE.match(b["value"]):
-            out.append((f"budget {b['id']}", b["value"], prov.get(b["id"])))
+            stops = re.sub(r"\W", "_", str(b["id"])).upper() in STOP_BUDGETS
+            out.append((f"budget {b['id']}", b["value"], prov.get(b["id"]), stops))
     return out
+
+
+def reg_list(doc):
+    """The registers of a register file: `registers` at the top, or `block.registers` (the company generator's form)."""
+    if not isinstance(doc, dict):
+        return []
+    regs = doc.get("registers")
+    if regs is None and isinstance(doc.get("block"), dict):
+        regs = doc["block"].get("registers")
+    return [r for r in regs or [] if isinstance(r, dict)]
+
+
+def reg_offset(r):
+    v = next((r.get(k) for k in ("offset", "address", "addr") if r.get(k) is not None), None)
+    if isinstance(v, str):
+        try:
+            return int(v, 0)
+        except ValueError:
+            return None
+    return v
+
+
+def spec_part(spec):
+    if spec.get("part"):
+        return str(spec["part"])
+    for b in spec.get("budgets") or []:
+        if str(b.get("id", "")).upper() == "PART" and b.get("value") is not None:
+            return str(b["value"])
+    return None
+
+
+def check_config(pr, spec, prov):
+    """The configuration PLM 1 writes for every later activity: the part (PLM §2.1, against the specification's),
+    the reference model's vector and check commands (PLM 3), the CDC script (RTL §4.2), JasperGold (RTL §4.2)."""
+    fails = []
+    sp = spec_part(spec or {})
+    held = sp is not None and C.ISSUE_RE.match(sp)
+    if sp is None and not any(k.upper() == "PART" for k in prov):
+        fails.append("part: not in the specification (§2.1) and no ruled provisional value")
+    elif sp and not held and sp.lower() != str(pr.mcfg.get("part", "")).lower():
+        fails.append(f"part: configuration {pr.mcfg.get('part')}, specification {sp}")
+    rm = pr.cfg.get("refmodel") or {}
+    fails += [f"refmodel.{k}: missing (PLM 3 needs it)" for k in ("gen", "check") if not rm.get(k)]
+    if not (pr.mcfg.get("cdc") or {}).get("script"):
+        fails.append("modules.<m>.cdc.script: missing (RTL §4.2 runs the company CDC script)")
+    if not (pr.cfg.get("tools") or {}).get("jasper"):
+        fails.append("tools.jasper: missing (RTL §4.2 formal)")
+    return fails
 
 
 def check_spec(pr, spec, md, tp):
@@ -75,9 +129,10 @@ def check_refmodel(pr, dry):
     if not root.exists():
         raise C.Broken(f"reference model {root} missing")
     import subprocess
-    head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
+    # the pin is the last commit that changed the model's path: later commits of the project elsewhere keep it
+    head = subprocess.run(["git", "-C", str(root), "log", "-1", "--format=%H", "--", "."], capture_output=True, text=True).stdout.strip()
     if not head.startswith(str(rm["commit"])):
-        fails.append(f"reference model at {head[:7]}, pinned {rm['commit']}")
+        fails.append(f"reference model last changed at {head[:7]}, pinned {rm['commit']}")
     dirty = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--", "."], capture_output=True, text=True).stdout
     dirty = [l for l in dirty.splitlines() if "__pycache__" not in l]
     if dirty:
@@ -121,16 +176,23 @@ def check_agreement(spec, regs, facts, prov):
         w = C.width(sports[s["port"]][1], params)
         if w is not None and s.get("width") is not None and w != s["width"]:
             fails.append(f"stream {s['port']}: model width {s['width']}, specification {w}")
-    spec_regs = set()
+    spec_regs = {}
     for doc in regs.values():
-        for r in (doc or {}).get("registers", []) if isinstance(doc, dict) else []:
-            spec_regs.add(r.get("name"))
-    model_regs = {r["name"] for r in facts.get("registers") or []}
+        for r in reg_list(doc):
+            spec_regs[r.get("name")] = reg_offset(r)
+    if regs and not spec_regs:
+        fails.append("regs/*.yaml: no register read (neither `registers` nor `block.registers`)")
+    model_regs = {r["name"]: r.get("offset") for r in facts.get("registers") or []}
+    if spec_regs and not model_regs:
+        fails.append("the model's facts list no registers: register agreement not shown")
     if model_regs and spec_regs:
-        for n in sorted(model_regs - spec_regs):
+        for n in sorted(set(model_regs) - set(spec_regs)):
             fails.append(f"register {n}: in the model, not in regs/*.yaml")
-        for n in sorted(spec_regs - model_regs):
+        for n in sorted(set(spec_regs) - set(model_regs)):
             fails.append(f"register {n}: in regs/*.yaml, not decoded by the model")
+        for n in sorted(set(spec_regs) & set(model_regs)):
+            if None not in (spec_regs[n], model_regs[n]) and spec_regs[n] != model_regs[n]:
+                fails.append(f"register {n}: offset 0x{model_regs[n]:X} in the model, 0x{spec_regs[n]:X} in regs/*.yaml")
     return fails
 
 
@@ -168,8 +230,9 @@ def cmd_readiness(pr, a):
     res = {}
     res["specification"] = check_spec(pr, spec, md, tp)
     held = held_fields(spec or {}, prov)
-    unresolved = [f"{f} held by {i}: stops PLM (no provisional value ruled)" for f, i, p in held if p is None]
+    unresolved = [f"{f} held by {i}: stops PLM (no provisional value ruled)" for f, i, p, stops in held if p is None and stops]
     res["specification"] += unresolved
+    res["configuration"] = check_config(pr, spec, prov)
     try:
         res["reference_model"], facts = check_refmodel(pr, a.dry_run)
     except C.Broken:
@@ -180,17 +243,22 @@ def cmd_readiness(pr, a):
         print("dry run: no verdict")
         return 0
     fails = [f"{k}: {f}" for k, v in res.items() for f in v]
-    provisional = [{"field": f, "issue": i, "value": p["value"], "basis": p["basis"]} for f, i, p in held if p]
+    provisional = [{"field": f, "issue": i, "value": p["value"], "basis": p["basis"]} for f, i, p, _ in held if p]
     verdict = "pass" if not fails else "fail"
     rc = C.write_result(pr, "readiness", verdict, fails, {"checks": {k: ("pass" if not v else "fail") for k, v in res.items()},
-                                                           "held": [{"field": f, "issue": i} for f, i, _ in held],
+                                                           "held": [{"field": f, "issue": i, "stops_plm": s and p is None} for f, i, p, s in held],
                                                            "provisional": provisional})
+    held_by = json.loads((pr.checks / "readiness.json").read_text()).get("held_by_issue") or []
     lines = [f"# Readiness report: {pr.module}", "", "Generated by `plm.py readiness`; never edited.", "",
-             "| Check | Verdict | Failures |", "|---|---|---|"]
+             "| Check | Verdict | Failures | Held by an issue |", "|---|---|---|---|"]
     for k, v in res.items():
-        lines.append(f"| {k} | {'pass' if not v else 'fail'} | {'; '.join(v) or '-'} |")
+        hk = [h for h in held_by if h.startswith(f"{k}: ")]
+        open_k = [f for f in v if not any(h.startswith(f"{k}: {f} [held by") for h in hk)]
+        verdict_k = "pass" if not v else ("pass, failures held" if not open_k else "fail")
+        lines.append(f"| {k} | {verdict_k} | {'; '.join(open_k) or '-'} | {'; '.join(h[len(k) + 2:] for h in hk) or '-'} |")
     lines += ["", "## Fields held by an issue", ""]
-    lines += [f"- {f}: {i}" + (f"; provisional value {p['value']} ({p['basis']})" if p else "; stops PLM") for f, i, p in held] or ["- none"]
+    lines += [f"- {f}: {i}" + (f"; provisional value {p['value']} ({p['basis']})" if p else ("; stops PLM" if s else "; does not stop PLM (not a field of §2.1)"))
+              for f, i, p, s in held] or ["- none"]
     pr.wp("readiness.md").write_text("\n".join(lines) + "\n")
     C.log_line(pr, "plm-1", {k: ("pass" if not v else "fail") for k, v in res.items()}, len(fails))
     return rc
@@ -207,6 +275,16 @@ def stub_text(pr):
     if ua:
         params.update({k: v[0] for k, v in (ua.get("parameters") or {}).items()})
     names = set()
+    for b in (ua or {}).get("bundles") or []:  # every bundle's address width is a parameter the properties may bind
+        nm = f"{b['port'].upper()}_ADDR_W"
+        names.add(nm)
+        if isinstance(b.get("addr_width"), int):
+            params.setdefault(nm, b["addr_width"])
+    props = pr.wp("uarch", f"{pr.module}_props.sv")
+    if props.is_file():
+        code = re.sub(r"//.*", "", re.sub(r"/\*.*?\*/", "", props.read_text(), flags=re.S))
+        for m in re.finditer(rf"\bbind\s+{re.escape(pr.module)}\b[^;]*?#\s*\((.*?)\)\s*\w+\s*\(", code, re.S):
+            names |= set(re.findall(r"\.\s*([A-Za-z_]\w*)\s*\(", m.group(1)))
     for n, _, w in ports:
         s = C.sv_width(w)
         if C.width(w, params) is None and (not re.fullmatch(r"[\w\s+\-*/()]+", s) or re.search(r"N\s+N", re.sub(r"[A-Za-z_]\w*|\d+", "N", s))):
@@ -342,6 +420,9 @@ def check_trace(spec_md, ua, ctl, tp):
         if k not in covered:
             fails.append(f"requirement {k}: no element or control decision")
     shown = {k for t in (tp or {}).get("testpoints", []) for k in t.get("shows", [])}
+    for k in keys:  # PLM §5.2: every specification item, not only the requirements; a testpoint shows an acceptance criterion
+        if k not in reqs and k not in covered and k not in shown:
+            fails.append(f"specification item {k}: no element, control decision or testpoint")
     for k, r in reqs.items():
         if r["verification"].lower() == "test" and k not in shown:
             fails.append(f"requirement {k}: no testpoint")
@@ -373,12 +454,12 @@ def check_budgets(spec, ua, prov):
     fails = []
     res = ua.get("resources") or {}
     for k in ("dsp", "lut", "ff", "bram"):
-        lim = budget_value(spec, k.upper())
-        if lim is not None and res.get(k, 0) > lim:
+        lim = C.budget_limit(spec, prov, k.upper())
+        if lim is None:
+            fails.append(f"{k.upper()}: no budget in the specification and no ruled provisional value (§5.2)")
+        elif res.get(k, 0) > lim:
             fails.append(f"{k.upper()} {res.get(k)} above the budget {lim}")
-    lim = budget_value(spec, "LATENCY")
-    if lim is None and "LATENCY" in prov and isinstance(prov["LATENCY"]["value"], int):
-        lim = prov["LATENCY"]["value"]
+    lim = C.budget_limit(spec, prov, "LATENCY")
     if lim is not None and ua["latency"]["cycles"] > lim:
         fails.append(f"latency {ua['latency']['cycles']} above the budget {lim}")
     return fails
@@ -422,7 +503,8 @@ def check_properties(pr, ua, ctl, dry):
     return fails
 
 
-DOC_TABLES = ["elements", "stages", "latency", "nodes", "controls", "open_cases", "resources", "modules"]
+DOC_TABLES = ["elements", "stages", "latency", "nodes", "stall", "crossings", "resets", "controls", "open_cases",
+              "resources", "modules", "registers"]
 GEN = re.compile(r"<!-- gen:(\w+) -->.*?<!-- /gen:\1 -->", re.S)
 
 
@@ -501,8 +583,14 @@ def gate_page(pr, ua, results):
     out += ["", "## Open issues", ""]
     iss = list(ua.get("issues") or []) + [f"{h['issue']} ({h['field']})" for h in ro.get("held", [])]
     iss += [o["issue"] for o in ua.get("open_cases") or [] if o.get("issue")]
+    iss += [f"{d['issue']} (provisional {k})" for k, d in (pr.mcfg.get("provisional") or {}).items() if isinstance(d, dict) and d.get("issue")]
     out += [f"- {i}" for i in sorted(set(iss))] or ["- none"]
-    out += ["", "## Provisional values", ""] + ([f"- {p['field']}: {p['value']} ({p['issue']}; {p['basis']})" for p in ro.get("provisional", [])] or ["- none"])
+    prov = pr.mcfg.get("provisional") or {}
+    pv = [f"- {k}: {d.get('value')} ({d.get('issue')}; {d.get('basis')})" for k, d in prov.items() if isinstance(d, dict)]
+    pv += [f"- {p['field']}: {p['value']} ({p['issue']}; {p['basis']})" for p in ro.get("provisional", [])
+           if not any(p["field"].endswith(f" {k}") for k in prov)]
+    out += ["", "## Provisional values", ""] + (pv or ["- none"])
+
     return "\n".join(out) + "\n"
 
 
@@ -618,6 +706,15 @@ def cmd_tb(pr, a):
         for name in sim_tests_by_tp:
             if name not in ran:
                 res["trace"].append(f"test {name} of the testplan did not run")
+    if sim.get("coverage"):  # the runner's coverage command runs on the stub's database and gives figures
+        res["coverage_command"] = []
+        rc = C.run(pr.fill(sim["coverage"], out=out, rtl=out / "rtl-files.f"), cwd=pr.root, log=pr.checks / "tb-coverage.txt", dry=a.dry_run)
+        if rc not in (0, None):
+            res["coverage_command"].append(f"sim.coverage exit {rc} on the stub's run (checks/tb-coverage.txt)")
+        elif rc == 0 and not (out / "coverage.json").is_file() and not re.search(r"\b(block|line|branch)\b[^\d%]*[\d.]+\s*%", (pr.checks / "tb-coverage.txt").read_text(errors="replace"), re.I):
+            res["coverage_command"].append("sim.coverage gives no figures (neither coverage.json nor a block, line or branch percentage)")
+    else:
+        res["coverage_command"] = ["no sim.coverage command in pl/config.yaml (RTL §4.1 coverage)"]
     src = "\n".join(p.read_text(errors="replace") for p in tb_dir.rglob("*") if p.is_file() and p.suffix in (".sv", ".svh", ".py", ".yaml", ".v")) if tb_dir.is_dir() else ""
     for t in tp.get("testpoints", []):
         if t.get("test") and not re.search(rf"\b{re.escape(t['test'])}\b", src):

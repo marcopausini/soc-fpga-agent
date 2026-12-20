@@ -1,6 +1,7 @@
 # Invented module of the rtl-engineer tests: a gain on one stream. No project content.
 module: qgain
 key_prefix: QG
+part: invented-part
 parameters:
 - {id: W, value: 16, range: 16 to 18, unit: bits, basis: [QG-D1]}
 - {id: SSR, value: 2, range: '2', unit: samples per cycle, basis: [QG-D1]}

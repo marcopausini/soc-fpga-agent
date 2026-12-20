@@ -2,7 +2,9 @@
 """Freeze list of a module (PLM §2, §5.3, §6; RTL §4.1 "Frozen inputs"): pl/<module>/freeze.yaml.
 
 Usage: python3 freeze.py <project> <module> add <file>... --by "<who and when approved, or the activity>" [--note ...]
-       python3 freeze.py <project> <module> check        every frozen file has its recorded hash
+       python3 freeze.py <project> <module> check [--allow-empty]   every frozen file has its recorded hash; an
+                                                         empty list fails unless --allow-empty (Prepare before PLM 3,
+                                                         whose run makes the first freeze)
        python3 freeze.py <project> <module> list         the frozen files, one per line (read by guard.py)
 A file is added again only by the activity that owns it (PLM 3 for a testbench addition); `add` replaces
 its entry and keeps the earlier hash in the note. Paths relative to the project.
@@ -37,6 +39,7 @@ def main():
     ap.add_argument("files", nargs="*")
     ap.add_argument("--by")
     ap.add_argument("--note", default="")
+    ap.add_argument("--allow-empty", action="store_true", dest="allow_empty")
     ap.add_argument("--config")
     a = ap.parse_args()
 
@@ -72,7 +75,7 @@ def main():
                 fails.append(f"{e['file']}: missing")
             elif sha(p) != e["sha256"]:
                 fails.append(f"{e['file']}: hash {sha(p)[:12]}, frozen {e['sha256'][:12]}")
-        if not fl["entries"]:
+        if not fl["entries"] and not a.allow_empty:
             fails.append("freeze list empty")
         return C.write_result(pr, "frozen", "pass" if not fails else "fail", fails)
     C.main_guard(go)

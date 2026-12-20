@@ -127,7 +127,7 @@ def test_parse_formal_and_cdc(tmp_path):
                                                   "clk_ctl,clk,1,CDC-1,Critical,1-bit unknown CDC circuitry,a,x/gain_q,N\n"
                                                   "clk_ctl,clk,2,CDC-3,Info,safe,a,b,N\nclk_ctl,clk,3,CDC-4,Warning,waived row,a,b,Y\n")
     assert len(R.parse_cdc(tmp_path, [])) == 1
-    assert R.parse_cdc(tmp_path, [{"file": "*", "rule": "CDC-1", "reason": "synchronizer of the shared block", "tool": "cdc"}]) == []
+    assert R.parse_cdc(tmp_path, [{"file": "*", "rule": "CDC-1", "object": "x/gain_q, note", "reason": "synchronizer of the shared block", "tool": "cdc"}]) == []
 
 
 def test_variants(proj):
@@ -288,9 +288,9 @@ def test_open_uarch_issue(proj):
     ready(proj)
     edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d.update(issues=["ISS-11"]))
     rc, out = run("rtl.py", proj, M, "check", "--only", "latch")
-    assert rc == 1 and "open µarch issue ISS-11" in out
+    assert rc == 4 and "open µarch issue ISS-11" in out
     rc, out = run("rtl.py", proj, M, "impl", "--dry-run")
-    assert rc == 1 and "open µarch issue ISS-11" in out
+    assert rc == 4 and "open µarch issue ISS-11" in out
 
 
 def test_public_clock_of_interface():
@@ -435,7 +435,7 @@ def test_ruled_uarch_issue(proj):
     ruled = proj / "pl/qgain/ruled.yaml"
     ruled.write_text(yaml.safe_dump({"ruled": [{"issue": "ISS-11", "basis": "project authority, test prompt"}]}))
     rc, out = run("rtl.py", proj, M, "check", "--only", "latch")
-    assert rc == 1 and "open µarch issue ISS-12" in out
+    assert rc == 4 and "open µarch issue ISS-12" in out
     edit_yaml(proj / "pl/config.yaml", lambda d: d["modules"][M].update(
         provisional={"gain width": {"value": 18, "issue": "ISS-12", "basis": "project authority, test"}}))
     rc, out = run("rtl.py", proj, M, "check", "--only", "latch")

@@ -27,6 +27,13 @@
     },
     "range": {
      "type": "string"
+    },
+    "kinds": {
+     "type": "object",
+     "additionalProperties": {
+      "type": "string"
+     },
+     "description": "kind -> default owner role, where the owners_from file maps role -> holder"
     }
    },
    "additionalProperties": false
@@ -244,6 +251,25 @@
      },
      "dut_path": {
       "type": "string"
+     },
+     "regs": {
+      "type": "object",
+      "required": [
+       "generate"
+      ],
+      "properties": {
+       "generate": {
+        "type": "string",
+        "minLength": 1
+       },
+       "files": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "additionalProperties": false
      }
     },
     "additionalProperties": false

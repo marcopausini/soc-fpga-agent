@@ -63,6 +63,7 @@ def cmd_gen(pr, a):
     lines.append("endpackage")
     txt = "\n".join(lines) + "\n"
     (g / f"{pr.module}_pkg.sv").write_text(txt)
+    gen_regs(pr, a)
     cg = pr.checks / "gen"
     cg.mkdir(exist_ok=True)
     (cg / "ooc.xdc").write_text(xdc(pr, spec, ua))
@@ -71,6 +72,43 @@ def cmd_gen(pr, a):
                                                    "write_pickup": ua["latency"].get("write_pickup")}, indent=1) + "\n")
     print(f"written gen/{pr.module}_pkg.sv, checks/gen/ooc.xdc, checks/gen/tb_config.json")
     return 0
+
+
+def gen_regs(pr, a):
+    """The company register generation (RTL §1: generated, never edited): `modules.<m>.regs.generate`, a command
+    template with `{regs}` (the specification's register folder) and `{out}` (`pl/<m>/gen/regs`), run when the
+    configuration names it; the generator is the one the company plugin's register-management skill names, by path
+    (`tools.reg_generator`, `{tools[reg_generator]}` in the template). Its SystemVerilog files join the RTL file list."""
+    rg = pr.mcfg.get("regs") or {}
+    if not rg.get("generate"):
+        return []
+    out = pr.wp("gen", "regs")
+    if not getattr(a, "dry_run", False):
+        shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True, exist_ok=True)
+    src = pr.checks / "gen" / "regs-src"
+    src.mkdir(parents=True, exist_ok=True)
+    for name in pr.spec_list("regs"):
+        txt = pr.spec_file(f"regs/{name}")
+        if txt is not None:
+            (src / name).write_text(txt)
+    rc = C.run(pr.fill(rg["generate"], regs=src, out=out), cwd=pr.root, log=pr.checks / "gen" / "regs.log",
+               dry=getattr(a, "dry_run", False))
+    if rc not in (0, None):
+        raise C.Broken(f"register generation exit {rc} (checks/gen/regs.log)")
+    files = gen_reg_files(pr)
+    if rc is not None and not files:
+        raise C.Broken(f"register generation wrote no file matching {rg.get('files') or ['*.sv']} under gen/regs")
+    print(f"register generation: {len(files)} files under gen/regs")
+    return files
+
+
+def gen_reg_files(pr):
+    rg = pr.mcfg.get("regs") or {}
+    out = pr.wp("gen", "regs")
+    if not rg.get("generate") or not out.is_dir():
+        return []
+    return sorted({p for pat in rg.get("files") or ["*.sv"] for p in out.rglob(pat) if p.is_file()})
 
 
 def pkg_const(name, expr, params, note=None):
@@ -129,7 +167,7 @@ def rtl_files(pr):
     rtl = sorted(d.glob("*.sv"))
     if not rtl:
         raise C.Broken(f"no RTL in pl/{pr.module}/rtl/")
-    files = sorted(pr.wp("gen").glob("*_pkg.sv")) + rtl + extra_files(pr)
+    files = sorted(pr.wp("gen").glob("*_pkg.sv")) + gen_reg_files(pr) + rtl + extra_files(pr)
     f = pr.checks / "rtl-files.f"
     f.write_text("\n".join(str(p) for p in files) + "\n")
     return files, f
@@ -308,7 +346,7 @@ def extra_defined(pr):
     """Modules and interfaces defined in the files of `rtl_extra` (company shared blocks, PLM 3): not modules of the
     µarch, nor are the blocks they contain. A file that cannot be read is a broken input."""
     out = set()
-    for f in extra_files(pr):
+    for f in extra_files(pr) + gen_reg_files(pr):
         if not f.is_file():
             raise C.Broken(f"rtl_extra file {f} missing")
         txt = re.sub(r"//[^\n]*|/\*.*?\*/", "", f.read_text(errors="replace"), flags=re.S)
@@ -405,7 +443,10 @@ def chk_coverage(pr, a, ws):
     cws = [w for w in ws if w["file"] != "*" and w.get("line") is not None]
     if js.is_file():
         cv = json.loads(js.read_text())
-        figures = {"line": cv.get("line"), "branch": cv.get("branch")}
+        # Xcelium reports block, not line: the block figure stands for line where no line figure is written
+        figures = {"line": cv.get("line", cv.get("block")), "branch": cv.get("branch")}
+        if cv.get("scope") not in (None, "cumulative"):
+            fails.append(f"coverage.json scope {cv.get('scope')}: the figures must be cumulative over the DUT instance and its hierarchy")
         unc = cv.get("uncovered") or []
         unw = [u for u in unc if not waived(cws, "coverage", u.get("file", ""), u.get("line"))]
         for u in unw:
@@ -488,7 +529,7 @@ def open_uarch_issues(pr, ua):
     for i in ua.get("issues") or []:
         if C.issue_status(pr, i) == "open":
             if i not in ruled:
-                raise C.Broken(f"open µarch issue {i}")
+                raise C.OpenIssue(f"open µarch issue {i} without a ruling (rtl-1-coding.md: report and stop)")
             held[i] = ruled[i]
     return held
 
@@ -499,7 +540,10 @@ def cmd_check(pr, a):
     ua = pr.uarch()
     if ua is None:
         raise C.Broken("uarch.yaml missing")
-    ruled = open_uarch_issues(pr, ua)
+    try:
+        ruled = open_uarch_issues(pr, ua)
+    except C.OpenIssue as ex:
+        return C.write_result(pr, "rtl-check", "open_issue", [str(ex)])
     open_iss = [i for i in ua.get("issues") or []]
     seed = a.seed if a.seed is not None else random.SystemRandom().randint(1, 2**31 - 1)
     only = set(a.only.split(",")) if a.only else None
@@ -592,25 +636,17 @@ def parse_impl(pr, ua, results_dir, ws):
     routed = summary(r, "routed")
     if syn["wns_ns"] is None or syn["wns_ns"] < 0:
         res["timing"].append(f"setup slack after synthesis {syn['wns_ns']} ns at {FACTOR} x the target frequency")
-    stage_of = {}
-    for s in ua["stages"]:
-        for reg in s["registers"]:
-            stage_of[reg] = s
-    worst = {}
-    for p in read_kv_csv(r / "paths_synth.csv"):
-        end = p["endpoint"]
-        for reg, s in stage_of.items():
-            if re.search(rf"(^|/){re.escape(reg)}(_reg)?(\[|/|$)", end):
-                worst[s["id"]] = max(worst.get(s["id"], 0), int(p["logic_levels"]))
-                break
+    worst, groups = structure(ua, read_kv_csv(r / "paths_synth.csv"))
     for s in ua["stages"]:
         lv = worst.get(s["id"])
         if lv is None:
-            res["structure"].append(f"stage {s['id']}: no timing path ends at its registers {s['registers']}")
+            res["structure"].append(f"stage {s['id']}: no timing path ends at its registers {s['registers']}"
+                                    + (f" or DSP registers {s['dsp']}" if s.get("dsp") else ""))
         elif lv > s["levels"]:
             res["structure"].append(f"stage {s['id']}: {lv} logic levels, budget {s['levels']}")
+    prov = pr.mcfg.get("provisional") or {}
     for k in ("lut", "ff", "bram"):
-        lim = plm.budget_value(spec, k.upper())
+        lim = C.budget_limit(spec, prov, k.upper())
         if lim is not None and syn[k] > lim:
             res["resources"].append(f"{k.upper()} {syn[k]} above the budget {lim}")
     if syn["dsp"] != ua["resources"]["dsp"]:
@@ -620,7 +656,7 @@ def parse_impl(pr, ua, results_dir, ws):
     for v in meth_rows((r / "methodology_synth.rpt").read_text(errors="replace")):
         if v["severity"] in ("Critical Warning", "Error") and not waived(ws, v["rule"], "*", tool="vivado"):
             res["methodology"].append(f"{v['rule']} ({v['severity']}): {v['description']}, {v['count']}")
-    figures = {"synth": syn, "routed": routed, "logic_levels": worst}
+    figures = {"synth": syn, "routed": routed, "logic_levels": worst, "endpoint_groups": groups}
     if routed and routed.get("wns_ns") is not None:
         clocks = [period_ns(c.get("period")) for c in spec.get("clocks") or []]
         tp = min(c for c in clocks if c)
@@ -629,18 +665,83 @@ def parse_impl(pr, ua, results_dir, ws):
     return res, figures
 
 
+# DSP48E2 sub-primitives (the cell of an inferred DSP is a macro of these) and the DSP registers their pins load
+DSP_SUB = {"DSP_A_B_DATA": ["AREG", "BREG"], "DSP_C_DATA": ["CREG"], "DSP_PREADD_DATA": ["ADREG", "DREG"],
+           "DSP_M_DATA": ["MREG"], "DSP_OUTPUT": ["PREG"], "DSP_ALU": ["PREG"], "DSP_MULTIPLIER": [], "DSP_PREADD": []}
+SUB_RE = re.compile(r"/(DSP_[A-Z_]+?)(?:_INST)?(?=/|$)")
+
+
+def endpoint_cell(pin):
+    """(cell, DSP sub-primitive or None) of a timing path's start or end pin: the pin name dropped, an index kept
+    out; for a pin on a DSP48E2 sub-primitive the DSP's own cell."""
+    cell = pin.rsplit("/", 1)[0] if "/" in pin else pin
+    m = SUB_RE.search(cell)
+    if m:
+        return cell[:m.start()], m.group(1)
+    return cell, None
+
+
+def reg_match(cell, reg):
+    """A register cell of RTL name `reg`: `<scope>/reg_reg[i]`, `<scope>/gen[i].reg_reg`, a merged shift register
+    `reg_reg[i]_<…>`; scopes of a `generate` are separated by `.` as well as `/`."""
+    return re.search(rf"(^|[/.]){re.escape(reg)}(_reg(\[\d+\])*(_[^/.]*)?|(\[\d+\])*)$", cell) is not None
+
+
+def structure(ua, paths):
+    """Worst logic levels per stage and every endpoint group (cell, indices dropped) with its stage, path count and
+    worst levels. A register absorbed into a DSP48E2 maps by its cell name, else the stage's `dsp` registers (e.g.
+    MREG) map the pins of the matching sub-primitive; levels of a path that starts and ends in one DSP48E2 do not
+    count (RUN-070 answer 5a)."""
+    worst, groups = {}, {}
+    for p in paths:
+        start, _ = endpoint_cell(p.get("startpoint", ""))
+        cell, sub = endpoint_cell(p["endpoint"])
+        lv = int(p["logic_levels"])
+        inside = sub is not None and start == cell
+        st = next((s for s in ua["stages"] for reg in s["registers"] if reg_match(cell, reg)), None)
+        if st is None and sub:
+            st = next((s for s in ua["stages"] if set(s.get("dsp") or []) & set(DSP_SUB.get(sub, []))), None)
+        key = re.sub(r"\[\d+\]", "[]", cell) + (f"/{sub}" if sub else "")
+        g = groups.setdefault(key, {"group": key, "stage": st["id"] if st else None, "paths": 0, "worst_levels": 0, "inside_one_dsp": 0})
+        g["paths"] += 1
+        g["inside_one_dsp"] += inside
+        if not inside:
+            g["worst_levels"] = max(g["worst_levels"], lv)
+        if st:
+            worst[st["id"]] = max(worst.get(st["id"], 0), 0 if inside else lv)
+    return worst, sorted(groups.values(), key=lambda g: g["group"])
+
+
 def parse_cdc(results_dir, ws):
     """Unwaived rows of severity Warning or Critical of the company CDC script's table (cdc_report_full.csv:
-    src_clk, dst_clk, row, id, severity, description, from, to, waived); a check waiver of tool `cdc` by rule."""
+    src_clk, dst_clk, row, id, severity, description, from, to, waived); a check waiver of tool `cdc` matches by rule
+    and by object: its `file` (unless `*`) or a term of its `object` (comma-separated) appears in the row's `from` or
+    `to`. A waiver of tool `cdc` with neither is refused: it would cover every row of its rule."""
     p = Path(results_dir) / "cdc_report_full.csv"
     if not p.is_file():
         raise C.Broken("no cdc_report_full.csv from the company CDC script")
     fails = []
     with open(p) as fh:
         for r in csv.DictReader(fh):
-            if r.get("waived") == "N" and r.get("severity") in ("Warning", "Critical") and not waived(ws, r.get("id", ""), "*", tool="cdc"):
+            if r.get("waived") == "N" and r.get("severity") in ("Warning", "Critical") and not cdc_waived(ws, r):
                 fails.append(f"{r['id']} {r['severity']} {r.get('src_clk')} -> {r.get('dst_clk')}: {r.get('description', '')[:120]} ({r.get('to', '')})")
     return fails
+
+
+def cdc_waived(ws, row):
+    objs = f"{row.get('from', '')} {row.get('to', '')}"
+    for w in ws:
+        if w.get("tool") != "cdc" or w["rule"] != row.get("id", ""):
+            continue
+        terms = [t.strip() for t in str(w.get("object") or "").split(",") if t.strip()]
+        if w["file"] in ("*", "") and not terms:
+            raise C.Broken(f"waivers.yaml: CDC waiver of {w['rule']} names no object (file or object): it would cover every row")
+        if (w["file"] not in ("*", "") and w["file"] in objs) or any(t in objs for t in terms):
+            return True
+    return False
+
+
+LICENCE_RE = re.compile(r"licen[cs]e[^\n]*(not available|unavailable|denied|fail|could not|cannot|no such feature|queued|wait)", re.I)
 
 
 def parse_jg(csv_path):
@@ -676,7 +777,10 @@ def cmd_impl(pr, a):
     ua = pr.uarch()
     if ua is None:
         raise C.Broken("uarch.yaml missing")
-    open_uarch_issues(pr, ua)
+    try:
+        open_uarch_issues(pr, ua)
+    except C.OpenIssue as ex:
+        return C.write_result(pr, "impl", "open_issue", [str(ex)])
     if len(C.log_rows(pr, "rtl-2")) >= ROUND_LIMIT and not a.dry_run:
         why = f"round limit: {ROUND_LIMIT} rounds of activity 2 run"
         (pr.checks / "rtl-2.stopped").write_text(f"{C.now()} {why}\n")
@@ -695,9 +799,8 @@ def cmd_impl(pr, a):
     base = next(iter(common.values()), {}).get("path", "") if common else ""
     cdc_script = str(Path(base) / cdc["script"]) if cdc.get("script") else ""
     cdc_waive = str(Path(base) / cdc["waivers"]) if cdc.get("waivers") else ""
-    chk_w = pr.wp("rtl", "check_waivers.tcl")
     (pkg / "run.env").write_text(f"TOP={pr.module}\nPART={pr.mcfg['part']}\nIMPL=1\nSTALL_NET={ua['stall'].get('signal') or ''}\n"
-                                 f"CDC_SCRIPT={cdc_script}\nCDC_WAIVERS={cdc_waive}\nCHECK_WAIVERS={chk_w if chk_w.exists() else ''}\n")
+                                 f"CDC_SCRIPT={cdc_script}\nCDC_WAIVERS={cdc_waive}\nCHECK_WAIVERS=\n")  # check waivers: rtl/waivers.yaml only (RTL §1: no agent writes Tcl)
     viv = pr.tool("vivado")
     tcl = C.ASSETS / "tcl"
     res = {}
@@ -721,17 +824,22 @@ def cmd_impl(pr, a):
     fl.write_text("\n".join(str(f) for f in files + [props]) + "\n")
     clocks = " ".join(c["id"] for c in pr.spec().get("clocks") or [])
     rst = " || ".join((r["port"] if r["active"] == "high" else f"!{r['port']}") for r in ua.get("resets") or []) or "1'b0"
-    jargs = str((pr.cfg.get("tools") or {}).get("jasper_args", "")).split()
-    (pkg / "results" / "jg.csv").unlink(missing_ok=True)
-    rc = C.run([pr.tool("jasper", "jg")] + jargs + ["-batch", "-tcl", str(tcl / "jg.tcl")], cwd=pkg, log=pkg / "jg.log", dry=a.dry_run,
-               env={"JG_FILES": str(fl), "JG_TOP": pr.module, "JG_CLOCKS": clocks, "JG_RESET": rst, "JG_TIME": str(a.time_limit)},
-               timeout=a.timeout)
-    if rc == 124:
-        raise C.Broken(f"JasperGold did not finish in {a.timeout} s (a licence wait shows in checks/impl/jg.log)")
-    if rc is not None:
-        res["formal"], rows = parse_jg(pkg / "results" / "jg.csv")
-        res["formal"] += jg_missing(props, rows)
-        figures["formal"] = rows
+    try:
+        rc = run_jasper(pr, a, pkg, tcl, fl, clocks, rst)
+        if rc is not None:
+            res["formal"], rows = parse_jg(pkg / "results" / "jg.csv")
+            res["formal"] += jg_missing(props, rows)
+            figures["formal"] = rows
+    except C.Broken as ex:
+        if a.dry_run:
+            raise
+        # the checks already run keep their verdicts: a result file and a round of the log, formal broken
+        verdicts = {k: ("pass" if not v else "fail") for k, v in res.items()}
+        verdicts["formal"] = "broken"
+        fails = [f"{k}: {f}" for k, v in res.items() for f in v] + [f"formal: broken tool: {ex}"]
+        C.log_line(pr, "rtl-2", verdicts, len(fails))
+        C.write_result(pr, "impl", "broken", fails, {"checks": verdicts, "figures": figures, "broken": str(ex)})
+        raise
     if a.dry_run:
         print("dry run: no verdict")
         return 0
@@ -739,6 +847,37 @@ def cmd_impl(pr, a):
     verdicts = {k: ("pass" if not v else "fail") for k, v in res.items()}
     C.log_line(pr, "rtl-2", verdicts, len(fails))
     return C.write_result(pr, "impl", "pass" if not fails else "fail", fails, {"checks": verdicts, "figures": figures})
+
+
+def run_jasper(pr, a, pkg, tcl, fl, clocks, rst):
+    """JasperGold on the fixed jg.tcl, with `tools.jasper_args` (a switch the host's OS needs). A run that ends on
+    a licence not available is started again every `--licence-poll` s until `--licence-wait` s have passed; then
+    formal is a broken tool (no licence), never a pass. A lock of a killed run (`jgproject`) is removed first."""
+    import time
+    jargs = str((pr.cfg.get("tools") or {}).get("jasper_args", "")).split()
+    exe = None if a.dry_run else pr.tool("jasper", "jg")
+    t0 = time.monotonic()
+    while True:
+        shutil.rmtree(pkg / "jgproject", ignore_errors=True)
+        (pkg / "results").mkdir(exist_ok=True)
+        (pkg / "results" / "jg.csv").unlink(missing_ok=True)
+        rc = C.run([exe or "jg"] + jargs + ["-batch", "-tcl", str(tcl / "jg.tcl")], cwd=pkg, log=pkg / "jg.log", dry=a.dry_run,
+                   env={"JG_FILES": str(fl), "JG_TOP": pr.module, "JG_CLOCKS": clocks, "JG_RESET": rst, "JG_TIME": str(a.time_limit)},
+                   timeout=a.timeout)
+        if rc is None:
+            return None
+        log = (pkg / "jg.log").read_text(errors="replace") if (pkg / "jg.log").exists() else ""
+        no_lic = not (pkg / "results" / "jg.csv").is_file() and LICENCE_RE.search(log)
+        if not no_lic:
+            break
+        waited = time.monotonic() - t0
+        if waited + a.licence_poll > a.licence_wait:
+            raise C.Broken(f"no JasperGold licence within {a.licence_wait} s (checks/impl/jg.log: {no_lic.group(0)[:120]})")
+        print(f"JasperGold: no licence ({no_lic.group(0)[:80]}); again in {a.licence_poll} s, {int(waited)} of {a.licence_wait} s waited")
+        time.sleep(a.licence_poll)
+    if rc == 124:
+        raise C.Broken(f"JasperGold did not finish in {a.timeout} s (checks/impl/jg.log)")
+    return rc
 
 
 # ---------------------------------------------------------------- §4.3 negative control
@@ -876,7 +1015,7 @@ def cmd_report(pr, a):
     out += ["", "## Resources and timing against the budgets", "",
             "| Figure | Synthesis | Routed | Budget or µarch |", "|---|---|---|---|"]
     for k in ("lut", "ff", "dsp", "bram"):
-        b = plm.budget_value(spec, k.upper())
+        b = C.budget_limit(spec, pr.mcfg.get("provisional") or {}, k.upper())
         out.append(f"| {k.upper()} | {syn.get(k, '-')} | {rt.get(k, '-')} | {b if b is not None else ('µarch ' + str(ua.get('resources', {}).get(k)) if k == 'dsp' else '-')} |")
     out.append(f"| WNS at {FACTOR} x target (ns) | {syn.get('wns_ns', '-')} | {rt.get('wns_ns', '-')} | ≥ 0 after synthesis |")
     out.append(f"| WNS at the target, measurement (ns) | - | {fig.get('wns_at_target_ns', '-')} | {fig.get('wns_at_target_basis', '')} |")
@@ -913,6 +1052,8 @@ def main():
     ap.add_argument("--count", type=int, default=40)
     ap.add_argument("--timeout", type=int, default=1800)
     ap.add_argument("--time-limit", type=int, default=600, dest="time_limit")
+    ap.add_argument("--licence-wait", type=int, default=3600, dest="licence_wait", help="bound of the wait for a JasperGold licence, s")
+    ap.add_argument("--licence-poll", type=int, default=120, dest="licence_poll", help="interval of the licence retries, s")
     ap.add_argument("--records", nargs="*")
     a = ap.parse_args()
 

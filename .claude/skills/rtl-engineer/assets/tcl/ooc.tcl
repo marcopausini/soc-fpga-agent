@@ -34,7 +34,7 @@ proc report_stage {stage out stall} {
   report_clock_interaction -file [file join $out clock_interaction_$stage.rpt]
   set fh [open [file join $out paths_$stage.csv] w]
   puts $fh "slack_ns,logic_levels,startpoint,endpoint"
-  foreach p [get_timing_paths -setup -max_paths 2000 -nworst 1 -unique_pins] {
+  foreach p [get_timing_paths -setup -max_paths 100000 -nworst 1 -unique_pins] {
     puts $fh [format "%s,%s,%s,%s" [get_property SLACK $p] [get_property LOGIC_LEVELS $p] \
       [get_property STARTPOINT_PIN $p] [get_property ENDPOINT_PIN $p]]
   }

@@ -3,10 +3,11 @@
 human interventions from the session transcript, beside the figures of the module's check results.
 
 Usage: python3 run_record.py <transcript.jsonl|auto> --activity <plm-1..rtl-3> [--project P --module M]
-                             [--budget] [--out <run folder>/record.yaml]
-`auto`: the newest transcript of the working directory under ~/.claude/projects/.
-Human interventions: each message of a person to the run after its start prompt (tool results and
-system reminders are not); gate approvals are counted apart by the caller.
+                             [--session <id>] [--approvals N] [--budget] [--out <run folder>/record.yaml]
+`auto`: the transcript of `--session` (or of $CLAUDE_SESSION_ID), else the newest of the working directory under
+~/.claude/projects/. The tokens of the session's subagents (`<session>/subagents/*.jsonl`) are added and shown apart.
+Human interventions: each message of a person to the run after its start prompt (tool results, system reminders,
+background-task notifications and local commands are not); gate approvals given in the run are `--approvals`, apart.
 --budget prints the use against the activity's budget (exit 3 when a measure is above it).
 """
 import argparse
@@ -21,16 +22,19 @@ import yaml
 BUDGETS = {  # estimates (EPC.R5): tokens with cache reads, assistant turns, wall-clock minutes
     "plm-1": {"tokens": 8_000_000, "turns": 120, "minutes": 60},
     "plm-2": {"tokens": 16_000_000, "turns": 220, "minutes": 120},
-    "plm-3": {"tokens": 12_000_000, "turns": 180, "minutes": 120},
+    "plm-3": {"tokens": 16_000_000, "turns": 180, "minutes": 120},  # RUN-068: 13.3 M for a full PLM 3
     "rtl-1": {"tokens": 20_000_000, "turns": 300, "minutes": 180},
     "rtl-2": {"tokens": 12_000_000, "turns": 160, "minutes": 150},
     "rtl-3": {"tokens": 10_000_000, "turns": 160, "minutes": 120},
 }
 
 
-def auto_transcript(cwd):
+def auto_transcript(cwd, session=None):
     mangled = str(Path(cwd).resolve()).replace("/", "-").replace(".", "-").replace("_", "-")
     d = Path.home() / ".claude" / "projects" / mangled
+    session = session or os.environ.get("CLAUDE_SESSION_ID")
+    if session and (d / f"{session}.jsonl").is_file():
+        return d / f"{session}.jsonl"
     files = sorted(d.glob("*.jsonl"), key=lambda p: p.stat().st_mtime) if d.is_dir() else []
     if not files:
         raise SystemExit(f"no transcript under {d}")
@@ -68,7 +72,7 @@ def usage(path):
                                                and not any(isinstance(x, dict) and x.get("type") == "tool_result" for x in c))
             if is_person:
                 text = c if isinstance(c, str) else " ".join(x.get("text", "") for x in c if isinstance(x, dict))
-                if text.lstrip().startswith("<system-reminder>") or text.lstrip().startswith("<command-"):
+                if text.lstrip().startswith(("<system-reminder>", "<command-", "<task-notification>", "<local-command", "<bash-")):
                     continue
                 if first_user:
                     first_user = False
@@ -112,10 +116,22 @@ def main():
     ap.add_argument("--module")
     ap.add_argument("--budget", action="store_true")
     ap.add_argument("--out")
+    ap.add_argument("--session")
+    ap.add_argument("--approvals", type=int, default=0)
     a = ap.parse_args()
-    t = auto_transcript(os.getcwd()) if a.transcript == "auto" else Path(a.transcript)
+    t = auto_transcript(os.getcwd(), a.session) if a.transcript == "auto" else Path(a.transcript)
     u = usage(t)
-    rec = {"activity": a.activity, "transcript": t.name, **u, "budget": BUDGETS[a.activity]}
+    subs = sorted((t.parent / t.stem / "subagents").glob("*.jsonl")) if (t.parent / t.stem / "subagents").is_dir() else []
+    sub = {"input": 0, "output": 0, "cache_creation": 0, "cache_read": 0}
+    for s in subs:
+        for k, v in usage(s)["tokens"].items():
+            if k in sub:
+                sub[k] += v
+    sub_total = sum(sub.values())
+    u["tokens"]["subagents_with_cache_reads"] = sub_total
+    u["tokens"]["total_with_cache_reads"] += sub_total
+    rec = {"activity": a.activity, "transcript": t.name, **u, "subagent_transcripts": len(subs),
+           "gate_approvals": a.approvals, "budget": BUDGETS[a.activity]}
     if a.project and a.module:
         rec["results"] = figures(a.project, a.module)
     if a.budget:

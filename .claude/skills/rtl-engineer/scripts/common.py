@@ -1,7 +1,8 @@
 """Shared helpers of the rtl-engineer scripts: project configuration, module specification, work-product
 paths, width expressions, verdicts and the check log.
 
-Exit status of every check: 0 pass, 2 fail, 1 broken tool or error, 3 stopped by a loop limit.
+Exit status of every check: 0 pass, 2 fail, 1 broken tool or error, 3 stopped by a loop limit, 4 stopped on an
+open issue the activity may not start on (an open µarch issue without a ruling).
 No project, vendor or company content here: the project names its paths in `pl/config.yaml`.
 """
 import datetime as dt
@@ -18,12 +19,16 @@ import yaml
 
 SKILL = Path(__file__).resolve().parents[1]
 ASSETS = SKILL / "assets"
-PASS, FAIL, BROKEN, STOPPED = 0, 2, 1, 3
+PASS, FAIL, BROKEN, STOPPED, OPEN_ISSUE = 0, 2, 1, 3, 4
 ISSUE_RE = re.compile(r"^ISS-\d+$")
 
 
 class Broken(Exception):
     """A tool, licence or input out of reach: reported as a broken tool (exit 1), never as a pass."""
+
+
+class OpenIssue(Exception):
+    """An open issue the activity may not start on: a stop of the procedure (exit 4), not a broken tool."""
 
 
 def load_yaml(path):
@@ -122,16 +127,28 @@ class Project:
 
     # ---- tools
     def tool(self, name, exe=None):
-        """Path of a tool named in `tools:`; an install root gives `<root>/bin/<exe>` or `<root>/tools/bin/<exe>`."""
+        """Path of a tool named in `tools:`; an install root gives `<root>/bin/<exe>` or `<root>/tools/bin/<exe>`; a
+        root that holds dated releases (`<root>/<name>_<date>/bin/<exe>`) gives the newest one (name it in the
+        configuration to pin another)."""
         t = (self.cfg.get("tools") or {}).get(name)
         if not t:
             raise Broken(f"tool {name} not named in pl/config.yaml tools")
         p = Path(os.path.expandvars(str(t)))
         if p.is_dir():
-            for sub in ("bin", "tools/bin"):
-                cand = p / sub / (exe or name)
-                if cand.exists():
-                    return str(cand)
+            def under(root):
+                for sub in ("bin", "tools/bin"):
+                    cand = root / sub / (exe or name)
+                    if cand.exists():
+                        return str(cand)
+                return None
+            found = under(p)
+            if found:
+                return found
+            releases = sorted((d for d in p.iterdir() if d.is_dir() and under(d)), key=lambda d: d.name)
+            if releases:
+                found = under(releases[-1])
+                print(f"tool {name}: release {releases[-1].name} of {p} (newest of {len(releases)})")
+                return found
             raise Broken(f"tool {name}: no {exe or name} under {p}")
         found = shutil.which(str(t))
         if not found:
@@ -142,6 +159,7 @@ class Project:
         """A command template of the configuration with {module}, {project}, {pl} and the given fields."""
         base = {"module": self.module, "project": str(self.root), "pl": str(self.dir)}
         base.update({k: str(v) for k, v in kw.items()})
+        base["tools"] = {k: os.path.expandvars(str(v)) for k, v in (self.cfg.get("tools") or {}).items()}
         try:
             return template.format(**base)
         except (KeyError, IndexError) as ex:
@@ -177,6 +195,18 @@ def width(expr, params):
 def sv_width(expr):
     """The SystemVerilog form of a width expression."""
     return str(expr).replace(" x ", "*").replace("×", "*")
+
+
+def budget_limit(spec, prov, bid):
+    """The limit of budget `bid` (DSP, LUT, FF, BRAM, LATENCY): the specification's number, else the provisional
+    value the project authority ruled (`modules.<m>.provisional`); None when neither gives one."""
+    for b in spec.get("budgets") or []:
+        if str(b.get("id", "")).upper() == bid and isinstance(b.get("value"), (int, float)) and not isinstance(b.get("value"), bool):
+            return b["value"]
+    for k, d in (prov or {}).items():
+        if k.upper() == bid and isinstance(d, dict) and isinstance(d.get("value"), (int, float)):
+            return d["value"]
+    return None
 
 
 def spec_keys(md, prefix=None):
@@ -304,7 +334,7 @@ def write_result(project, check, verdict, failures, extra=None):
     print(f"{check}: {verdict}" + (f" ({len(failures)} failures)" if failures else "") + (f" ({len(held)} held by issues)" if held else ""))
     for f in failures[:30]:
         print(f"  - {f}")
-    return {"pass": PASS, "partial": PASS, "fail": FAIL, "broken": BROKEN, "stopped": STOPPED}[verdict]
+    return {"pass": PASS, "partial": PASS, "fail": FAIL, "broken": BROKEN, "stopped": STOPPED, "open_issue": OPEN_ISSUE}[verdict]
 
 
 def log_line(project, activity, verdicts, failures):
@@ -336,6 +366,7 @@ def run(cmd, cwd=None, log=None, env=None, dry=False, timeout=None):
     if dry:
         return None
     e = dict(os.environ)
+    e.setdefault("PYTHONDONTWRITEBYTECODE", "1")  # no __pycache__ in a pinned reference model's path
     e.update(env or {})
     with (open(log, "w") if log else open(os.devnull, "w")) as fh:
         try:
@@ -352,6 +383,9 @@ def main_guard(fn):
     """Run a command function; a Broken becomes exit 1 with its reason."""
     try:
         sys.exit(fn())
+    except OpenIssue as ex:
+        print(f"stopped: {ex}", file=sys.stderr)
+        sys.exit(OPEN_ISSUE)
     except Broken as ex:
         print(f"broken tool: {ex}", file=sys.stderr)
         sys.exit(BROKEN)

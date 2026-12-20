@@ -13,7 +13,7 @@ hooks:
 
 The specs `../soc-fpga-engineering/pl-micro-architecture-design/process.md` (`PLM`) and `../soc-fpga-engineering/rtl-coding/process.md` (`RTL`) say what each activity must achieve and when it is done; this skill says how. Where they differ, the spec wins: follow it, record the difference in the run log under "Skill gaps".
 
-`<skill>` is this skill's folder; `<project>` the project repository; `<m>` the module. Scripts: `python3 <skill>/scripts/<script> <project> <m> <command>`; exit 0 pass, 2 fail, 1 broken tool or error, 3 stopped by a loop limit; `--dry-run` prints the commands and runs no tool.
+`<skill>` is this skill's folder; `<project>` the project repository; `<m>` the module. Scripts: `python3 <skill>/scripts/<script> <project> <m> <command>`; exit 0 pass, 2 fail, 1 broken tool or error, 3 stopped by a loop limit, 4 stopped on an open issue the activity may not start on (report and stop, not a broken tool); `--dry-run` prints the commands and runs no tool.
 
 ## Activities
 
@@ -42,9 +42,10 @@ Work products of `PLM` and `RTL` live in `<project>/pl/<m>/`, never in the modul
 | `pl/<m>/tb/` | Unit testbench | `PLM` 3 |
 | `pl/<m>/freeze.yaml` | Freeze list | `PLM` 2 gate, `PLM` 3 |
 | `pl/<m>/gen/` | Generated package `<m>_pkg.sv` | `PLM` 3 (`rtl.py gen`) |
-| `pl/<m>/rtl/` | RTL, `waivers.yaml`, `check_waivers.tcl` | `RTL` 1 |
+| `pl/<m>/gen/regs/` | Register block from the company register generator (`modules.<m>.regs`), never edited | `RTL` 1 (`rtl.py gen`) |
+| `pl/<m>/rtl/` | RTL, `waivers.yaml` (lint, methodology and CDC check waivers; no Tcl) | `RTL` 1 |
 | `pl/<m>/held.yaml` | Check failures held by an open issue: `held: [{check, match, issue}]`; a held failure does not fail its check and is listed in the result | any activity, when it raises the issue |
-| `pl/<m>/ruled.yaml` | Open µarch issues whose provisional answer the project authority ruled: `ruled: [{issue, basis}]`, the basis citing the ruling; `rtl.py` does not stop on them and names them in the result | the run that cites the ruling |
+| `pl/<m>/ruled.yaml` | Open µarch issues whose provisional answer the project authority ruled: `ruled: [{issue, basis}]`, the basis citing the ruling; `rtl.py` does not stop on them and names them in the result | the run that cites the ruling; each `RTL` run's Prepare carries in every ruling of an earlier gate answer of the module |
 | `pl/<m>/checks/` | Result of every check (`<check>.json`), check log, tool logs | every activity |
 | `pl/<m>/reports/` | Convention reading, completion report | `RTL` 3 |
 
@@ -52,11 +53,11 @@ Schemas: `<skill>/assets/schemas/`. Fixed Tcl: `<skill>/assets/tcl/` (no agent w
 
 ## Every activity
 
-1. **Prepare.** `git pull` the project. Read the spec section of the activity and its procedure. Check the input: the earlier activity's result file says `pass`, the gate is approved where there is one, the freeze list passes (`freeze.py <project> <m> check`). Otherwise stop and report. Mark the activity: `python3 <skill>/scripts/guard.py start <project> <m> <activity>` (`plm-1` … `rtl-3`); the guard keeps `PLM` 3 from every RTL file and the `RTL` activities from writing frozen files or the testbench.
+1. **Prepare.** `git pull` the project. Read the spec section of the activity and its procedure. Check the input: the earlier activity's result file says `pass`, the gate is approved where there is one, the freeze list passes (`freeze.py <project> <m> check`; before `PLM` 3, which makes the first freeze, `check --allow-empty`). Otherwise stop and report. Mark the activity: `python3 <skill>/scripts/guard.py start <project> <m> <activity>` (`plm-1` … `rtl-3`; `plm-1` before `pl/config.yaml` exists); the guard keeps `PLM` 3 from every RTL file, searches over a folder holding them included, and the `RTL` activities from writing frozen files, the testbench or `checks/`. The guard is a hook: it runs when the skill is invoked through the Skill tool, or in every session started after `guard.py install <project>` (`PLM` 1 runs it). In `PLM` 3, probe it: a Read of `pl/<m>/rtl/` must be denied; if it is not, stop (broken tool).
 2. **Work** as the procedure says. Every check is a script's exit status: the agent writes and fixes, never judges a check. A tool out of reach (missing, licence, crash) is a broken tool: record it, never count it as a pass (trial §6, RTL D-16).
-3. **Ask nothing, guess nothing.** What the inputs leave open becomes an issue on the project's issues list, with kind and owner (`soc-fpga-terms`; the kinds and default owners of the project's `issues.owners`): `python3 <skill>/scripts/issue.py <project> <m> --id ISS-<n> --kind <kind> --raised-by "<run>, <activity>" --text "<question; proposed answer, marked provisional>"`; numbers from the run's range. After the freeze of `pl/config.yaml` (PLM 3) the range is given with `issue.py --range <a>-<b>`, never by editing the configuration. A check failure the run cannot fix and an issue holds goes in `pl/<m>/held.yaml` with the text it matches; never hold a failure without an open issue. A ruling of the project authority in the knowledge base (`knowledge-base` skill) or in the run's prompt counts as an answer: cite it.
-4. **Budget.** Per activity: tokens counted with cache reads, turns, wall-clock (`run_record.py` `BUDGETS`, estimates). Check at each step: `python3 <skill>/scripts/run_record.py auto --activity <a> --budget`. At the budget, stop: report what is complete and what is left (stop report in the run log); the next run resumes from the log.
-5. **Record.** Run log at each step (form below); at the end the run record: `python3 <skill>/scripts/run_record.py auto --activity <a> --project <project> --module <m> --out <run folder>/record.yaml` (D-13: tokens with cache reads, wall-clock, human interventions, the figures of the checks).
+3. **Ask nothing, guess nothing.** What the inputs leave open becomes an issue on the project's issues list, with kind and owner (`soc-fpga-terms`; the kinds and default owners of the project's `issues.owners`): `python3 <skill>/scripts/issue.py <project> <m> --id ISS-<n> --kind <kind> [--owner <role>] --raised-by "<run>, <activity>" --text "<question; proposed answer, marked provisional>"`; numbers from the run's range. Where `issues.owners` maps role to holder, the kind's default owner comes from `issues.kinds` of `pl/config.yaml`, or is given with `--owner`. After the freeze of `pl/config.yaml` (PLM 3) the range is given with `issue.py --range <a>-<b>`, never by editing the configuration. A check failure the run cannot fix and an issue holds goes in `pl/<m>/held.yaml` with the text it matches; never hold a failure without an open issue. A ruling of the project authority in the knowledge base (`knowledge-base` skill) or in the run's prompt counts as an answer: cite it.
+4. **Budget.** Per activity: tokens counted with cache reads, subagents' included, turns, wall-clock (`run_record.py` `BUDGETS`, estimates). Check at each step: `python3 <skill>/scripts/run_record.py auto --activity <a> --budget`. At the budget, stop: report what is complete and what is left (stop report in the run log); the next run resumes from the log.
+5. **Record.** Run log at each step (form below); at the end the run record: `python3 <skill>/scripts/run_record.py auto --activity <a> --project <project> --module <m> [--session <id>] [--approvals <n>] --out <run folder>/record.yaml` (D-13: tokens with cache reads, subagents' apart, wall-clock, human interventions, gate approvals apart, the figures of the checks).
 6. **End.** Remove the marker (`guard.py stop <project>`). Commit the products on the project's run branch, the run log in the workdesk. Write the result: each exit criterion held or not, the issues raised, the next activity's start prompt.
 
 Headless: the run never waits. A gate or a release question is written (gate page, decisions with options and a recommendation, the evidence) and the run ends there; the answer comes in a later run or session and is recorded verbatim in the log. In an unattended chain whose rules say so, the next run goes on as if the recommendation were taken: it marks every product that depends on it provisional, and a freeze made on it says so (`--by "provisional: <gate> recommendation of <run>, not approved"`).
@@ -97,8 +98,8 @@ Use the rtl-engineer skill: <PLM|RTL> activity <n>, <name>, module <m>. Project:
 | `plm.py … uarch` | `PLM` §5.2: schema, arithmetic, trace, document, properties, budgets, open cases |
 | `plm.py … tb` | `PLM` §6: compile against the stub, not vacuous, trace |
 | `freeze.py … add/check/list` | Freeze list |
-| `rtl.py … gen` | Generated package, constraints, testbench configuration (RTL §1) |
+| `rtl.py … gen` | Generated package, register block (company generator), constraints, testbench configuration (RTL §1) |
 | `rtl.py … check` | `RTL` §4.1 with the loop limit |
 | `rtl.py … impl` | `RTL` §4.2 with the round limit |
 | `rtl.py … variants`, `mutants`, `report` | `RTL` §4.3, §5 |
-| `issue.py`, `run_record.py`, `guard.py` | Issues, run record and budget, activity marker and guard |
+| `issue.py`, `run_record.py`, `guard.py` | Issues, run record and budget, activity marker and guard (`install` puts the hook in the project's settings) |

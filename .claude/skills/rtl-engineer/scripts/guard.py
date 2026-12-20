@@ -3,6 +3,10 @@
 
   python3 guard.py start <project> <module> <activity>   write <project>/.rtl-engineer/activity.json
   python3 guard.py stop <project>                         remove it (and the copy in the starting directory)
+  python3 guard.py install <project>                      add the hook to <project>/.claude/settings.local.json, so that it
+                                                          runs in every later session there, the skill invoked or not (the
+                                                          frontmatter hook runs only when the skill is invoked through the
+                                                          Skill tool, and a session reads its hooks when it starts)
   python3 guard.py hook                                   PreToolUse hook (JSON on stdin); the hook command in the skill's
                                                           frontmatter finds .rtl-engineer/guard from the working directory
                                                           upwards and runs it; with no marker it allows everything (the skill
@@ -10,8 +14,10 @@
 
 While the marker says activity `plm-3` (unit testbench), every tool call that names a path under
 pl/<module>/rtl/ or under a path of the module's `deny` list in pl/config.yaml is denied: the testbench
-session is kept from every RTL file. While it says `rtl-1`, `rtl-2` or `rtl-3`, a write to a frozen file
-(freeze list) or to the testbench is denied: the session writing the RTL does not write its evidence.
+session is kept from every RTL file, also a search (Grep, Glob, a recursive grep, find or ls in Bash) over a
+folder that holds them, such as pl/ or the project root. While it says `rtl-1`, `rtl-2` or `rtl-3`, a write to a
+frozen file (freeze list), to the testbench or to pl/<module>/checks/ is denied: the session writing the RTL does
+not write its evidence (the check scripts write checks/; a read-only copy of a frozen file is allowed).
 No marker: the hook allows everything. The marker is found from the session's working directory upwards.
 """
 import json
@@ -21,6 +27,9 @@ import sys
 from pathlib import Path
 
 WRITE_TOOLS = {"Edit", "Write", "MultiEdit", "NotebookEdit"}
+HOOK_CMD = ("sh -c 'd=$PWD; while [ \"$d\" != / ]; do g=\"$d/.rtl-engineer/guard\"; if [ -x \"$g\" ]; then exec \"$g\"; fi; "
+            "d=$(dirname \"$d\"); done; exit 0'")
+SEARCH_RE = re.compile(r"\b(grep|egrep|fgrep|rg|ag)\b[^|;&]*\s-\w*[rR]\w*\b|\b(rg|ag|find|tree)\b|\bls\b[^|;&]*\s-\w*R")
 
 
 def find_marker(start):
@@ -56,6 +65,26 @@ def denied(root, marker, tool, inp):
             for d in deny + rel:
                 if d and d in t:
                     return f"PLM activity 3 is kept from every RTL file (D-14): {d}"
+        rtl_abs = str((Path(root) / "pl" / module / "rtl").resolve())
+        if tool in ("Grep", "Glob"):
+            base = inp.get("path") or marker.get("cwd") or os.getcwd()
+            b = str(Path(base).resolve() if os.path.isabs(base) else (Path(marker.get("cwd") or os.getcwd()) / base).resolve())
+            if rtl_abs.startswith(b.rstrip(os.sep) + os.sep):
+                return f"PLM activity 3 is kept from every RTL file (D-14): a search over {b} reaches pl/{module}/rtl; search the testbench's folders only"
+        if tool == "Bash" and SEARCH_RE.search(inp.get("command", "")):
+            cmd = inp.get("command", "")
+            cwd = Path(marker.get("cwd") or os.getcwd()).resolve()
+            words = [w.strip("'\"") for w in re.split(r"[\s|;&]+", cmd) if w and not w.startswith("-")]
+            for w in words + ["."]:
+                if w != "." and "/" not in w and not (cwd / w).is_dir():
+                    continue
+                p = Path(w) if os.path.isabs(w) else cwd / w
+                try:
+                    pp = str(p.resolve())
+                except OSError:
+                    continue
+                if (w == "." or p.is_dir()) and rtl_abs.startswith(pp.rstrip(os.sep) + os.sep):
+                    return f"PLM activity 3 is kept from every RTL file (D-14): a recursive search over {pp} reaches pl/{module}/rtl"
     if act in ("rtl-1", "rtl-2", "rtl-3") and tool in WRITE_TOOLS:
         frozen = set(marker.get("frozen", []))
         tb = marker.get("tb_dir")
@@ -66,11 +95,15 @@ def denied(root, marker, tool, inp):
                     return f"{f} is frozen (freeze list); a change returns to its activity"
             if tb and tp.startswith(str((Path(root) / tb).resolve()) + os.sep):
                 return "the testbench is frozen evidence; only PLM activity 3 changes it"
+            if tp and tp.startswith(str((Path(root) / "pl" / module / "checks").resolve()) + os.sep):
+                return "pl/<m>/checks/ holds the check scripts' results; only the scripts write it"
     if act in ("rtl-1", "rtl-2", "rtl-3") and tool == "Bash":
         cmd = inp.get("command", "")
-        for f in marker.get("frozen", []):
-            if re.search(rf"(>|\btee\b|\bsed\s+-i|\bmv\b|\bcp\b|\brm\b)[^|;&]*{re.escape(f)}", cmd):
-                return f"{f} is frozen (freeze list)"
+        for f in marker.get("frozen", []) + [f"pl/{module}/checks/"]:
+            # a write names the file as its target: after >, tee, sed -i, mv, rm, touch, or as the last word of cp
+            if re.search(rf"(>\s*|\btee\b(\s+-a)?\s+|\bsed\s+-i\S*\s+[^|;&]*?|\bmv\b[^|;&]*?|\brm\b[^|;&]*?|\btouch\b[^|;&]*?)\S*{re.escape(f)}", cmd) \
+                    or re.search(rf"\bcp\b[^|;&]*\s\S*{re.escape(f)}\S*\s*($|[|;&])", cmd):
+                return f"{f}: frozen or a check result; the RTL session does not write it"
     return None
 
 
@@ -82,6 +115,7 @@ def hook():
     root, marker = find_marker(ev.get("cwd") or os.getcwd())
     if not marker:
         return 0
+    marker = dict(marker, cwd=ev.get("cwd") or marker.get("cwd") or os.getcwd())
     why = denied(marker.get("root") or root, marker, ev.get("tool_name", ""), ev.get("tool_input") or {})
     if why:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
@@ -89,10 +123,43 @@ def hook():
     return 0
 
 
+def install(project):
+    p = Path(project).resolve() / ".claude" / "settings.local.json"
+    p.parent.mkdir(exist_ok=True)
+    s = json.loads(p.read_text()) if p.is_file() else {}
+    pre = s.setdefault("hooks", {}).setdefault("PreToolUse", [])
+    if not any(h.get("command") == HOOK_CMD for e in pre for h in e.get("hooks", [])):
+        pre.append({"matcher": "Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob|Bash", "hooks": [{"type": "command", "command": HOOK_CMD}]})
+    p.write_text(json.dumps(s, indent=2) + "\n")
+    print(f"guard hook in {p}: active in sessions started after now")
+    return 0
+
+
+def installed(root):
+    for n in ("settings.local.json", "settings.json"):
+        p = Path(root) / ".claude" / n
+        if p.is_file() and HOOK_CMD in p.read_text().replace('\\"', '"'):
+            return True
+    return False
+
+
 def start(project, module, activity):
     sys.path.insert(0, str(Path(__file__).parent))
     import common as C
-    pr = C.Project(project, module)
+    try:
+        pr = C.Project(project, module)
+    except C.Broken:
+        if activity != "plm-1":
+            raise
+        # PLM 1 writes pl/config.yaml in its step 1: the marker is set before it, with nothing frozen yet
+        pr = None
+    if pr is None:
+        root = Path(project).resolve()
+        m = {"activity": activity, "module": module, "root": str(root), "also": None, "since": C.now(), "deny": [],
+             "frozen": [], "tb_dir": f"pl/{module}/tb", "cwd": os.getcwd()}
+        write_marker(root, None, m)
+        print(f"activity {activity} of {module} marked (no pl/config.yaml yet); guard active")
+        return 0
     frozen = []
     fz = pr.wp("freeze.yaml")
     if fz.is_file():
@@ -101,25 +168,33 @@ def start(project, module, activity):
     outside = cwd != pr.root and pr.root not in cwd.parents
     m = {"activity": activity, "module": module, "root": str(pr.root), "also": str(cwd) if outside else None,
          "since": C.now(), "deny": pr.mcfg.get("deny", []),
-         "frozen": frozen, "tb_dir": pr.mcfg.get("tb_dir", f"pl/{module}/tb")}
-    for base in [pr.root] + ([cwd] if outside else []):
+         "frozen": frozen, "tb_dir": pr.mcfg.get("tb_dir", f"pl/{module}/tb"), "cwd": str(cwd)}
+    write_marker(pr.root, cwd if outside else None, m)
+    print(f"activity {activity} of {module} marked; guard active"
+          + ("" if installed(pr.root) else "; hook not in the project's settings: it runs only if the skill was invoked "
+             "through the Skill tool (probe it, plm-3: a Read of pl/<m>/rtl/ must be denied)"))
+    return 0
+
+
+def write_marker(root, also, m):
+    for base in [root] + ([also] if also else []):
         d = base / ".rtl-engineer"
         d.mkdir(exist_ok=True)
         (d / "activity.json").write_text(json.dumps(m, indent=1) + "\n")
         g = d / "guard"
         g.write_text(f'#!/bin/sh\nexec python3 "{Path(__file__).resolve()}" hook\n')
         g.chmod(0o755)
-    gi = pr.root / ".git" / "info" / "exclude"
+    gi = Path(root) / ".git" / "info" / "exclude"
     if gi.parent.is_dir() and ".rtl-engineer/" not in (gi.read_text() if gi.exists() else ""):
         with gi.open("a") as fh:
             fh.write("\n.rtl-engineer/\n")
-    print(f"activity {activity} of {module} marked; guard active")
-    return 0
 
 
 def main():
     if len(sys.argv) >= 2 and sys.argv[1] == "hook":
         sys.exit(hook())
+    if len(sys.argv) == 3 and sys.argv[1] == "install":
+        sys.exit(install(sys.argv[2]))
     if len(sys.argv) == 5 and sys.argv[1] == "start":
         sys.exit(start(*sys.argv[2:5]))
     if len(sys.argv) == 3 and sys.argv[1] == "stop":

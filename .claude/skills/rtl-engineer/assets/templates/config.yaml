@@ -5,13 +5,17 @@ issues:
   file: <issues list, e.g. syr/issues.md>
   owners_from: <YAML with issues.owners, e.g. syr/config.yaml>
   range: <first>-<last>          # the run's issue numbers
+  kinds: {}                      # kind: default owner role, where owners_from maps role -> holder
 company:
   common: {path: <checkout of the company common repository>, commit: <rev>}
   plugin: {path: <checkout of the company plugin repository>, commit: <rev>}
 tools:
   xcelium: <install root>
   vivado: vivado
-  jasper: <install root or jg>
+  jasper: <root of one release, or jg>
+  jasper_args: <switch the host's OS needs, or empty>
+  imc: <coverage reader of the simulator's database>
+  reg_generator: <the company register generator, at the path the plugin's reg-management skill names>
   yosys_suite: <root of the Yosys suite>
   verilator: verilator
   slang: slang
@@ -35,3 +39,4 @@ modules:
     sim: {command: <runs the testbench on {rtl} with {seed}, {extra}; writes the result file>, result: '{out}/results.json', coverage: <writes {out}/coverage.json or a report>}
     tb_compile: <compiles the testbench against {rtl}>
     cdc: {script: <path in the common checkout>, waivers: <path in the common checkout>}
+    regs: {generate: '<{tools[reg_generator]} … {regs} … {out}>', files: ['*.sv']}

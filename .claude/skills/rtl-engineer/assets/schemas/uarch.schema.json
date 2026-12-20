@@ -1,6 +1,6 @@
 {
  "$schema": "https://json-schema.org/draft/2020-12/schema",
- "title": "Micro-architecture records (pl/<module>/uarch/uarch.yaml), PLM \u00a75.1",
+ "title": "Micro-architecture records (pl/<module>/uarch/uarch.yaml), PLM §5.1",
  "type": "object",
  "required": [
   "format",
@@ -70,7 +70,8 @@
        "inferred",
        "shared_block",
        "vendor_primitive",
-       "vendor_ip"
+       "vendor_ip",
+       "generated"
       ]
      },
      "block": {
@@ -108,11 +109,26 @@
      },
      "levels": {
       "type": "integer",
-      "minimum": 1
+      "minimum": 0
      },
      "reason": {
       "type": "string",
       "minLength": 3
+     },
+     "dsp": {
+      "type": "array",
+      "items": {
+       "enum": [
+        "AREG",
+        "BREG",
+        "ADREG",
+        "DREG",
+        "CREG",
+        "MREG",
+        "PREG"
+       ]
+      },
+      "description": "DSP48E2 registers of this stage, for registers absorbed into a DSP whose cell is not named after them (structure check)"
      }
     },
     "additionalProperties": false
@@ -563,6 +579,14 @@
    "items": {
     "type": "string"
    }
+  },
+  "check_only": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string",
+    "minLength": 3
+   },
+   "description": "parameters whose values in `parameters` are check values only (not RTL parameters), each with its reason"
   }
  },
  "additionalProperties": false

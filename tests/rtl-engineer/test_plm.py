@@ -13,7 +13,7 @@ def test_readiness_passes(proj):
     rc, out = run("plm.py", proj, M, "readiness")
     assert rc == 0, out
     r = result(proj, "readiness")
-    assert r["checks"] == {"specification": "pass", "reference_model": "pass", "agreement": "pass", "control_rows": "pass"}
+    assert r["checks"] == {"specification": "pass", "reference_model": "pass", "agreement": "pass", "control_rows": "pass", "configuration": "pass"}
     assert (proj / "pl" / M / "readiness.md").is_file()
     assert "plm-1" in (proj / "pl" / M / "checks" / "check-log.md").read_text()
 
