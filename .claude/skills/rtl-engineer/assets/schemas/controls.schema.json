@@ -1,0 +1,79 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Control rows of a module (pl/<module>/controls.yaml), written by PLM activity 1",
+ "type": "object",
+ "required": [
+  "format",
+  "module",
+  "rows"
+ ],
+ "properties": {
+  "format": {
+   "const": "controls/1"
+  },
+  "module": {
+   "type": "string"
+  },
+  "source": {
+   "type": "string"
+  },
+  "rows": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "requirement",
+     "condition",
+     "response",
+     "cycle_bound",
+     "verification"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^C-\\d+$"
+     },
+     "requirement": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 1
+     },
+     "condition": {
+      "type": "string"
+     },
+     "response": {
+      "type": "string"
+     },
+     "cycle_bound": {
+      "oneOf": [
+       {
+        "type": "integer",
+        "minimum": 0
+       },
+       {
+        "type": "string",
+        "minLength": 1
+       }
+      ]
+     },
+     "verification": {
+      "enum": [
+       "test",
+       "formal",
+       "inspection",
+       "analysis"
+      ]
+     },
+     "issue": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ },
+ "additionalProperties": false
+}

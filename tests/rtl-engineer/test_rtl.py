@@ -1,0 +1,210 @@
+"""RTL checks of the rtl-engineer skill: §4.1 loop with its limit, §4.2 parsers and broken tools, §4.3 variants and
+mutants, §5 report; the guard, issues and run records."""
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+import yaml
+
+from rtle_support import proj  # noqa: F401  (fixture)
+import rtl as R  # noqa: E402  (on the path through rtle_support)
+from rtle_support import SCRIPTS, edit_yaml, result, run
+
+M = "qgain"
+
+
+def ready(proj):
+    for cmd in ("readiness", "stub", "doc"):
+        assert run("plm.py", proj, M, cmd)[0] == 0
+    assert run("rtl.py", proj, M, "gen")[0] == 0
+    files = ["pl/qgain/uarch/uarch.yaml", "pl/qgain/uarch/UARCH.md", "pl/qgain/uarch/qgain_props.sv", "pl/qgain/controls.yaml",
+             "pl/qgain/tb/test_qgain.py"]
+    assert run("freeze.py", proj, M, "add", *[proj / f for f in files], "--by", "test")[0] == 0
+
+
+def test_gen(proj):
+    ready(proj)
+    pkg = (proj / "pl/qgain/rtl/gen/qgain_pkg.sv").read_text()
+    assert "localparam int LATENCY = 3;" in pkg and "N_OUT_W = W;" in pkg and "ADDR_GAIN = 'h0;" in pkg
+    xdc = (proj / "pl/qgain/checks/gen/ooc.xdc").read_text()
+    assert "create_clock -name clk -period 3.478 [get_ports clk]" in xdc
+    assert "set_clock_groups -asynchronous" in xdc
+    assert "set_input_delay -clock clk_ctl 0 [get_ports {s_axi_awaddr}]" in xdc
+    assert "set_output_delay -clock clk 0 [get_ports {m_axis_tdata}]" in xdc
+
+
+def test_check_passes(proj):
+    ready(proj)
+    rc, out = run("rtl.py", proj, M, "check", "--seed", "7")
+    assert rc == 0, out
+    r = result(proj, "rtl-check")
+    assert r["seed"] == 7 and set(r["checks"]) == {"frozen", "lint", "latch", "ports", "simulation", "coverage", "trace"}
+    assert "rtl-1" in (proj / "pl/qgain/checks/check-log.md").read_text()
+
+
+def test_check_failures(proj):
+    ready(proj)
+    rc, _ = run("rtl.py", proj, M, "check", env={"FAKE_DROP_PORT": "s_axi_rready", "FAKE_LATCH": "1", "FAKE_SIM_FAIL": "1"})
+    assert rc == 2
+    f = result(proj, "rtl-check")["failures"]
+    assert any("port s_axi_rready: missing" in x for x in f)
+    assert any("LATCH" in x for x in f)
+    assert any("simulation seed" in x for x in f) and any("sample 0" in x for x in f)
+    assert any("testpoint QG-T1: test test_gain did not pass" in x for x in f)
+
+
+def test_check_frozen_changed(proj):
+    ready(proj)
+    p = proj / "pl/qgain/controls.yaml"
+    p.write_text(p.read_text() + "# edit\n")
+    rc, _ = run("rtl.py", proj, M, "check", "--only", "frozen")
+    assert rc == 2 and any("controls.yaml: hash" in x for x in result(proj, "rtl-check")["failures"])
+
+
+def test_check_lint_waiver(proj):
+    ready(proj)
+    edit_yaml(proj / "pl/config.yaml", lambda d: d["modules"][M]["lint"].update(command="echo '%Warning-WIDTH: qgain.sv:4: width' ; true"))
+    rc, _ = run("rtl.py", proj, M, "check", "--only", "lint")
+    assert rc == 2
+    (proj / "pl/qgain/rtl/waivers.yaml").write_text(yaml.safe_dump({"waivers": [{"file": "qgain.sv", "line": 4, "rule": "WIDTH", "reason": "test"}]}))
+    rc, out = run("rtl.py", proj, M, "check", "--only", "lint")
+    assert rc == 0, out
+
+
+def test_loop_limit(proj):
+    ready(proj)
+    codes = [run("rtl.py", proj, M, "check", env={"FAKE_SIM_FAIL": "1"})[0] for _ in range(6)]
+    assert codes[:5] == [2] * 5 and codes[5] == 3
+    assert "loop limit" in result(proj, "rtl-check")["failures"][0]
+
+
+def test_impl_missing_tool_is_broken(proj):
+    ready(proj)
+    rc, out = run("rtl.py", proj, M, "impl", "--dry-run")
+    assert rc == 1 and "tool vivado not named" in out
+
+
+def write_results(d, synth_wns=0.12, levels=4, dsp=2, meth=""):
+    d.mkdir(parents=True)
+    base = {"lut": 90, "ff": 100, "dsp": dsp, "bram": 0, "latches": 0, "stall_fanout": None, "vivado": "x"}
+    (d / "summary_synth.json").write_text(json.dumps({**base, "stage": "synth", "wns_ns": synth_wns, "whs_ns": 0.02}))
+    (d / "summary_routed.json").write_text(json.dumps({**base, "stage": "routed", "wns_ns": -0.1, "whs_ns": 0.01}))
+    (d / "paths_synth.csv").write_text("slack_ns,logic_levels,startpoint,endpoint\n"
+                                       f"0.1,{levels},u/s1_x_reg[3]/C,u/s2_p_reg[5]/D\n0.3,2,in,u/s1_x_reg[0]/D\n")
+    (d / "methodology_synth.rpt").write_text(meth)
+
+
+def test_parse_impl(proj, tmp_path):
+    from common import Project
+    pr = Project(proj, M)
+    ua = pr.uarch()
+    write_results(tmp_path / "r1")
+    res, fig = R.parse_impl(pr, ua, tmp_path / "r1", [])
+    assert not any(res.values()), res
+    assert fig["logic_levels"] == {"S2": 4, "S1": 2}
+    assert fig["wns_at_target_ns"] == round(-0.1 + (4.0 - 3.478), 3)
+    write_results(tmp_path / "r2", synth_wns=-0.05, levels=7, dsp=3,
+                  meth="| TIMING-6 | Critical Warning | No common primary clock | 1 |\n| TIMING-9 | Warning | other | 2 |\n")
+    res, _ = R.parse_impl(pr, ua, tmp_path / "r2", [])
+    assert res["timing"] and "stage S2: 7 logic levels, budget 6" in res["structure"]
+    assert "DSP 3, µarch 2" in res["resources"]
+    assert len(res["methodology"]) == 1 and "TIMING-6" in res["methodology"][0]
+    res, _ = R.parse_impl(pr, ua, tmp_path / "r2", [{"file": "*", "rule": "TIMING-6", "reason": "test", "tool": "vivado"}])
+    assert not res["methodology"]
+
+
+def test_parse_formal_and_cdc(tmp_path):
+    (tmp_path / "jg.csv").write_text("property,type,status\nu.a_C_1,assert,proven\nu.c_C_1,cover,covered\nu.a_latency,assert,undetermined\nu.c_latency,cover,unreachable\n")
+    fails, rows = R.parse_jg(tmp_path / "jg.csv")
+    assert len(rows) == 4 and len(fails) == 2
+    (tmp_path / "cdc_report.rpt").write_text("Critical  CDC-1  1-bit unknown CDC circuitry  clk_ctl  clk  x/gain_q\nInfo  CDC-3  safe\n")
+    assert len(R.parse_cdc(tmp_path, [])) == 1
+    assert R.parse_cdc(tmp_path, [{"file": "*", "rule": "CDC-1", "reason": "synchronizer of the shared block", "tool": "cdc"}]) == []
+
+
+def test_variants(proj):
+    ready(proj)
+    rc, out = run("rtl.py", proj, M, "variants")
+    assert rc == 0, out
+    r = result(proj, "variants")
+    assert [v["row"] for v in r["variants"]] == ["C-1", "C-2"] and all(v["caught"] for v in r["variants"])
+    assert "force tb_top.dut.s1_v = 0;" in (proj / "pl/qgain/checks/variants/variant_C_1.sv").read_text()
+    edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d["controls"][1].update(flags=[]))
+    rc, _ = run("rtl.py", proj, M, "variants")
+    assert rc == 2 and any("C-2: no flag" in x for x in result(proj, "variants")["failures"])
+
+
+def test_mutants_and_report(proj):
+    ready(proj)
+    rc, out = run("rtl.py", proj, M, "mutants", "--count", "4", "--seed", "3")
+    assert rc == 0, out
+    r = result(proj, "mutants")
+    assert r["count"] == 4 and r["killed"] == 2 and r["kill_rate_pct"] == 50.0 and len(r["survivors"]) == 2
+    assert (proj / "pl/qgain/rtl/qgain.sv").read_text().count("&&") == 1  # the RTL itself is untouched
+    rc, out = run("rtl.py", proj, M, "report", "--records", "runs/RUN-1/record.yaml")
+    assert rc == 0, out
+    rep = (proj / "pl/qgain/reports/completion.md").read_text()
+    assert "kill rate 50.0 %" in rep and "runs/RUN-1/record.yaml" in rep
+
+
+def guard(proj, activity, tool, inp):
+    assert run("guard.py", "start", proj, M, activity)[0] == 0
+    ev = {"cwd": str(proj / "pl"), "tool_name": tool, "tool_input": inp}
+    r = subprocess.run([sys.executable, str(SCRIPTS / "guard.py"), "hook"], input=json.dumps(ev), capture_output=True, text=True)
+    return json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"] if r.stdout.strip() else "allow"
+
+
+def test_guard(proj):
+    ready(proj)
+    assert guard(proj, "plm-3", "Read", {"file_path": str(proj / "pl/qgain/rtl/qgain.sv")}) == "deny"
+    assert guard(proj, "plm-3", "Bash", {"command": "cat legacy/rtl/top.sv"}) == "deny"
+    assert guard(proj, "plm-3", "Read", {"file_path": str(proj / "pl/qgain/uarch/uarch.yaml")}) == "allow"
+    assert guard(proj, "rtl-1", "Edit", {"file_path": str(proj / "pl/qgain/uarch/uarch.yaml")}) == "deny"
+    assert guard(proj, "rtl-1", "Write", {"file_path": str(proj / "pl/qgain/tb/new_test.py")}) == "deny"
+    assert guard(proj, "rtl-1", "Bash", {"command": "sed -i s/a/b/ pl/qgain/controls.yaml"}) == "deny"
+    assert guard(proj, "rtl-1", "Write", {"file_path": str(proj / "pl/qgain/rtl/qgain.sv")}) == "allow"
+    run("guard.py", "stop", proj)
+    ev = {"cwd": str(proj), "tool_name": "Read", "tool_input": {"file_path": str(proj / "pl/qgain/rtl/qgain.sv")}}
+    r = subprocess.run([sys.executable, str(SCRIPTS / "guard.py"), "hook"], input=json.dumps(ev), capture_output=True, text=True)
+    assert r.stdout.strip() == ""
+
+
+def test_issue(proj):
+    args = [proj, M, "--kind", "finding", "--raised-by", "RUN-1, PLM 1", "--text", "Is the bound 3 cycles?"]
+    rc, out = run("issue.py", *args, "--id", "ISS-12")
+    assert rc == 0, out
+    last = (proj / "syr/issues.md").read_text().strip().splitlines()[-1]
+    assert last == "| ISS-12 | Is the bound 3 cycles? | RUN-1, PLM 1 | finding | source authority | open |  |"
+    assert run("issue.py", *args, "--id", "ISS-12")[0] == 2      # taken
+    assert run("issue.py", *args, "--id", "ISS-30")[0] == 2      # outside the range
+    assert run("issue.py", proj, M, "--kind", "wish", "--raised-by", "x", "--text", "y", "--id", "ISS-13")[0] == 2
+
+
+def test_run_record(tmp_path):
+    t = tmp_path / "s.jsonl"
+    rows = [{"type": "user", "timestamp": "2026-01-01T00:00:00Z", "message": {"content": "start prompt"}},
+            {"type": "assistant", "timestamp": "2026-01-01T00:10:00Z", "message": {"id": "a1", "usage": {"input_tokens": 10, "output_tokens": 5, "cache_creation_input_tokens": 100, "cache_read_input_tokens": 1000}}},
+            {"type": "assistant", "timestamp": "2026-01-01T00:10:01Z", "message": {"id": "a1", "usage": {"input_tokens": 10, "output_tokens": 5, "cache_creation_input_tokens": 100, "cache_read_input_tokens": 1000}}},
+            {"type": "user", "timestamp": "2026-01-01T00:11:00Z", "message": {"content": [{"type": "tool_result", "content": "x"}]}},
+            {"type": "user", "timestamp": "2026-01-01T00:20:00Z", "message": {"content": "a person's message"}},
+            {"type": "assistant", "timestamp": "2026-01-01T00:30:00Z", "message": {"id": "a2", "usage": {"input_tokens": 1, "output_tokens": 1}}}]
+    t.write_text("\n".join(json.dumps(r) for r in rows) + "\n")
+    r = subprocess.run([sys.executable, str(SCRIPTS / "run_record.py"), str(t), "--activity", "plm-1", "--budget"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    rec = yaml.safe_load(r.stdout)
+    assert rec["tokens"]["total_with_cache_reads"] == 1117 and rec["turns"] == 2
+    assert rec["human_interventions"] == 1 and rec["wall_clock_min"] == 30.0 and rec["over_budget"] == []
+
+
+def test_public_content():
+    """AC-5: no user path, host path or project marker in the skill or its tests."""
+    root = SCRIPTS.parents[3]
+    bad = ["/workarea", "/users/", "/home/", "/tools/Cadence", "/tools/Yosys", "/tools/Xilinx", "soc-fpga-sfu", "band_gain", "sfu-model"]
+    hits = []
+    for base in (SCRIPTS.parent, Path(__file__).parent):
+        for p in base.rglob("*"):
+            if p.is_file() and p.suffix in (".py", ".md", ".yaml", ".json", ".tcl", ".sv", "") and p.name != Path(__file__).name:
+                txt = p.read_text(errors="replace")
+                hits += [f"{p.relative_to(root)}: {b}" for b in bad if b in txt]
+    assert not hits, hits

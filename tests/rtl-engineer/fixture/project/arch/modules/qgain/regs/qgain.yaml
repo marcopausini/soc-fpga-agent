@@ -1,0 +1,2 @@
+registers:
+- {name: GAIN, offset: 0, reset: 0}

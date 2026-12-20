@@ -1,0 +1,50 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Freeze list (pl/<module>/freeze.yaml)",
+ "type": "object",
+ "required": [
+  "format",
+  "module",
+  "entries"
+ ],
+ "properties": {
+  "format": {
+   "const": "freeze/1"
+  },
+  "module": {
+   "type": "string"
+  },
+  "entries": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "file",
+     "sha256",
+     "frozen_at",
+     "by"
+    ],
+    "properties": {
+     "file": {
+      "type": "string"
+     },
+     "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+     },
+     "frozen_at": {
+      "type": "string"
+     },
+     "by": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ },
+ "additionalProperties": false
+}

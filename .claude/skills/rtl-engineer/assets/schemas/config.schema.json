@@ -1,0 +1,241 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Project configuration of the rtl-engineer skill (pl/config.yaml)",
+ "type": "object",
+ "required": [
+  "format",
+  "issues",
+  "company",
+  "tools",
+  "modules"
+ ],
+ "properties": {
+  "format": {
+   "const": "rtl-engineer/1"
+  },
+  "issues": {
+   "type": "object",
+   "required": [
+    "file"
+   ],
+   "properties": {
+    "file": {
+     "type": "string"
+    },
+    "owners_from": {
+     "type": "string"
+    },
+    "range": {
+     "type": "string"
+    }
+   },
+   "additionalProperties": false
+  },
+  "company": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "path",
+     "commit"
+    ],
+    "properties": {
+     "path": {
+      "type": "string"
+     },
+     "commit": {
+      "type": "string"
+     },
+     "submodule_of": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "tools": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "string"
+   }
+  },
+  "refmodel": {
+   "type": "object",
+   "required": [
+    "path",
+    "commit"
+   ],
+   "properties": {
+    "path": {
+     "type": "string"
+    },
+    "commit": {
+     "type": "string"
+    },
+    "test": {
+     "type": "string",
+     "minLength": 1
+    },
+    "facts": {
+     "type": "string",
+     "minLength": 1
+    },
+    "gen": {
+     "type": "string",
+     "minLength": 1
+    },
+    "check": {
+     "type": "string",
+     "minLength": 1
+    }
+   },
+   "additionalProperties": false
+  },
+  "modules": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "object",
+    "required": [
+     "spec",
+     "part"
+    ],
+    "properties": {
+     "spec": {
+      "type": "object",
+      "required": [
+       "dir"
+      ],
+      "properties": {
+       "dir": {
+        "type": "string"
+       },
+       "ref": {
+        "type": "string"
+       }
+      },
+      "additionalProperties": false
+     },
+     "part": {
+      "type": "string"
+     },
+     "lint": {
+      "type": "object",
+      "required": [
+       "command"
+      ],
+      "properties": {
+       "prepare": {
+        "type": "string",
+        "minLength": 1
+       },
+       "command": {
+        "type": "string",
+        "minLength": 1
+       },
+       "targets": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       },
+       "waivers": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "additionalProperties": false
+     },
+     "sim": {
+      "type": "object",
+      "required": [
+       "command",
+       "result"
+      ],
+      "properties": {
+       "prepare": {
+        "type": "string",
+        "minLength": 1
+       },
+       "command": {
+        "type": "string",
+        "minLength": 1
+       },
+       "result": {
+        "type": "string"
+       },
+       "coverage": {
+        "type": "string",
+        "minLength": 1
+       },
+       "tests": {
+        "type": "array",
+        "items": {
+         "type": "string"
+        }
+       }
+      },
+      "additionalProperties": false
+     },
+     "tb_compile": {
+      "type": "string",
+      "minLength": 1
+     },
+     "deny": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "cdc": {
+      "type": "object",
+      "required": [
+       "script"
+      ],
+      "properties": {
+       "script": {
+        "type": "string"
+       },
+       "waivers": {
+        "type": "string"
+       }
+      },
+      "additionalProperties": false
+     },
+     "provisional": {
+      "type": "object",
+      "additionalProperties": {
+       "type": "object",
+       "required": [
+        "value",
+        "issue",
+        "basis"
+       ],
+       "additionalProperties": false,
+       "properties": {
+        "value": {},
+        "issue": {
+         "type": "string",
+         "pattern": "^ISS-\\d+$"
+        },
+        "basis": {
+         "type": "string",
+         "minLength": 3
+        }
+       }
+      }
+     },
+     "tb_dir": {
+      "type": "string"
+     },
+     "dut_path": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  }
+ },
+ "additionalProperties": false
+}

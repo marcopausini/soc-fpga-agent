@@ -1,0 +1,34 @@
+# Invented module of the rtl-engineer tests: a gain on one stream. No project content.
+module: qgain
+key_prefix: QG
+parameters:
+- {id: W, value: 16, range: 16 to 18, unit: bits, basis: [QG-D1]}
+- {id: SSR, value: 2, range: '2', unit: samples per cycle, basis: [QG-D1]}
+clocks:
+- {id: clk, period: 4.000 ns (250 MHz), basis: [QG-D1]}
+- {id: clk_ctl, period: 10 ns (100 MHz), basis: [QG-D1]}
+resets:
+- {id: rst, clock: clk, basis: [QG-D1]}
+interfaces:
+- id: if_in
+  protocol: AXI4-Stream, valid only; in clk
+  ports:
+  - {name: s_axis_tdata, direction: in, width: SSR x W, format: 's(W,15)'}
+  - {name: s_axis_tvalid, direction: in, width: 1, format: none}
+  basis: [QG-D1]
+- id: if_out
+  protocol: AXI4-Stream, valid only; in clk
+  ports:
+  - {name: m_axis_tdata, direction: out, width: SSR x W, format: 's(W,15)'}
+  - {name: m_axis_tvalid, direction: out, width: 1, format: none}
+  basis: [QG-D1]
+- id: if_ctl
+  protocol: AXI4-Lite subordinate, 32-bit data; in clk_ctl
+  ports:
+  - {name: s_axi, direction: in, width: 32, format: AXI4-Lite subordinate bundle}
+  basis: [QG-D1]
+budgets:
+- {id: LATENCY, value: 4, unit: cycles, basis: [QG-D1]}
+- {id: DSP, value: 2, unit: DSP, basis: [QG-D1]}
+decisions:
+- {id: QG-D1, question: invented, options: [a, b], choice: a, rationale: invented for the tests, anchors: []}

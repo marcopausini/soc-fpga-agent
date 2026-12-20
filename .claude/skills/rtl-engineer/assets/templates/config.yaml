@@ -1,0 +1,36 @@
+# Project configuration of the rtl-engineer skill (references/config.md). Every value is the project's;
+# replace each <...>. Company checkouts and tools by path and revision only.
+format: rtl-engineer/1
+issues:
+  file: <issues list, e.g. syr/issues.md>
+  owners_from: <YAML with issues.owners, e.g. syr/config.yaml>
+  range: <first>-<last>          # the run's issue numbers
+company:
+  common: {path: <checkout of the company common repository>, commit: <rev>}
+  plugin: {path: <checkout of the company plugin repository>, commit: <rev>}
+tools:
+  xcelium: <install root>
+  vivado: vivado
+  jasper: <install root or jg>
+  yosys_suite: <root of the Yosys suite>
+  verilator: verilator
+  slang: slang
+refmodel:
+  path: <folder of the reference model in the project>
+  commit: <pinned revision of the project holding it>
+  test: <command running its own tests>
+  facts: <command writing the facts JSON to {out}>
+  gen: <command writing vectors for {module} to {out}>
+  check: <command comparing actual with expected>
+modules:
+  <module>:
+    spec: {dir: <folder of the module specification>, ref: <tag or commit, optional>}
+    part: <device part>
+    provisional: {}               # <field>: {value: <v>, issue: ISS-<n>, basis: <ruling cited>}
+    tb_dir: pl/<module>/tb
+    dut_path: <hierarchical path of the DUT in the testbench>
+    deny: []                      # paths PLM 3 may not read (RTL of an earlier design)
+    lint: {prepare: <optional>, command: <make ... {target}>, targets: [syntax, style, slang, lint]}
+    sim: {command: <runs the testbench on {rtl} with {seed}, {extra}; writes the result file>, result: '{out}/results.json', coverage: <writes {out}/coverage.json or a report>}
+    tb_compile: <compiles the testbench against {rtl}>
+    cdc: {script: <path in the common checkout>, waivers: <path in the common checkout>}

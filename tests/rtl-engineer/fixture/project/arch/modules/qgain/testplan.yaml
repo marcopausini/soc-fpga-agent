@@ -1,0 +1,6 @@
+format: testplan/1
+testpoints:
+  - {id: QG-T1, name: gains, shows: [QG-R1], test: test_gain, stimulus: random gains against the reference model}
+  - {id: QG-T2, name: gaps, shows: [QG-R2], test: test_gaps, stimulus: random gaps}
+  - {id: QG-T3, name: reset, shows: [QG-R3], test: test_reset, stimulus: reset mid-stream}
+  - {id: QG-T4, name: ports, shows: [QG-R4], check: ports, stimulus: none}

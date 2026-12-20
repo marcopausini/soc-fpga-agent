@@ -1,0 +1,569 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Micro-architecture records (pl/<module>/uarch/uarch.yaml), PLM \u00a75.1",
+ "type": "object",
+ "required": [
+  "format",
+  "module",
+  "status",
+  "parameters",
+  "elements",
+  "stages",
+  "latency",
+  "nodes",
+  "stall",
+  "crossings",
+  "resets",
+  "controls",
+  "open_cases",
+  "resources",
+  "modules"
+ ],
+ "properties": {
+  "format": {
+   "const": "uarch/1"
+  },
+  "module": {
+   "type": "string"
+  },
+  "status": {
+   "type": "string"
+  },
+  "parameters": {
+   "type": "object",
+   "additionalProperties": {
+    "type": "array",
+    "items": {
+     "type": "integer"
+    },
+    "minItems": 1
+   }
+  },
+  "elements": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "does",
+     "satisfies",
+     "origin",
+     "reason"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$"
+     },
+     "does": {
+      "type": "string"
+     },
+     "satisfies": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "origin": {
+      "enum": [
+       "inferred",
+       "shared_block",
+       "vendor_primitive",
+       "vendor_ip"
+      ]
+     },
+     "block": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 3
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "stages": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "registers",
+     "levels",
+     "reason"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$"
+     },
+     "registers": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "levels": {
+      "type": "integer",
+      "minimum": 1
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 3
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "latency": {
+   "type": "object",
+   "required": [
+    "cycles",
+    "reason"
+   ],
+   "properties": {
+    "cycles": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "write_pickup": {
+     "type": [
+      "integer",
+      "null"
+     ]
+    },
+    "reason": {
+     "type": "string",
+     "minLength": 3
+    }
+   },
+   "additionalProperties": false
+  },
+  "nodes": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "stage",
+     "signed",
+     "width",
+     "frac",
+     "rounding",
+     "saturation",
+     "reason"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$"
+     },
+     "stage": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$"
+     },
+     "signed": {
+      "type": "boolean"
+     },
+     "width": {
+      "oneOf": [
+       {
+        "type": "integer",
+        "minimum": 1
+       },
+       {
+        "type": "string"
+       }
+      ]
+     },
+     "frac": {
+      "oneOf": [
+       {
+        "type": "integer",
+        "minimum": 1
+       },
+       {
+        "type": "string"
+       }
+      ]
+     },
+     "rounding": {
+      "enum": [
+       "none",
+       "truncate",
+       "half_even",
+       "half_up"
+      ]
+     },
+     "saturation": {
+      "enum": [
+       "none",
+       "saturate",
+       "wrap"
+      ]
+     },
+     "ref_stage": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 3
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "stall": {
+   "type": "object",
+   "required": [
+    "mechanism",
+    "reason"
+   ],
+   "properties": {
+    "mechanism": {
+     "type": "string"
+    },
+    "signal": {
+     "type": [
+      "string",
+      "null"
+     ]
+    },
+    "reason": {
+     "type": "string",
+     "minLength": 3
+    }
+   },
+   "additionalProperties": false
+  },
+  "crossings": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "from",
+     "to",
+     "signals",
+     "block",
+     "reason"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$"
+     },
+     "from": {
+      "type": "string"
+     },
+     "to": {
+      "type": "string"
+     },
+     "signals": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "block": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 3
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "resets": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "port",
+     "active",
+     "clock",
+     "groups",
+     "class",
+     "reason"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "port": {
+      "type": "string"
+     },
+     "active": {
+      "enum": [
+       "high",
+       "low"
+      ]
+     },
+     "clock": {
+      "type": "string"
+     },
+     "groups": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "class": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 3
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "controls": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "rows",
+     "mechanism",
+     "flags",
+     "reason"
+    ],
+    "properties": {
+     "id": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$"
+     },
+     "rows": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 1
+     },
+     "mechanism": {
+      "type": "string"
+     },
+     "flags": {
+      "type": "array",
+      "items": {
+       "type": "object",
+       "required": [
+        "name",
+        "reset",
+        "next"
+       ],
+       "properties": {
+        "name": {
+         "type": "string"
+        },
+        "reset": {
+         "type": [
+          "integer",
+          "string"
+         ]
+        },
+        "next": {
+         "type": "string"
+        }
+       },
+       "additionalProperties": false
+      }
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 3
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "open_cases": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "row",
+     "cases",
+     "reason"
+    ],
+    "properties": {
+     "row": {
+      "type": "string"
+     },
+     "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+       "type": "array",
+       "items": {
+        "enum": [
+         "reset",
+         "gap",
+         "reg_write",
+         "frame_end",
+         "saturation"
+        ]
+       },
+       "minItems": 1
+      }
+     },
+     "decision": {
+      "type": "string"
+     },
+     "declared_freedom": {
+      "type": "string"
+     },
+     "issue": {
+      "type": "string"
+     },
+     "reason": {
+      "type": "string",
+      "minLength": 3
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "resources": {
+   "type": "object",
+   "required": [
+    "dsp",
+    "lut",
+    "ff",
+    "bram",
+    "reason"
+   ],
+   "properties": {
+    "dsp": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "lut": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "ff": {
+     "type": "integer",
+     "minimum": 0
+    },
+    "bram": {
+     "type": "number",
+     "minimum": 0
+    },
+    "reason": {
+     "type": "string",
+     "minLength": 3
+    }
+   },
+   "additionalProperties": false
+  },
+  "modules": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "implements"
+    ],
+    "properties": {
+     "name": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_.-]*$"
+     },
+     "implements": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
+     "top": {
+      "type": "boolean"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "registers": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "name",
+     "offset",
+     "reset",
+     "access"
+    ],
+    "properties": {
+     "name": {
+      "type": "string"
+     },
+     "offset": {
+      "type": "integer",
+      "minimum": 0
+     },
+     "reset": {
+      "type": "integer"
+     },
+     "access": {
+      "enum": [
+       "ro",
+       "rw",
+       "wo",
+       "w1c"
+      ]
+     },
+     "fields": {
+      "type": "array"
+     },
+     "reason": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "bundles": {
+   "type": "array",
+   "items": {
+    "type": "object",
+    "required": [
+     "port",
+     "protocol",
+     "addr_width",
+     "data_width"
+    ],
+    "properties": {
+     "port": {
+      "type": "string"
+     },
+     "protocol": {
+      "const": "axi4-lite"
+     },
+     "addr_width": {
+      "type": "integer"
+     },
+     "data_width": {
+      "type": "integer"
+     }
+    },
+    "additionalProperties": false
+   }
+  },
+  "issues": {
+   "type": "array",
+   "items": {
+    "type": "string"
+   }
+  }
+ },
+ "additionalProperties": false
+}

@@ -1,0 +1,68 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "title": "Testplan (testplan.yaml), format testplan/1, RTL \u00a71.1",
+ "type": "object",
+ "required": [
+  "format",
+  "testpoints"
+ ],
+ "properties": {
+  "format": {
+   "const": "testplan/1"
+  },
+  "testpoints": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": [
+     "id",
+     "name",
+     "shows",
+     "stimulus"
+    ],
+    "properties": {
+     "id": {
+      "type": "string"
+     },
+     "name": {
+      "type": "string"
+     },
+     "shows": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      },
+      "minItems": 1
+     },
+     "stimulus": {
+      "type": "string"
+     },
+     "test": {
+      "type": "string"
+     },
+     "check": {
+      "type": "string"
+     },
+     "note": {
+      "type": "string"
+     }
+    },
+    "additionalProperties": false,
+    "oneOf": [
+     {
+      "required": [
+       "test"
+      ]
+     },
+     {
+      "required": [
+       "check"
+      ]
+     }
+    ]
+   }
+  }
+ },
+ "additionalProperties": false
+}

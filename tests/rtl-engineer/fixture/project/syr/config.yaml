@@ -1,0 +1,5 @@
+issues:
+  owners:
+    finding: source authority
+    contradiction: project authority
+    tool: requirements engineer
