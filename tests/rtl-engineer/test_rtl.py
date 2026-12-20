@@ -93,6 +93,7 @@ def write_results(d, synth_wns=0.12, levels=4, dsp=2, meth=""):
     (d / "paths_synth.csv").write_text("slack_ns,logic_levels,startpoint,endpoint\n"
                                        f"0.1,{levels},u/s1_x_reg[3]/C,u/s2_p_reg[5]/D\n0.3,2,in,u/s1_x_reg[0]/D\n")
     (d / "methodology_synth.rpt").write_text(meth)
+    (d / "utilization_synth.rpt").write_text(f"| CLB LUTs                |   91 |     0 |\n| CLB Registers           |  101 |     0 |\n| DSPs      |    {dsp} |     0 |\n")
 
 
 def test_parse_impl(proj, tmp_path):
@@ -103,6 +104,7 @@ def test_parse_impl(proj, tmp_path):
     res, fig = R.parse_impl(pr, ua, tmp_path / "r1", [])
     assert not any(res.values()), res
     assert fig["logic_levels"] == {"S2": 4, "S1": 2}
+    assert fig["synth"]["lut"] == 91 and fig["synth"]["ff"] == 101  # the report's rows win over the Tcl counts
     assert fig["wns_at_target_ns"] == round(-0.1 + (4.0 - 3.478), 3)
     write_results(tmp_path / "r2", synth_wns=-0.05, levels=7, dsp=3,
                   meth="| TIMING-6 | Critical Warning | No common primary clock | 1 |\n| TIMING-9 | Warning | other | 2 |\n")
@@ -118,7 +120,9 @@ def test_parse_formal_and_cdc(tmp_path):
     (tmp_path / "jg.csv").write_text("property,type,status\nu.a_C_1,assert,proven\nu.c_C_1,cover,covered\nu.a_latency,assert,undetermined\nu.c_latency,cover,unreachable\n")
     fails, rows = R.parse_jg(tmp_path / "jg.csv")
     assert len(rows) == 4 and len(fails) == 2
-    (tmp_path / "cdc_report.rpt").write_text("Critical  CDC-1  1-bit unknown CDC circuitry  clk_ctl  clk  x/gain_q\nInfo  CDC-3  safe\n")
+    (tmp_path / "cdc_report_full.csv").write_text("src_clk,dst_clk,row,id,severity,description,from,to,waived\n"
+                                                  "clk_ctl,clk,1,CDC-1,Critical,1-bit unknown CDC circuitry,a,x/gain_q,N\n"
+                                                  "clk_ctl,clk,2,CDC-3,Info,safe,a,b,N\nclk_ctl,clk,3,CDC-4,Warning,waived row,a,b,Y\n")
     assert len(R.parse_cdc(tmp_path, [])) == 1
     assert R.parse_cdc(tmp_path, [{"file": "*", "rule": "CDC-1", "reason": "synchronizer of the shared block", "tool": "cdc"}]) == []
 
@@ -208,3 +212,27 @@ def test_public_content():
                 txt = p.read_text(errors="replace")
                 hits += [f"{p.relative_to(root)}: {b}" for b in bad if b in txt]
     assert not hits, hits
+
+
+def test_frontmatter_hook_command(proj, tmp_path):
+    """The PreToolUse hook command of SKILL.md denies a read while a guard is active, and is silent otherwise."""
+    text = (SCRIPTS.parent / "SKILL.md").read_text()
+    cmd = yaml.safe_load(text.split("---")[1])["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+    ready(proj)
+    assert run("guard.py", "start", proj, M, "plm-3")[0] == 0
+    payload = json.dumps({"cwd": str(proj / "pl"), "tool_name": "Read",
+                          "tool_input": {"file_path": str(proj / "pl/qgain/rtl/qgain.sv")}})
+
+    def hook(cwd, inp):
+        return subprocess.run(cmd, shell=True, cwd=cwd, input=inp, capture_output=True, text=True)
+
+    r = hook(proj / "pl", payload)
+    assert r.returncode == 0, r.stderr
+    assert json.loads(r.stdout)["hookSpecificOutput"]["permissionDecision"] == "deny"
+    run("guard.py", "stop", proj)
+    r = hook(proj / "pl", payload)
+    assert r.returncode == 0 and r.stdout == ""
+    free = tmp_path / "free"
+    free.mkdir()
+    r = hook(free, "{}")
+    assert r.returncode == 0 and r.stdout == ""

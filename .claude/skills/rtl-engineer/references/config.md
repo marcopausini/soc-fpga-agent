@@ -7,7 +7,7 @@ The project names here every path, revision and command the scripts use; the ski
 | `format` | `rtl-engineer/1` |
 | `issues` | `file`: the issues list; `owners_from`: the YAML file whose `issues.owners` maps kind to owner; `range`: the run's numbers (`1040-1049`), changed per run |
 | `company` | One entry per pinned checkout: `path`, `commit` (PLM §1, D-12). The first entry is the base of the CDC script paths. The company rules are read there at run time, cited by path and rule identifier, never copied into the skill |
-| `tools` | Tool name to executable or install root: `xcelium` (root), `vivado`, `jasper` (root or `jg`), `yosys_suite` (root of the suite: `bin/yosys`, `bin/mcy`), `verilator`, `slang`; `yosys_reader`: `slang` (default) or `verilog` |
+| `tools` | Tool name to executable or install root: `xcelium` (root), `vivado`, `jasper` (root or `jg`), `yosys_suite` (root of the suite: `bin/yosys`, `bin/mcy`), `verilator`, `slang`; `yosys_reader`: `slang` (default) or `verilog`; `jasper_args`: extra arguments of `jg` (e.g. a switch the host's OS needs) |
 | `refmodel` | `path`, `commit` (pinned, D-11); commands: `test` (its own tests), `facts` (writes the facts JSON to `{out}`), `gen` (vectors), `check` (actual against expected) |
 | `modules.<m>` | `spec` (`dir`, optional `ref`: a tag or commit the specification is read at); `part`; `provisional` (a field held by an issue, its value ruled by the project authority: `value`, `issue`, `basis`); `lint`; `sim`; `tb_compile`; `tb_dir`; `dut_path`; `deny`; `cdc` |
 

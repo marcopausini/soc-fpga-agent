@@ -190,3 +190,16 @@ def test_missing_config_is_broken(proj):
     (proj / "pl/config.yaml").unlink()
     rc, out = run("plm.py", proj, M, "readiness")
     assert rc == 1 and "broken tool" in out
+
+
+def test_failure_held_by_issue(proj):
+    tp = proj / "arch/modules/qgain/testplan.yaml"
+    edit_yaml(tp, lambda d: d["testpoints"].pop(1))
+    (proj / "pl/qgain/held.yaml").write_text(yaml.safe_dump({"held": [
+        {"check": "readiness", "match": "QG-R2 verified by test has no testpoint", "issue": "ISS-11"}]}))
+    rc, out = run("plm.py", proj, M, "readiness")
+    assert rc == 0, out
+    r = result(proj, "readiness")
+    assert r["failures"] == [] and "[held by ISS-11]" in r["held_by_issue"][0]
+    (proj / "pl/qgain/held.yaml").write_text(yaml.safe_dump({"held": [{"match": "x"}]}))
+    assert run("plm.py", proj, M, "readiness")[0] == 1

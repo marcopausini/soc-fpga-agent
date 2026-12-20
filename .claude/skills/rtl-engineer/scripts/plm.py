@@ -74,7 +74,7 @@ def check_refmodel(pr, dry):
         raise C.Broken(f"reference model {root} missing")
     import subprocess
     head = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"], capture_output=True, text=True).stdout.strip()
-    if not head.startswith(rm["commit"]):
+    if not head.startswith(str(rm["commit"])):
         fails.append(f"reference model at {head[:7]}, pinned {rm['commit']}")
     dirty = subprocess.run(["git", "-C", str(root), "status", "--porcelain", "--", "."], capture_output=True, text=True).stdout
     dirty = [l for l in dirty.splitlines() if "__pycache__" not in l]
@@ -203,7 +203,7 @@ def stub_text(pr):
         params.update({k: v[0] for k, v in (ua.get("parameters") or {}).items()})
     names = set()
     for _, _, w in ports:
-        names |= set(re.findall(r"[A-Za-z_]\w*", str(w)))
+        names |= set(re.findall(r"[A-Za-z_]\w*", C.sv_width(w)))
     plist = [f"  parameter int {n} = {params.get(n, 32 if n.endswith('_ADDR_W') else 0)}" for n in sorted(names)]
     body = []
     for n, d, w in ports:

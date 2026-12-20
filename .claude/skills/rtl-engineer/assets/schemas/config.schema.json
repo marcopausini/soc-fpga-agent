@@ -44,7 +44,11 @@
       "type": "string"
      },
      "commit": {
-      "type": "string"
+      "type": [
+       "string",
+       "integer"
+      ],
+      "description": "a hexadecimal revision; quote it, YAML reads 4888645 as a number"
      },
      "submodule_of": {
       "type": "string"
@@ -70,7 +74,10 @@
      "type": "string"
     },
     "commit": {
-     "type": "string"
+     "type": [
+      "string",
+      "integer"
+     ]
     },
     "test": {
      "type": "string",

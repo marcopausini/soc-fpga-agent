@@ -6,7 +6,7 @@ hooks:
     - matcher: "Read|Edit|Write|MultiEdit|NotebookEdit|Grep|Glob|Bash"
       hooks:
         - type: command
-          command: python3 "${CLAUDE_SKILL_DIR}/scripts/guard.py" hook
+          command: "sh -c 'd=$PWD; while [ \"$d\" != / ]; do g=\"$d/.rtl-engineer/guard\"; if [ -x \"$g\" ]; then exec \"$g\"; fi; d=$(dirname \"$d\"); done; exit 0'"
 ---
 
 # RTL engineer
@@ -42,6 +42,7 @@ Work products of `PLM` and `RTL` live in `<project>/pl/<m>/`, never in the modul
 | `pl/<m>/tb/` | Unit testbench | `PLM` 3 |
 | `pl/<m>/freeze.yaml` | Freeze list | `PLM` 2 gate, `PLM` 3 |
 | `pl/<m>/rtl/` | RTL, `gen/` (generated package), `waivers.yaml`, `check_waivers.tcl` | `RTL` 1 |
+| `pl/<m>/held.yaml` | Check failures held by an open issue: `held: [{check, match, issue}]`; a held failure does not fail its check and is listed in the result | any activity, when it raises the issue |
 | `pl/<m>/checks/` | Result of every check (`<check>.json`), check log, tool logs | every activity |
 | `pl/<m>/reports/` | Convention reading, completion report | `RTL` 3 |
 
@@ -51,7 +52,7 @@ Schemas: `<skill>/assets/schemas/`. Fixed Tcl: `<skill>/assets/tcl/` (no agent w
 
 1. **Prepare.** `git pull` the project. Read the spec section of the activity and its procedure. Check the input: the earlier activity's result file says `pass`, the gate is approved where there is one, the freeze list passes (`freeze.py <project> <m> check`). Otherwise stop and report. Mark the activity: `python3 <skill>/scripts/guard.py start <project> <m> <activity>` (`plm-1` … `rtl-3`); the guard keeps `PLM` 3 from every RTL file and the `RTL` activities from writing frozen files or the testbench.
 2. **Work** as the procedure says. Every check is a script's exit status: the agent writes and fixes, never judges a check. A tool out of reach (missing, licence, crash) is a broken tool: record it, never count it as a pass (trial §6, RTL D-16).
-3. **Ask nothing, guess nothing.** What the inputs leave open becomes an issue on the project's issues list, with kind and owner (`soc-fpga-terms`; the kinds and default owners of the project's `issues.owners`): `python3 <skill>/scripts/issue.py <project> <m> --id ISS-<n> --kind <kind> --raised-by "<run>, <activity>" --text "<question; proposed answer, marked provisional>"`; numbers from the run's range. A ruling of the project authority in the knowledge base (`knowledge-base` skill) or in the run's prompt counts as an answer: cite it.
+3. **Ask nothing, guess nothing.** What the inputs leave open becomes an issue on the project's issues list, with kind and owner (`soc-fpga-terms`; the kinds and default owners of the project's `issues.owners`): `python3 <skill>/scripts/issue.py <project> <m> --id ISS-<n> --kind <kind> --raised-by "<run>, <activity>" --text "<question; proposed answer, marked provisional>"`; numbers from the run's range. A check failure the run cannot fix and an issue holds goes in `pl/<m>/held.yaml` with the text it matches; never hold a failure without an open issue. A ruling of the project authority in the knowledge base (`knowledge-base` skill) or in the run's prompt counts as an answer: cite it.
 4. **Budget.** Per activity: tokens counted with cache reads, turns, wall-clock (`run_record.py` `BUDGETS`, estimates). Check at each step: `python3 <skill>/scripts/run_record.py auto --activity <a> --budget`. At the budget, stop: report what is complete and what is left (stop report in the run log); the next run resumes from the log.
 5. **Record.** Run log at each step (form below); at the end the run record: `python3 <skill>/scripts/run_record.py auto --activity <a> --project <project> --module <m> --out <run folder>/record.yaml` (D-13: tokens with cache reads, wall-clock, human interventions, the figures of the checks).
 6. **End.** Remove the marker (`guard.py stop <project>`). Commit the products on the project's run branch, the run log in the workdesk. Write the result: each exit criterion held or not, the issues raised, the next activity's start prompt.

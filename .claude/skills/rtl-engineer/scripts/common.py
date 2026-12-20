@@ -259,11 +259,25 @@ def now():
 
 def write_result(project, check, verdict, failures, extra=None):
     """Write checks/<check>.json and print the verdict; return the exit status."""
+    held = []
+    hp = project.wp("held.yaml")
+    if verdict == "fail" and hp.is_file():
+        entries = (load_yaml(hp) or {}).get("held", [])
+        bad = [e for e in entries if not (e.get("match") and ISSUE_RE.match(str(e.get("issue", ""))))]
+        if bad:
+            raise Broken(f"held.yaml: an entry without match or issue: {bad[0]}")
+        keep = []
+        for f in failures:
+            e = next((e for e in entries if e.get("check", check) == check and e["match"] in f), None)
+            (held.append(f"{f} [held by {e['issue']}]") if e else keep.append(f))
+        failures = keep
+        if not failures:
+            verdict = "pass"
     data = {"check": check, "module": project.module, "time": now(), "verdict": verdict,
-            "failures": failures}
+            "failures": failures, "held_by_issue": held}
     data.update(extra or {})
     (project.checks / f"{check}.json").write_text(json.dumps(data, indent=1, default=str) + "\n")
-    print(f"{check}: {verdict}" + (f" ({len(failures)} failures)" if failures else ""))
+    print(f"{check}: {verdict}" + (f" ({len(failures)} failures)" if failures else "") + (f" ({len(held)} held by issues)" if held else ""))
     for f in failures[:30]:
         print(f"  - {f}")
     return {"pass": PASS, "fail": FAIL, "broken": BROKEN, "stopped": STOPPED}[verdict]

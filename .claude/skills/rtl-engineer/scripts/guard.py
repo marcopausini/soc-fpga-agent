@@ -3,7 +3,10 @@
 
   python3 guard.py start <project> <module> <activity>   write <project>/.rtl-engineer/activity.json
   python3 guard.py stop <project>                         remove it
-  python3 guard.py hook                                   PreToolUse hook (JSON on stdin), from the skill's frontmatter
+  python3 guard.py hook                                   PreToolUse hook (JSON on stdin); the hook command in the skill's
+                                                          frontmatter finds .rtl-engineer/guard from the working directory
+                                                          upwards and runs it; with no marker it allows everything (the skill
+                                                          folder is not known to a hook command)
 
 While the marker says activity `plm-3` (unit testbench), every tool call that names a path under
 pl/<module>/rtl/ or under a path of the module's `deny` list in pl/config.yaml is denied: the testbench
@@ -99,6 +102,9 @@ def start(project, module, activity):
     d = pr.root / ".rtl-engineer"
     d.mkdir(exist_ok=True)
     (d / "activity.json").write_text(json.dumps(m, indent=1) + "\n")
+    g = d / "guard"
+    g.write_text(f'#!/bin/sh\nexec python3 "{Path(__file__).resolve()}" hook\n')
+    g.chmod(0o755)
     gi = pr.root / ".git" / "info" / "exclude"
     if gi.parent.is_dir() and ".rtl-engineer/" not in (gi.read_text() if gi.exists() else ""):
         with gi.open("a") as fh:
@@ -116,6 +122,9 @@ def main():
         p = Path(sys.argv[2]) / ".rtl-engineer" / "activity.json"
         if p.exists():
             p.unlink()
+        g = p.parent / "guard"
+        if g.exists():
+            g.unlink()
         print("marker removed")
         sys.exit(0)
     print(__doc__, file=sys.stderr)

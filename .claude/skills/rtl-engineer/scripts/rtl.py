@@ -455,13 +455,42 @@ def meth_rows(txt):
     return out
 
 
+UTIL_ROWS = {"lut": "CLB LUTs", "ff": "CLB Registers", "dsp": "DSPs", "bram": "Block RAM Tile", "latches": "Register as Latch"}
+
+
+def util(rpt):
+    """The Used column of the utilization report rows (as RUN-055's measure.sh reads them)."""
+    out = {}
+    if not Path(rpt).is_file():
+        return out
+    for ln in Path(rpt).read_text(errors="replace").splitlines():
+        cells = [c.strip() for c in ln.strip().strip("|").split("|")]
+        if len(cells) > 1:
+            for k, label in UTIL_ROWS.items():
+                if cells[0].rstrip("*").strip() == label and k not in out:
+                    try:
+                        out[k] = float(cells[1]) if "." in cells[1] else int(cells[1])
+                    except ValueError:
+                        pass
+    return out
+
+
+def summary(r, stage):
+    p = r / f"summary_{stage}.json"
+    if not p.exists():
+        return None
+    s = json.loads(p.read_text())
+    s.update(util(r / f"utilization_{stage}.rpt"))
+    return s
+
+
 def parse_impl(pr, ua, results_dir, ws):
     """Verdicts of §4.2 Timing, Structure, Resources, Methodology from the results of ooc.tcl."""
     r = Path(results_dir)
     spec = pr.spec()
     res = {"timing": [], "structure": [], "resources": [], "methodology": []}
-    syn = json.loads((r / "summary_synth.json").read_text())
-    routed = json.loads((r / "summary_routed.json").read_text()) if (r / "summary_routed.json").exists() else None
+    syn = summary(r, "synth")
+    routed = summary(r, "routed")
     if syn["wns_ns"] is None or syn["wns_ns"] < 0:
         res["timing"].append(f"setup slack after synthesis {syn['wns_ns']} ns at {FACTOR} x the target frequency")
     stage_of = {}
@@ -501,18 +530,17 @@ def parse_impl(pr, ua, results_dir, ws):
     return res, figures
 
 
-CDC_ROW = re.compile(r"^\s*(Critical|Warning)\s+(CDC-\d+)\s+(.*)$")
-
-
 def parse_cdc(results_dir, ws):
-    p = Path(results_dir) / "cdc_report.rpt"
+    """Unwaived rows of severity Warning or Critical of the company CDC script's table (cdc_report_full.csv:
+    src_clk, dst_clk, row, id, severity, description, from, to, waived); a check waiver of tool `cdc` by rule."""
+    p = Path(results_dir) / "cdc_report_full.csv"
     if not p.is_file():
-        return ["no cdc_report.rpt"]
+        return ["no cdc_report_full.csv from the company CDC script"]
     fails = []
-    for ln in p.read_text(errors="replace").splitlines():
-        m = CDC_ROW.match(ln)
-        if m and not waived(ws, m.group(2), "*", tool="cdc"):
-            fails.append(f"{m.group(2)} {m.group(1)}: {m.group(3)[:160]}")
+    with open(p) as fh:
+        for r in csv.DictReader(fh):
+            if r.get("waived") == "N" and r.get("severity") in ("Warning", "Critical") and not waived(ws, r.get("id", ""), "*", tool="cdc"):
+                fails.append(f"{r['id']} {r['severity']} {r.get('src_clk')} -> {r.get('dst_clk')}: {r.get('description', '')[:120]} ({r.get('to', '')})")
     return fails
 
 
@@ -576,8 +604,12 @@ def cmd_impl(pr, a):
     fl.write_text("\n".join(str(f) for f in files + [props]) + "\n")
     clocks = " ".join(c["id"] for c in pr.spec().get("clocks") or [])
     rst = " || ".join((r["port"] if r["active"] == "high" else f"!{r['port']}") for r in ua.get("resets") or []) or "1'b0"
-    rc = C.run([pr.tool("jasper", "jg"), "-batch", "-tcl", str(tcl / "jg.tcl")], cwd=pkg, log=pkg / "jg.log", dry=a.dry_run,
-               env={"JG_FILES": str(fl), "JG_TOP": pr.module, "JG_CLOCKS": clocks, "JG_RESET": rst, "JG_TIME": str(a.time_limit)})
+    jargs = str((pr.cfg.get("tools") or {}).get("jasper_args", "")).split()
+    rc = C.run([pr.tool("jasper", "jg")] + jargs + ["-batch", "-tcl", str(tcl / "jg.tcl")], cwd=pkg, log=pkg / "jg.log", dry=a.dry_run,
+               env={"JG_FILES": str(fl), "JG_TOP": pr.module, "JG_CLOCKS": clocks, "JG_RESET": rst, "JG_TIME": str(a.time_limit)},
+               timeout=a.timeout)
+    if rc == 124:
+        raise C.Broken(f"JasperGold did not finish in {a.timeout} s (a licence wait shows in checks/impl/jg.log)")
     if rc is not None:
         res["formal"], rows = parse_jg(pkg / "results" / "jg.csv")
         figures["formal"] = rows

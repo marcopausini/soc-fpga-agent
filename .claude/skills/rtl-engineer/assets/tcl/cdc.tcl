@@ -24,6 +24,11 @@ launch_runs synth_1 -jobs 4
 wait_on_run synth_1
 open_run synth_1
 foreach w [list $cfg(CDC_WAIVERS) $cfg(CHECK_WAIVERS)] { if {$w ne "" && [file exists $w]} { source $w } }
-report_cdc -details -file [file join $out cdc_report.rpt]
-source $cfg(CDC_SCRIPT)
-puts "CDC DONE $out"
+# The company script reports and parses into the synth_1 run folder and raises "CDC CHECK FAILED" on an
+# unwaived row; its tables are copied to results/ and read by rtl.py (the verdict is the parser's).
+set rc [catch {source $cfg(CDC_SCRIPT)} msg]
+set sd [get_property DIRECTORY [get_runs synth_1]]
+foreach f {cdc_report_full.rpt cdc_report_full.csv cdc_report_filtered.txt} {
+  if {[file exists [file join $sd $f]]} { file copy -force [file join $sd $f] [file join $out $f] }
+}
+puts "CDC DONE rc=$rc $msg"
