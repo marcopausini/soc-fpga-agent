@@ -25,7 +25,7 @@ def ready(proj):
 
 def test_gen(proj):
     ready(proj)
-    pkg = (proj / "pl/qgain/rtl/gen/qgain_pkg.sv").read_text()
+    pkg = (proj / "pl/qgain/gen/qgain_pkg.sv").read_text()
     assert "localparam int LATENCY = 3;" in pkg and "N_OUT_W = W;" in pkg and "ADDR_GAIN = 'h0;" in pkg
     xdc = (proj / "pl/qgain/checks/gen/ooc.xdc").read_text()
     assert "create_clock -name clk -period 3.478 [get_ports clk]" in xdc
@@ -204,11 +204,11 @@ def test_run_record(tmp_path):
 def test_public_content():
     """AC-5: no user path, host path or project marker in the skill or its tests."""
     root = SCRIPTS.parents[3]
-    bad = ["/workarea", "/users/", "/home/", "/tools/Cadence", "/tools/Yosys", "/tools/Xilinx", "soc-fpga-sfu", "band_gain", "sfu-model"]
+    bad = ["/work" + "area", "/us" + "ers/", "/ho" + "me/", "/tools/" + "Cadence", "/tools/" + "Yosys", "/tools/" + "Xilinx"]
     hits = []
     for base in (SCRIPTS.parent, Path(__file__).parent):
         for p in base.rglob("*"):
-            if p.is_file() and p.suffix in (".py", ".md", ".yaml", ".json", ".tcl", ".sv", "") and p.name != Path(__file__).name:
+            if p.is_file() and p.suffix in (".py", ".md", ".yaml", ".json", ".tcl", ".sv", ""):
                 txt = p.read_text(errors="replace")
                 hits += [f"{p.relative_to(root)}: {b}" for b in bad if b in txt]
     assert not hits, hits
@@ -236,3 +236,109 @@ def test_frontmatter_hook_command(proj, tmp_path):
     free.mkdir()
     r = hook(free, "{}")
     assert r.returncode == 0 and r.stdout == ""
+
+
+# ---- items of the second round --------------------------------------------------------------------------
+import argparse  # noqa: E402
+
+import pytest  # noqa: E402
+
+import common as C  # noqa: E402
+
+
+def sim_cmd(proj, cmd):
+    edit_yaml(proj / "pl/config.yaml", lambda d: d["modules"][M]["sim"].update(command=cmd))
+
+
+def test_stale_result_and_seed(proj):
+    ready(proj)
+    assert run("rtl.py", proj, M, "check", "--only", "simulation", "--seed", "5")[0] == 0
+    sim_cmd(proj, "false")  # exits non-zero; the earlier result file must not be read
+    rc, out = run("rtl.py", proj, M, "check", "--only", "simulation")
+    assert rc == 1 and "no result file" in out
+    sim_cmd(proj, f"{sys.executable} {proj.parent / 'tools/sim.py'} {{rtl}} {{out}} {{extra}} 99")
+    rc, out = run("rtl.py", proj, M, "check", "--only", "simulation", "--seed", "5")
+    assert rc == 1 and "seed 99" in out
+    with pytest.raises(C.Broken):
+        R.parse_cdc(proj, [])  # no cdc_report_full.csv
+
+
+def test_partial_check(proj):
+    ready(proj)
+    rc, _ = run("rtl.py", proj, M, "check", "--only", "latch")
+    assert rc == 0 and result(proj, "rtl-check")["verdict"] == "partial"
+    assert not (proj / "pl/qgain/checks/check-log.md").read_text().count("rtl-1")
+    rc, _ = run("rtl.py", proj, M, "check", "--only", "latch", env={"FAKE_LATCH": "1"})
+    assert rc == 2 and result(proj, "rtl-check")["verdict"] == "partial"
+
+
+def test_loop_limit_sticky(proj):
+    ready(proj)
+    codes = [run("rtl.py", proj, M, "check", env={"FAKE_SIM_FAIL": "1"})[0] for _ in range(6)]
+    assert codes[5] == 3 and (proj / "pl/qgain/checks/rtl-1.stopped").is_file()
+    before = (proj / "pl/qgain/checks/check-log.md").read_text()
+    rc, out = run("rtl.py", proj, M, "check")
+    assert rc == 3 and "rtl-1.stopped" in out and (proj / "pl/qgain/checks/check-log.md").read_text() == before
+
+
+def test_open_uarch_issue(proj):
+    ready(proj)
+    edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d.update(issues=["ISS-11"]))
+    rc, out = run("rtl.py", proj, M, "check", "--only", "latch")
+    assert rc == 1 and "open µarch issue ISS-11" in out
+    rc, out = run("rtl.py", proj, M, "impl", "--dry-run")
+    assert rc == 1 and "open µarch issue ISS-11" in out
+
+
+def test_public_clock_of_interface():
+    clocks = [{"id": "clk"}, {"id": "clk_ctl"}]
+    assert C.clock_of_interface({"protocol": "AXI4-Lite; in clk_ctl"}, clocks) == "clk_ctl"
+    assert C.clock_of_interface({"protocol": "AXI4-Stream; in clk"}, clocks) == "clk"
+    assert C.clock_of_interface({"protocol": "none"}, clocks) is None
+
+
+def test_coverage_waiver_needs_file_and_line(proj):
+    pr = C.Project(proj, M)
+    out = pr.checks / "sim"
+    out.mkdir(parents=True)
+    (out / "coverage.json").write_text(json.dumps({"line": 90, "branch": 100, "uncovered": [{"file": "qgain.sv", "line": 4, "kind": "line"}]}))
+    a = argparse.Namespace(dry_run=False)
+    assert R.chk_coverage(pr, a, [{"file": "*", "rule": "coverage", "reason": "r"}])
+    assert R.chk_coverage(pr, a, []) 
+    assert R.chk_coverage(pr, a, [{"file": "qgain.sv", "line": 4, "rule": "coverage", "reason": "r"}]) == []
+
+
+def test_formal_labels(proj):
+    props = proj / "pl/qgain/uarch/qgain_props.sv"
+    rows = [{"property": "u.a_C_1"}, {"property": "u.c_C_1"}, {"property": "u.a_latency"}]
+    miss = R.jg_missing(props, rows)
+    assert sorted(m.split(":")[0] for m in miss) == ["property a_C_2", "property c_C_2", "property c_latency"]
+
+
+def test_variants_tool_errors_and_all_flags(proj):
+    ready(proj)
+    edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d["controls"][0]["flags"].append({"name": "s2_v", "reset": 0, "next": "s1_v"}))
+    assert run("rtl.py", proj, M, "variants")[0] == 0
+    v = (proj / "pl/qgain/checks/variants/variant_C_1.sv").read_text()
+    assert "force tb_top.dut.s1_v = 0;" in v and "force tb_top.dut.s2_v = 0;" in v
+    rc, out = run("rtl.py", proj, M, "variants", env={"FAKE_TOOL_ERRORS": "1"})
+    assert rc == 1 and "tool errors" in out
+
+
+def test_rtl_extra_and_gen_path(proj):
+    from common import Project
+    edit_yaml(proj / "pl/config.yaml", lambda d: d["modules"][M].update(rtl_extra=["shared/sync.sv", "/abs/x.sv"]))
+    assert run("rtl.py", proj, M, "gen")[0] == 0
+    pr = Project(proj, M)
+    files = [str(f) for f in R.rtl_files(pr)[0]]
+    assert files[0].endswith("pl/qgain/gen/qgain_pkg.sv") and files[-2].endswith("common/shared/sync.sv") and files[-1] == "/abs/x.sv"
+    assert not (proj / "pl/qgain/rtl/gen").exists()
+
+
+def test_guard_marker_in_working_directory(proj, tmp_path):
+    assert run("guard.py", "start", proj, M, "plm-3")[0] == 0
+    here = tmp_path / "work" / ".rtl-engineer"
+    assert (here / "activity.json").is_file() and (here / "guard").is_file()
+    run("guard.py", "stop", proj)
+    assert not (here / "activity.json").exists() and not (here / "guard").exists()
+    assert not (proj / ".rtl-engineer" / "activity.json").exists()

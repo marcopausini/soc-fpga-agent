@@ -2,7 +2,7 @@
 """Activity marker and PreToolUse guard of the rtl-engineer skill (PLM §6, D-14; RTL §1).
 
   python3 guard.py start <project> <module> <activity>   write <project>/.rtl-engineer/activity.json
-  python3 guard.py stop <project>                         remove it
+  python3 guard.py stop <project>                         remove it (and the copy in the starting directory)
   python3 guard.py hook                                   PreToolUse hook (JSON on stdin); the hook command in the skill's
                                                           frontmatter finds .rtl-engineer/guard from the working directory
                                                           upwards and runs it; with no marker it allows everything (the skill
@@ -82,7 +82,7 @@ def hook():
     root, marker = find_marker(ev.get("cwd") or os.getcwd())
     if not marker:
         return 0
-    why = denied(root, marker, ev.get("tool_name", ""), ev.get("tool_input") or {})
+    why = denied(marker.get("root") or root, marker, ev.get("tool_name", ""), ev.get("tool_input") or {})
     if why:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "permissionDecision": "deny",
                                                  "permissionDecisionReason": why}}))
@@ -97,14 +97,18 @@ def start(project, module, activity):
     fz = pr.wp("freeze.yaml")
     if fz.is_file():
         frozen = [e["file"] for e in (C.load_yaml(fz) or {}).get("entries", [])]
-    m = {"activity": activity, "module": module, "since": C.now(), "deny": pr.mcfg.get("deny", []),
+    cwd = Path(os.getcwd()).resolve()
+    outside = cwd != pr.root and pr.root not in cwd.parents
+    m = {"activity": activity, "module": module, "root": str(pr.root), "also": str(cwd) if outside else None,
+         "since": C.now(), "deny": pr.mcfg.get("deny", []),
          "frozen": frozen, "tb_dir": pr.mcfg.get("tb_dir", f"pl/{module}/tb")}
-    d = pr.root / ".rtl-engineer"
-    d.mkdir(exist_ok=True)
-    (d / "activity.json").write_text(json.dumps(m, indent=1) + "\n")
-    g = d / "guard"
-    g.write_text(f'#!/bin/sh\nexec python3 "{Path(__file__).resolve()}" hook\n')
-    g.chmod(0o755)
+    for base in [pr.root] + ([cwd] if outside else []):
+        d = base / ".rtl-engineer"
+        d.mkdir(exist_ok=True)
+        (d / "activity.json").write_text(json.dumps(m, indent=1) + "\n")
+        g = d / "guard"
+        g.write_text(f'#!/bin/sh\nexec python3 "{Path(__file__).resolve()}" hook\n')
+        g.chmod(0o755)
     gi = pr.root / ".git" / "info" / "exclude"
     if gi.parent.is_dir() and ".rtl-engineer/" not in (gi.read_text() if gi.exists() else ""):
         with gi.open("a") as fh:
@@ -120,11 +124,14 @@ def main():
         sys.exit(start(*sys.argv[2:5]))
     if len(sys.argv) == 3 and sys.argv[1] == "stop":
         p = Path(sys.argv[2]) / ".rtl-engineer" / "activity.json"
+        dirs = [p.parent]
         if p.exists():
-            p.unlink()
-        g = p.parent / "guard"
-        if g.exists():
-            g.unlink()
+            also = json.loads(p.read_text()).get("also")
+            dirs += [Path(also) / ".rtl-engineer"] if also else []
+        for d in dirs:
+            for n in ("activity.json", "guard"):
+                if (d / n).exists():
+                    (d / n).unlink()
         print("marker removed")
         sys.exit(0)
     print(__doc__, file=sys.stderr)

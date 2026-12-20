@@ -125,6 +125,12 @@
      "part": {
       "type": "string"
      },
+     "rtl_extra": {
+      "type": "array",
+      "items": {
+       "type": "string"
+      }
+     },
      "lint": {
       "type": "object",
       "required": [

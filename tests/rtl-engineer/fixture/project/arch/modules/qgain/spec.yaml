@@ -30,5 +30,8 @@ interfaces:
 budgets:
 - {id: LATENCY, value: 4, unit: cycles, basis: [QG-D1]}
 - {id: DSP, value: 2, unit: DSP, basis: [QG-D1]}
+- {id: LUT, value: 200, unit: LUT, basis: [QG-D1]}
+- {id: FF, value: 300, unit: FF, basis: [QG-D1]}
+- {id: BRAM, value: 0, unit: BRAM, basis: [QG-D1]}
 decisions:
 - {id: QG-D1, question: invented, options: [a, b], choice: a, rationale: invented for the tests, anchors: []}

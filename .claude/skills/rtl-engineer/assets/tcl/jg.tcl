@@ -4,7 +4,7 @@
 #
 # Usage, from the package folder: jg -batch -tcl jg.tcl
 # Environment: JG_FILES (file listing the RTL and properties paths, one per line), JG_TOP, JG_CLOCKS (space
-# separated clock ports), JG_RESET (reset expression, e.g. "dsp_rst || pl_rst"), JG_TIME (seconds).
+# separated clock ports), JG_RESET (reset expression, e.g. "rst || ctl_rst"), JG_TIME (seconds).
 set files {}
 set fh [open $env(JG_FILES)]
 while {[gets $fh f] >= 0} { set f [string trim $f]; if {$f ne ""} { lappend files $f } }

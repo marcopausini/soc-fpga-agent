@@ -67,6 +67,8 @@ def main():
         cols = [c.strip().lower() for c in header.strip("|").split("|")] if header else []
         vals = {"id": a.id, "question": a.text.replace("|", "/"), "raised": a.raised_by, "kind": a.kind,
                 "owner": owner, "status": "open", "answer": ""}
+        if cols and not any("kind" in c for c in cols):
+            vals["question"] = f"[kind: {a.kind}] " + vals["question"]
         row = []
         for c in cols or ["id", "question", "raised", "kind", "owner", "status", "answer"]:
             key = next((k for k in vals if c.startswith(k) or k in c), None)

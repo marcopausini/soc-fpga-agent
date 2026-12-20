@@ -26,6 +26,7 @@ modules:
   <module>:
     spec: {dir: <folder of the module specification>, ref: <tag or commit, optional>}
     part: <device part>
+    rtl_extra: []                 # company shared-block files added to the RTL list after the package: absolute, or relative to the first company checkout
     provisional: {}               # <field>: {value: <v>, issue: ISS-<n>, basis: <ruling cited>}
     tb_dir: pl/<module>/tb
     dut_path: <hierarchical path of the DUT in the testbench>

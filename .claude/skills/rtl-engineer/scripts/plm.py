@@ -46,6 +46,8 @@ def check_spec(pr, spec, md, tp):
     for k in SPEC_KEYS:
         if not spec.get(k):
             fails.append(f"spec.yaml: no {k} (§2.1)")
+    have = {str(b.get("id", "")).upper() for b in spec.get("budgets") or [] if isinstance(b.get("value"), (int, float)) or C.ISSUE_RE.match(str(b.get("value", "")))}
+    fails += [f"budget {k} missing (§2.1)" for k in ("DSP", "LUT", "FF", "BRAM", "LATENCY") if k not in have]
     for c in spec.get("clocks") or []:
         if not c.get("period"):
             fails.append(f"clock {c.get('id')}: no period")
@@ -174,6 +176,9 @@ def cmd_readiness(pr, a):
         raise
     res["agreement"] = [] if a.dry_run else check_agreement(spec or {}, pr.regs(), facts, prov)
     res["control_rows"] = check_controls(pr, md, tp)
+    if a.dry_run:
+        print("dry run: no verdict")
+        return 0
     fails = [f"{k}: {f}" for k, v in res.items() for f in v]
     provisional = [{"field": f, "issue": i, "value": p["value"], "basis": p["basis"]} for f, i, p in held if p]
     verdict = "pass" if not fails else "fail"
@@ -202,7 +207,10 @@ def stub_text(pr):
     if ua:
         params.update({k: v[0] for k, v in (ua.get("parameters") or {}).items()})
     names = set()
-    for _, _, w in ports:
+    for n, _, w in ports:
+        s = C.sv_width(w)
+        if C.width(w, params) is None and (not re.fullmatch(r"[\w\s+\-*/()]+", s) or re.search(r"N\s+N", re.sub(r"[A-Za-z_]\w*|\d+", "N", s))):
+            raise C.Broken(f"port {n}: width '{w}' is not a number or an arithmetic expression of parameters")
         names |= set(re.findall(r"[A-Za-z_]\w*", C.sv_width(w)))
     plist = [f"  parameter int {n} = {params.get(n, 32 if n.endswith('_ADDR_W') else 0)}" for n in sorted(names)]
     body = []
@@ -300,6 +308,8 @@ def check_arith(ua, facts):
                 if f < pf and n["rounding"] == "none":
                     fails.append(f"node {n['id']} with {params}: fraction {f} < {pf} of {prev[0]} with no rounding")
             prev = (n["id"], (s, w, f))
+    cited = {n.get("ref_stage") for n in ua.get("nodes") or []}
+    fails += [f"model stage {i} cited by no node's ref_stage" for i in stages if i not in cited]
     return fails
 
 
@@ -412,6 +422,7 @@ def check_properties(pr, ua, ctl, dry):
     return fails
 
 
+DOC_TABLES = ["elements", "stages", "latency", "nodes", "controls", "open_cases", "resources", "modules"]
 GEN = re.compile(r"<!-- gen:(\w+) -->.*?<!-- /gen:\1 -->", re.S)
 
 
@@ -511,7 +522,9 @@ def uarch_results(pr, ua, dry):
         res["document"] = ["uarch/UARCH.md missing"]
     else:
         txt = doc.read_text()
-        res["document"] = [] if render_doc(txt, tables(pr, ua)) == txt and GEN.search(txt) else ["generated tables of UARCH.md differ from the records: run plm.py doc"]
+        res["document"] = [f"UARCH.md: no marker pair for table {t}" for t in DOC_TABLES
+                           if f"<!-- gen:{t} -->" not in txt or f"<!-- /gen:{t} -->" not in txt]
+        res["document"] += [] if render_doc(txt, tables(pr, ua)) == txt and GEN.search(txt) else ["generated tables of UARCH.md differ from the records: run plm.py doc"]
     res["properties"] = check_properties(pr, ua, ctl, dry)
     res["budgets"] = check_budgets(spec, ua, prov)
     dims = applicable_dims(spec, ua, pr.regs())
@@ -540,6 +553,9 @@ def cmd_uarch(pr, a):
     if ua is None:
         return C.write_result(pr, "uarch", "fail", ["uarch/uarch.yaml missing"])
     res = uarch_results(pr, ua, a.dry_run)
+    if a.dry_run:
+        print("dry run: no verdict")
+        return 0
     fails = [f"{k}: {f}" for k, v in res.items() for f in v]
     verdicts = {k: ("pass" if not v else "fail") for k, v in res.items()}
     C.log_line(pr, "plm-2", verdicts, len(fails))
@@ -584,13 +600,17 @@ def cmd_tb(pr, a):
     kw = dict(rtl=out / "rtl-files.f", tb=tb_dir, out=out, seed=1, extra=out / "extra.f")
     if sim.get("prepare"):
         C.run(pr.fill(sim["prepare"], **kw), cwd=pr.root, dry=a.dry_run)
+    rp = Path(pr.fill(sim["result"], **kw))
+    if rp.is_file() and not a.dry_run:
+        rp.unlink()
     rc = C.run(pr.fill(sim["command"], **kw), cwd=pr.root, log=pr.checks / "tb-on-stub.log", dry=a.dry_run)
     sim_tests_by_tp = {t["test"]: t for t in tp.get("testpoints", []) if t.get("test")}
     if not a.dry_run:
-        rp = Path(pr.fill(sim["result"], **kw))
         if not rp.is_file():
             raise C.Broken(f"no result file {rp} after the run on the stub (exit {rc})")
         result = json.loads(rp.read_text())
+        if result.get("tool_errors"):
+            raise C.Broken(f"the run on the stub reports {result['tool_errors']} tool errors: a broken tool, not a vacuity pass")
         ran = dict(sim_tests(result))
         for name, v in ran.items():
             if v == "PASS" and name in sim_tests_by_tp:
@@ -602,6 +622,9 @@ def cmd_tb(pr, a):
     for t in tp.get("testpoints", []):
         if t.get("test") and not re.search(rf"\b{re.escape(t['test'])}\b", src):
             res["trace"].append(f"testpoint {t['id']}: test {t['test']} not found in {tb_dir.name}/")
+    if a.dry_run:
+        print("dry run: no verdict")
+        return 0
     fails = [f"{k}: {f}" for k, v in res.items() for f in v]
     verdicts = {k: ("pass" if not v else "fail") for k, v in res.items()}
     C.log_line(pr, "plm-3", verdicts, len(fails))

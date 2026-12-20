@@ -15,5 +15,5 @@ The session runs Vivado and JasperGold itself, with the skill's fixed Tcl (`<ski
    - formal: every property of the frozen file proved on JasperGold within the time limit (`--time-limit`, default 600 s), every cover reached; bounded or undetermined fails.
 3. **Read** `checks/impl.json` (verdicts, figures) and the parsed results, never the tool logs (D-6).
 4. **A failure** is fixed in `RTL` 1 (the RTL, then `rtl.py check` again until it passes), then `impl` again. A failure that needs one more stage or a change of the µarch is an issue for `PLM`.
-5. **Round limit.** At most 3 rounds of this activity in all; a fourth is refused (exit 3): stop and report; the project authority decides.
+5. **Round limit.** At most 3 rounds of this activity in all; a fourth is refused (exit 3) and written as `checks/rtl-2.stopped`: stop and report; `rtl.py impl` refuses to start while the file exists, and the file is removed only on the project authority's recorded decision.
 6. **Result.** On `pass`: commit; record the figures in the run record; next `RTL` 3.

@@ -211,7 +211,7 @@ AXI4LITE = [("awaddr", "in", "ADDR"), ("awprot", "in", 3), ("awvalid", "in", 1),
 def expected_ports(spec, uarch=None):
     """The module's ports from the specification: interface ports, AXI4-Lite bundles expanded (address width
     from the µarch's `bundles`, else parameter `<PORT>_ADDR_W`), then one input per clock and per reset
-    (port name and polarity from the µarch's `resets`). Returns ([ (name, dir, width expr) ], errors)."""
+    (port name and polarity from the µarch's `resets`), each only where no interface port has that name. Returns ([ (name, dir, width expr) ], errors)."""
     bundles = {b["port"]: b for b in (uarch or {}).get("bundles") or []}
     rports = {r["id"]: r.get("port", r["id"]) for r in (uarch or {}).get("resets") or []}
     ports, errs, seen = [], [], {}
@@ -224,10 +224,6 @@ def expected_ports(spec, uarch=None):
         seen[name] = (d, str(w))
         ports.append((name, d, w))
 
-    for c in spec.get("clocks") or []:
-        add(c["id"], "in", 1)
-    for r in spec.get("resets") or []:
-        add(rports.get(r["id"], r["id"]), "in", 1)
     for itf in spec.get("interfaces") or []:
         lite = "axi4-lite" in str(itf.get("protocol", "")).lower()
         for p in itf.get("ports") or []:
@@ -243,12 +239,35 @@ def expected_ports(spec, uarch=None):
                     add(f"{p['name']}_{sig}", d, w)
             else:
                 add(p["name"], p["direction"], p.get("width", 1))
+    for c in spec.get("clocks") or []:
+        if c["id"] not in seen:
+            add(c["id"], "in", 1)
+    for r in spec.get("resets") or []:
+        n = rports.get(r["id"], r["id"])
+        if n not in seen:
+            add(n, "in", 1)
     return ports, errs
 
 
-def clock_of_interface(itf):
-    m = re.search(r"\bin (clk_\w+)", str(itf.get("protocol", "")))
-    return m.group(1) if m else None
+def clock_of_interface(itf, clocks):
+    """The first clock id of the spec's `clocks` list that appears as a word in the interface's protocol text."""
+    text = str(itf.get("protocol", ""))
+    return next((c["id"] for c in clocks or [] if re.search(rf"\b{re.escape(c['id'])}\b", text)), None)
+
+
+def issue_status(project, iss):
+    """Status (lower case) of issue `iss` on the project's issues list; None when no row `| ISS-n |` or no Status column."""
+    p = project.root / project.cfg["issues"]["file"]
+    if not p.is_file():
+        return None
+    status, row = None, None
+    for line in p.read_text().splitlines():
+        cells = [c.strip() for c in line.strip().strip("|").split("|")]
+        if line.lstrip().startswith("|") and any(c.lower() == "status" for c in cells):
+            status = [c.lower() for c in cells].index("status")
+        if cells and cells[0] == iss and status is not None and status < len(cells):
+            row = cells[status].lower()
+    return row
 
 
 # ---- results -------------------------------------------------------------------------------------------
@@ -261,18 +280,23 @@ def write_result(project, check, verdict, failures, extra=None):
     """Write checks/<check>.json and print the verdict; return the exit status."""
     held = []
     hp = project.wp("held.yaml")
-    if verdict == "fail" and hp.is_file():
+    if hp.is_file():
         entries = (load_yaml(hp) or {}).get("held", [])
-        bad = [e for e in entries if not (e.get("match") and ISSUE_RE.match(str(e.get("issue", ""))))]
-        if bad:
-            raise Broken(f"held.yaml: an entry without match or issue: {bad[0]}")
-        keep = []
-        for f in failures:
-            e = next((e for e in entries if e.get("check", check) == check and e["match"] in f), None)
-            (held.append(f"{f} [held by {e['issue']}]") if e else keep.append(f))
-        failures = keep
-        if not failures:
-            verdict = "pass"
+        for e in entries:
+            if not (e.get("check") and e.get("match") and ISSUE_RE.match(str(e.get("issue", "")))):
+                raise Broken(f"held.yaml: an entry needs check, match and issue: {e}")
+            if e["check"] in ("rtl-check", "impl", "variants"):
+                raise Broken(f"held.yaml: check {e['check']} cannot be held (RTL exit criteria: every check passes)")
+            if issue_status(project, e["issue"]) != "open":
+                raise Broken(f"held.yaml: {e['issue']} is not open on the issues list")
+        if verdict == "fail":
+            keep = []
+            for f in failures:
+                e = next((e for e in entries if e["check"] == check and e["match"] in f), None)
+                (held.append(f"{f} [held by {e['issue']}]") if e else keep.append(f))
+            failures = keep
+            if not failures:
+                verdict = "pass"
     data = {"check": check, "module": project.module, "time": now(), "verdict": verdict,
             "failures": failures, "held_by_issue": held}
     data.update(extra or {})
@@ -280,7 +304,7 @@ def write_result(project, check, verdict, failures, extra=None):
     print(f"{check}: {verdict}" + (f" ({len(failures)} failures)" if failures else "") + (f" ({len(held)} held by issues)" if held else ""))
     for f in failures[:30]:
         print(f"  - {f}")
-    return {"pass": PASS, "fail": FAIL, "broken": BROKEN, "stopped": STOPPED}[verdict]
+    return {"pass": PASS, "partial": PASS, "fail": FAIL, "broken": BROKEN, "stopped": STOPPED}[verdict]
 
 
 def log_line(project, activity, verdicts, failures):

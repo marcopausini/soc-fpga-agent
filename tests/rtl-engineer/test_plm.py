@@ -192,6 +192,66 @@ def test_missing_config_is_broken(proj):
     assert rc == 1 and "broken tool" in out
 
 
+def test_dry_run_writes_nothing(proj):
+    for cmd in ("readiness", "uarch", "tb"):
+        rc, out = run("plm.py", proj, M, cmd, "--dry-run")
+        assert rc == 0 and "dry run: no verdict" in out, out
+    assert not (proj / "pl/qgain/checks/readiness.json").exists() and not (proj / "pl/qgain/checks/check-log.md").exists()
+
+
+def test_budgets_missing(proj):
+    edit_yaml(proj / "arch/modules/qgain/spec.yaml", lambda d: d.update(budgets=[b for b in d["budgets"] if b["id"] != "LUT"]))
+    assert run("plm.py", proj, M, "readiness")[0] == 2
+    assert "budget LUT missing (§2.1)" in " ".join(result(proj, "readiness")["failures"])
+
+
+def test_held_rules(proj):
+    edit_yaml(proj / "arch/modules/qgain/testplan.yaml", lambda d: d["testpoints"].pop(1))
+    held = proj / "pl/qgain/held.yaml"
+    m = "QG-R2 verified by test has no testpoint"
+    for entry, word in (({"check": "impl", "match": m, "issue": "ISS-11"}, "every check passes"),
+                        ({"check": "readiness", "match": m, "issue": "ISS-5"}, "not open"),
+                        ({"check": "readiness", "match": m, "issue": "ISS-99"}, "not open")):
+        held.write_text(yaml.safe_dump({"held": [entry]}))
+        rc, out = run("plm.py", proj, M, "readiness")
+        assert rc == 1 and word in out, out
+    held.write_text(yaml.safe_dump({"held": [{"check": "uarch", "match": m, "issue": "ISS-11"}]}))
+    assert run("plm.py", proj, M, "readiness")[0] == 2  # an entry applies only to its own check
+
+
+def test_ports_order_and_unevaluable_width(proj):
+    import common as C
+    spec = {"clocks": [{"id": "clk"}], "resets": [{"id": "rst"}],
+            "interfaces": [{"id": "i", "protocol": "p", "ports": [{"name": "clk", "direction": "in", "width": 1}]}]}
+    ports, errs = C.expected_ports(spec)
+    assert ports == [("clk", "in", 1), ("rst", "in", 1)] and not errs
+    edit_yaml(proj / "arch/modules/qgain/spec.yaml", lambda d: d["interfaces"][0]["ports"][0].update(width="1 differential pair"))
+    rc, out = run("plm.py", proj, M, "stub")
+    assert rc == 1 and "s_axis_tdata" in out and "1 differential pair" in out
+
+
+def test_document_markers_and_uncited_stage(proj):
+    run("plm.py", proj, M, "readiness")
+    run("plm.py", proj, M, "stub")
+    doc = proj / "pl/qgain/uarch/UARCH.md"
+    doc.write_text(doc.read_text().replace("<!-- gen:latency -->\n", "").replace("<!-- /gen:latency -->\n", ""))
+    rc, _ = run("plm.py", proj, M, "uarch")
+    assert any("no marker pair for table latency" in f for f in result(proj, "uarch")["failures"])
+    edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d["nodes"][2].pop("ref_stage"))
+    run("plm.py", proj, M, "uarch")
+    assert any("model stage output cited by no node" in f for f in result(proj, "uarch")["failures"])
+
+
+def test_issue_without_kind_column(proj):
+    (proj / "syr/issues.md").write_text("| ID | Question | Raised by | Status |\n|---|---|---|---|\n")
+    rc, out = run("issue.py", proj, M, "--id", "ISS-14", "--kind", "finding", "--raised-by", "r", "--text", "Why?")
+    assert rc == 0, out
+    assert "| ISS-14 | [kind: finding] Why? | r | open |" in (proj / "syr/issues.md").read_text()
+    (proj / "syr/config.yaml").write_text("issues: {}\n")
+    assert run("issue.py", proj, M, "--id", "ISS-15", "--kind", "finding", "--raised-by", "r", "--text", "Why?")[0] == 2
+    assert run("issue.py", proj, M, "--id", "ISS-15", "--kind", "finding", "--owner", "someone", "--raised-by", "r", "--text", "Why?")[0] == 0
+
+
 def test_failure_held_by_issue(proj):
     tp = proj / "arch/modules/qgain/testplan.yaml"
     edit_yaml(tp, lambda d: d["testpoints"].pop(1))

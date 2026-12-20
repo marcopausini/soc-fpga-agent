@@ -62,14 +62,8 @@ UARCH_MD = """# qgain µarch (test fixture)
 
 ## Stages
 
-<!-- gen:stages -->
-<!-- /gen:stages -->
-
-## Fixed-point nodes
-
-<!-- gen:nodes -->
-<!-- /gen:nodes -->
-"""
+""" + "".join(f"\n## {t}\n\n<!-- gen:{t} -->\n<!-- /gen:{t} -->\n" for t in
+                ("elements", "stages", "latency", "nodes", "stall", "crossings", "resets", "controls", "open_cases", "resources", "modules", "registers"))
 
 PROPS = """// properties of qgain, ports only (test fixture)
 module qgain_props (input logic clk, input logic rst, input logic s_axis_tvalid, input logic m_axis_tvalid);
@@ -104,6 +98,8 @@ def proj(tmp_path, monkeypatch):
     monkeypatch.setenv("GIT_CONFIG_GLOBAL", str(home / ".gitconfig"))
     for k, v in GIT_ENV.items():
         monkeypatch.setenv(k, v)
+    (tmp_path / "work").mkdir()
+    monkeypatch.chdir(tmp_path / "work")
     root = tmp_path / "proj"
     shutil.copytree(FIX / "project", root)
     tools = tmp_path / "tools"
@@ -134,7 +130,7 @@ def proj(tmp_path, monkeypatch):
             "spec": {"dir": "arch/modules/qgain"}, "part": "invented-part",
             "tb_dir": "pl/qgain/tb", "dut_path": "tb_top.dut", "deny": ["legacy/rtl"],
             "lint": {"command": "true {target}", "targets": ["syntax", "lint"]},
-            "sim": {"command": f"{py} {tools / 'sim.py'} {{rtl}} {{out}} {{extra}}", "result": "{out}/results.json",
+            "sim": {"command": f"{py} {tools / 'sim.py'} {{rtl}} {{out}} {{extra}} {{seed}}", "result": "{out}/results.json",
                     "coverage": "true"},
             "tb_compile": "true",
             "cdc": {"script": "lint/cdc/cdc_check.tcl", "waivers": "lint/cdc/cdc_waivers.tcl"}}},
