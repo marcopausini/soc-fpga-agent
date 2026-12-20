@@ -1,3 +1,0 @@
-header: {level: system, status: draft}
-parameters:
-- {id: PA0001, name: Reference frequency, value: '10', unit: MHz, source: [{section: '9.4', exact: Reference frequency, role: parameters-index-row}]}

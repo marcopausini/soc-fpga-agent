@@ -1,3 +1,0 @@
-header: {level: system, status: draft}
-issues:
-- {id: IS0001, iss: ISS-1, subtype: gap, mark: stub, concerns: [], area: clocking, source: [{section: '4', exact: STUB pending., role: text}]}
