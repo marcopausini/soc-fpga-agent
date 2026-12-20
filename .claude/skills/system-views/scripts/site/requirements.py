@@ -30,7 +30,7 @@ class Items:
     def __init__(self, P):
         self.P = P
         self.T = Trace(P)
-        self.sfu, self.cfg = P.sfu, P.cfg
+        self.sfu, self.cfg, self.repo = P.sfu, P.cfg, P.repo
         self.rev, self.rev_date, self.dirty = P.rev, P.rev_date, P.dirty
         self.modules = P.modules
         self.items = OrderedDict()
@@ -307,7 +307,7 @@ def build_requirements(P):
     <span class="lg"><span class="bk b-orphan"></span>orphan, traced to nothing</span>
     <span class="lg">VCRM: a count opens its module requirements</span>
   </div>
-  <div class="gen muted">build.py · {esc(D.sfu.name)} @ <span class="mono">{esc(D.rev[:7])}</span> {esc(D.rev_date[:10])}{" · working tree changed" if D.dirty else ""}</div>
+  <div class="gen muted">build.py · {esc(D.repo)} @ <span class="mono">{esc(D.rev[:7])}</span> {esc(D.rev_date[:10])}{" · working tree changed" if D.dirty else ""}</div>
 </footer>''')
     o.append('</div>')
     o.append('<div class="tip rqtip" id="tip" role="tooltip" hidden></div>')

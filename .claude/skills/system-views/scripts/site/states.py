@@ -119,7 +119,7 @@ def wp(D, paths, pattern=None, label='', href='', note='', what=None):
     """The state of one work product made of `paths`, by the rules of this module."""
     what = what or ', '.join(paths)
     if not all((D.sfu / p).exists() for p in paths):
-        return cell('none', '', f'no {what} in {D.sfu.name}', href, note)
+        return cell('none', '', f'no {what} in {D.repo}', href, note)
     day = changed(D, paths)
     t = tag_holding(D, paths, pattern) if pattern else ''
     if t:
@@ -147,7 +147,7 @@ def lifecycle(D, L):
     released_mods = set(re.findall(r'modules/([a-z_]+)/spec\.yaml', D.release_readme))
 
     def blank(lvl_ok):
-        return {c['code']: (cell('none', '', f'no file of this process in {D.sfu.name}') if level[c['code']] in lvl_ok
+        return {c['code']: (cell('none', '', f'no file of this process in {D.repo}') if level[c['code']] in lvl_ok
                             else cell('na', '', f'{c["code"]} is a {level[c["code"]]}-level process (methodology.md §1)'))
                 for c in cols}
 
@@ -218,7 +218,7 @@ def lifecycle(D, L):
             c['PLA'] = cell('none', '', f'no {d}/spec.yaml')
         c['PLM'] = cell('none', '', f'no micro-architecture file in {d}/', L.module_href(m, 'uarch') if m in D.specs else '')
         c['RTL'] = (wp(D, [f'rtl/{m}'], None, 'RTL') if (D.sfu / 'rtl' / m).exists() else
-                    cell('none', '', f'no rtl/{m}/ in {D.sfu.name} (the legacy RTL under reference/ is not a work product)'))
+                    cell('none', '', f'no rtl/{m}/ in {D.repo} (the legacy RTL under reference/ is not a work product)'))
         tp = f'{d}/testplan.yaml'
         if (D.sfu / tp).exists():
             ntp = len((D.tests.get(m) or {}).get('testpoints') or [])

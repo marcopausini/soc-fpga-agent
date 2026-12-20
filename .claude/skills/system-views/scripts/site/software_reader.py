@@ -394,7 +394,7 @@ class Reader:
         for mid in methods:
             methods[mid]['owner_procedure_calls'] = [pid for pid in procs if mid in matrix[pid] and matrix[pid][mid]['steps']]
         return OrderedDict(
-            about=OrderedDict(project=D.sfu.name, revision=D.rev_short, revision_full=D.rev, dirty=bool(D.dirty),
+            about=OrderedDict(project=D.repo, revision=D.rev_short, revision_full=D.rev, dirty=bool(D.dirty),
                               reader='WI-050 software_reader.py', value_form='{v, src[, how]} or {v: null, state: not stated, src}'),
             procedures=procs, methods=methods, interface_methods=iface, unresolved_calls=unresolved,
             goal_tree=self.goal_tree(procs), call_matrix=matrix)
@@ -435,7 +435,7 @@ def run(project, out):
     out = Path(out)
     out.mkdir(parents=True, exist_ok=True)
     (out / 'software.json').write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding='utf-8')
-    write_findings(out / 'findings.md', fs, f'{D.sfu.name} {D.rev_short}')
+    write_findings(out / 'findings.md', fs, f'{D.repo} {D.rev_short}')
     print(f'{len(data["procedures"])} procedures, {len(data["methods"])} spec methods, '
           f'{len(data["interface_methods"])} interface methods, {len(data["unresolved_calls"])} unresolved calls, '
           f'{len(fs)} findings -> {out}')

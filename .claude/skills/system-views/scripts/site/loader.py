@@ -47,6 +47,8 @@ class Project:
         if not common.PRES:
             common.configure(sfu)
         self.sfu = Path(sfu)
+        # the repository's name on the pages: the presentation file, else the folder (a clone's folder name varies)
+        self.repo = (common.PRES.get('project') or {}).get('repository') or self.sfu.resolve().name
         self.thread, self.module = thread or common.THREAD, module or common.MODULE
         thread, module = self.thread, self.module
         s = self.sfu

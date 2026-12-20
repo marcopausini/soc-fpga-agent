@@ -1349,7 +1349,7 @@ def page(P, M, views, I, scen, reqs, iss, counts, checks):
     <div class="rbody" id="r-det" hidden></div>
   </aside>
 </main>''')
-    o.append(f'<footer class="sxfoot muted">build.py · {esc(P.sfu.name)} @ <span class="mono">{esc(P.rev[:7])}</span> {esc(P.rev_date[:10])} · '
+    o.append(f'<footer class="sxfoot muted">build.py · {esc(P.repo)} @ <span class="mono">{esc(P.rev[:7])}</span> {esc(P.rev_date[:10])} · '
              f'{esc(M.tree_file)} · {esc(M.l1_file)} · {esc(M.l1_dir)}/ · {esc(M.thread_file)} · {release_foot(rels, M)}'
              f'{" · working tree changed" if P.dirty else ""} · built {esc(built)}</footer>')
     o.append('</div>')

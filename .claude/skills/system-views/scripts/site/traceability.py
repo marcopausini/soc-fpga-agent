@@ -28,7 +28,7 @@ REASON = re.compile(r'^(SD-\d+|RC-\d+|ISS-\d+|[A-Z]{2,4}-D\d+)$')
 
 class Trace:
     def __init__(self, P):
-        self.repo = P.sfu.name
+        self.repo = P.repo
         self.P = P
         self._forward()
         self._groups()

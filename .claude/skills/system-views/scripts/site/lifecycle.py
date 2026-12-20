@@ -250,10 +250,10 @@ def build_index(D):
   <div>
     <div class="eyebrow">{esc(PROJ)} · {esc(D.name(D.soi) if D.soi in D.ptree else PROJ)} · life cycle</div>
     <h1>Where the {esc(PROJ)} stands in its life cycle</h1>
-    <p class="revscope">State of {esc(D.sfu.name)} main only: work on run branches is not shown.</p>
+    <p class="revscope">State of {esc(D.repo)} main only: work on run branches is not shown.</p>
   </div>
   <dl class="rev" >
-    <div><dt>Built from</dt><dd class="mono">{esc(D.sfu.name)} @ {esc(D.rev_short)}</dd></div>
+    <div><dt>Built from</dt><dd class="mono">{esc(D.repo)} @ {esc(D.rev_short)}</dd></div>
     <div><dt>Commit date</dt><dd class="mono num">{esc(D.rev_date[:16].replace("T", " "))}</dd></div>
     <div><dt>Newest tag</dt><dd class="mono">{esc(D.newest_tag or "none")}{(" · " + esc(D.newest_tag_date)) if D.newest_tag_date else ""}</dd></div>
     <div><dt>Page built</dt><dd class="mono num">{esc(built)} {dirty}</dd></div>

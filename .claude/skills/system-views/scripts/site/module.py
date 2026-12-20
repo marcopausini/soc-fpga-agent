@@ -1675,7 +1675,7 @@ def build_module(D, m):
     <h1><span class="mono">{esc(m)}</span> <span class="h1name">{esc(e.get("name", ""))}</span></h1>
   </div>
   <dl class="rev">
-    <div><dt>Built from</dt><dd class="mono">{esc(D.sfu.name)} @ {esc(D.rev_short)}</dd></div>
+    <div><dt>Built from</dt><dd class="mono">{esc(D.repo)} @ {esc(D.rev_short)}</dd></div>
     <div><dt>Specification</dt><dd class="mono">{esc(rel_tag or "no tag")} {base_mark()}</dd></div>
     <div><dt>Commit date</dt><dd class="mono num">{esc(D.rev_date[:16].replace("T", " "))}</dd></div>
     <div><dt>Page built</dt><dd class="mono num">{esc(built)} {dirty}</dd></div>
