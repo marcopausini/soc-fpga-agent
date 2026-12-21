@@ -42,7 +42,7 @@ def test_check_passes(proj):
     rc, out = run("rtl.py", proj, M, "check", "--seed", "7")
     assert rc == 0, out
     r = result(proj, "rtl-check")
-    assert r["seed"] == 7 and set(r["checks"]) == {"frozen", "lint", "latch", "ports", "simulation", "coverage", "trace"}
+    assert r["seed"] == 7 and set(r["checks"]) == {"frozen", "lint", "latch", "ports", "hierarchy", "simulation", "coverage", "trace"}
     assert "rtl-1" in (proj / "pl/qgain/checks/check-log.md").read_text()
 
 
@@ -135,7 +135,7 @@ def test_variants(proj):
     rc, out = run("rtl.py", proj, M, "variants")
     assert rc == 0, out
     r = result(proj, "variants")
-    assert [v["row"] for v in r["variants"]] == ["C-1", "C-2"] and all(v["caught"] for v in r["variants"])
+    assert [v["row"] for v in r["variants"]] == ["C-1", "C-2"] and all(v["verdict"] == "caught" for v in r["variants"])
     assert "force tb_top.dut.s1_v = 0;" in (proj / "pl/qgain/checks/variants/variant_C_1.sv").read_text()
     edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d["controls"][1].update(flags=[]))
     rc, _ = run("rtl.py", proj, M, "variants")
@@ -398,7 +398,8 @@ def hierarchical(proj, tmp_path):
                                     "module qgain_sync (input logic d);\n  qgain_bit u_bit (.d);\nendmodule\n")
     edit_yaml(proj / "pl/config.yaml", lambda d: d["modules"][M].update(rtl_extra=["shared/sync.sv"]))
     edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d["modules"].append(
-        {"name": "qgain_lane", "implements": ["E-mul"], "top": False}))
+        {"name": "qgain_lane", "implements": ["E-mul"], "top": False, "instances": ["u_lane0", "u_lane1"]}) or d["modules"].append(
+        {"name": "qgain_sat", "implements": ["E-mul"], "top": False, "instances": ["u_lane0.u_sat", "u_lane1.u_sat"]}))
 
 
 def test_check_hierarchical_top(proj, tmp_path):
@@ -409,7 +410,7 @@ def test_check_hierarchical_top(proj, tmp_path):
     rc, out = run("rtl.py", proj, M, "check", "--seed", "3", env={"FAKE_SUB": "1"})
     assert rc == 0, out
     r = result(proj, "rtl-check")
-    assert r["checks"]["ports"] == "pass" and r["checks"]["trace"] == "pass"
+    assert r["checks"]["ports"] == "pass" and r["checks"]["trace"] == "pass" and r["checks"]["hierarchy"] == "pass"
 
 
 def test_check_undeclared_module_still_fails(proj, tmp_path):

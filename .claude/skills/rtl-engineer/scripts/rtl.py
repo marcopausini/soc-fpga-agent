@@ -345,6 +345,79 @@ def ast_modules(ast):
     return {x for x in names if x}
 
 
+def ast_instances(ast, top):
+    """{path below the top: module} of every instance in a slang AST JSON, generate scopes in the path (`g_k[2]`
+    for the entry of a generate loop whose genvar is 2, `g_one` for a named generate block). slang writes the body of
+    a repeated instance as a string "<address> <definition>": its hierarchy is that of the definition's first body."""
+    bodies = {}
+
+    def dname(n):
+        b = n.get("body")
+        if isinstance(b, str):
+            return b.split()[-1]
+        d = str((b or {}).get("definition") or "").split()
+        return d[-1] if d else (b or {}).get("name") or n.get("definition") or n.get("name")
+
+    def collect(n):
+        if n.get("kind") == "Instance" and isinstance(n.get("body"), dict):
+            bodies.setdefault(dname(n), n["body"])
+    walk(ast, collect)
+    out = {}
+
+    def scan(members, prefix, depth):
+        for n in members or []:
+            if not isinstance(n, dict) or depth > 64:
+                continue
+            k = n.get("kind")
+            if k == "Instance":
+                d, path = dname(n), prefix + [n["name"]]
+                out[".".join(path)] = d
+                scan((bodies.get(d) or {}).get("members"), path, depth + 1)
+            elif k == "GenerateBlockArray":
+                for i, e in enumerate(x for x in n.get("members") or [] if isinstance(x, dict) and x.get("kind") == "GenerateBlock"):
+                    if not e.get("isUninstantiated"):
+                        idx = next((m.get("value") for m in e.get("members") or [] if isinstance(m, dict) and m.get("kind") == "Parameter"), i)
+                        scan(e.get("members"), prefix + [f"{n['name']}[{idx}]"], depth + 1)
+            elif k == "GenerateBlock" and not n.get("isUninstantiated"):
+                scan(n.get("members"), prefix + ([n["name"]] if n.get("name") else []), depth + 1)
+    scan((bodies.get(top) or {}).get("members"), [], 0)
+    return out
+
+
+def resolve(path, insts):
+    """The instance paths of `insts` that a µarch path names: itself, or the paths that differ from it only by
+    generate scopes (`u_lane.u_sat` names `u_lane.g_k[0].u_sat` … `u_lane.g_k[5].u_sat`)."""
+    if path in insts:
+        return [path]
+    want = path.split(".")
+    hits = []
+    for p in insts:
+        seg = p.split(".")
+        own = [s for i, s in enumerate(seg) if ".".join(seg[:i + 1]) in insts]
+        if own == want and seg[-1] == want[-1]:
+            hits.append(p)
+    return sorted(hits)
+
+
+def chk_hierarchy(pr, ast, ua):
+    """RTL 1: each instance path the µarch states (`modules[].instances`) is in the RTL, of that module, and every
+    instance of a µarch module is stated."""
+    if ast is None:
+        return []
+    if "error" in ast:
+        return [ast["error"]]
+    insts, fails, seen = ast_instances(ast, pr.module), [], set()
+    for m in ua.get("modules") or []:
+        for p in m.get("instances") or []:
+            hits = resolve(p, insts)
+            fails += [f"instance {p} of {m['name']}: not in the RTL"] if not hits else []
+            fails += [f"instance {h}: module {insts[h]} in the RTL, {m['name']} in uarch.yaml" for h in hits if insts[h] != m["name"]]
+            seen.update(hits)
+    names = {m["name"] for m in ua.get("modules") or [] if not m.get("top")}
+    fails += [f"instance {p} of {d}: not stated in uarch.yaml modules[].instances" for p, d in insts.items() if d in names and p not in seen]
+    return fails
+
+
 def extra_defined(pr):
     """Modules and interfaces defined in the files of `rtl_extra` (company shared blocks, PLM 3): not modules of the
     µarch, nor are the blocks they contain. A file that cannot be read is a broken input."""
@@ -554,10 +627,12 @@ def cmd_check(pr, a):
         res["lint"] = chk_lint(pr, a, ws)
     if want("latch"):
         res["latch"] = chk_latch(pr, a)
-    if want("ports") or want("trace"):
+    if want("ports") or want("trace") or want("hierarchy"):
         ast = slang_ast(pr, a)
     if want("ports"):
         res["ports"] = chk_ports(pr, ast, ua)
+    if want("hierarchy"):
+        res["hierarchy"] = chk_hierarchy(pr, ast, ua)
     if want("simulation"):
         res["simulation"], sim_res = chk_sim(pr, a, seed)
     if want("coverage"):
@@ -743,7 +818,8 @@ def cdc_waived(ws, row):
 
 
 LICENCE_RE = re.compile(r"licen[cs]e[^\n]*(not available|unavailable|denied|checkout failed|could not be checked out|"
-                        r"no such feature|feature[^\n]*not found)", re.I)
+                        r"no such feature|feature[^\n]*not found)|\bELC005\b|fail\w* to check ?out licen[cs]e", re.I)
+WAITING_RE = re.compile(r"waiting for licen[cs]e", re.I)  # JasperGold waiting inside its own process (no -no_wait)
 
 
 def parse_jg(csv_path):
@@ -868,22 +944,21 @@ def sby_text(pr, files, props, ua, time_limit):
     `cover` (every cover), on the same files and properties as JasperGold. As JasperGold's reset analysis: the
     initial state is the state after two reset cycles (`sim -w`; sampled values of the properties included), and the reset is held inactive afterwards by an
     assumption bound to the module."""
-    clk = next((c["id"] for c in pr.spec().get("clocks") or []), "clk")
+    clks = [c["id"] for c in pr.spec().get("clocks") or []] or ["clk"]
+    clk = clks[0]
     rsts = ua.get("resets") or []
     active = " || ".join((r["port"] if r["active"] == "high" else f"!{r['port']}") for r in rsts)
-    ports = ", ".join([f"input logic {clk}"] + [f"input logic {r['port']}" for r in rsts])
+    ports = ", ".join([f"input logic {clk}"] + [f"input logic {r['port']}" for r in rsts if r["port"] != clk])
     m = pr.module
     reset = (f"// generated by rtl.py impl (D-18): the reset held inactive after the initial reset state\n"
              f"module {m}_sby_reset({ports});\n" + (f"  always @* assume(!({active}));\n" if rsts else "") +
              f"endmodule\nbind {m} {m}_sby_reset u_sby_reset(.*);\n")
     srcs = [Path(f) for f in files] + [Path(props)]
-    slang = (pr.cfg.get("tools") or {}).get("yosys_reader", "slang") == "slang"
-    names = " ".join(f.name for f in srcs) + f" {m}_sby_reset.sv"
-    read = (f"plugin -i slang\nread_slang {names} --top {m}" if slang else f"read -formal {names}")
-    sim = (f"async2sync\nchformal -lower\nsim -clock {clk} " + " ".join(("-reset " if r["active"] == "high" else "-resetn ") + r["port"] for r in rsts)
+    read = "\n".join(C.formal_read(pr, [f.name for f in srcs] + [f"{m}_sby_reset.sv"], m))
+    sim = (f"async2sync\nchformal -lower\nsim " + "".join(f"-clock {c} " for c in clks) + " ".join(("-reset " if r["active"] == "high" else "-resetn ") + r["port"] for r in rsts)
            + " -rstlen 2 -n 2 -w\n") if rsts else ""
     job = (f"[tasks]\nprove\ncover\n\n[options]\nprove: mode prove\ncover: mode cover\ncover: depth 40\n"
-           f"timeout {time_limit}\nmulticlock off\n\n[engines]\nprove: abc pdr\ncover: smtbmc\n\n"
+           f"timeout {time_limit}\nmulticlock {'on' if len(clks) > 1 else 'off'}\n\n[engines]\nprove: abc pdr\ncover: smtbmc\n\n"
            f"[script]\n{read}\nprep -top {m}\n{sim}\n[files]\n" + "".join(f"{f}\n" for f in srcs) + f"{m}_sby_reset.sv\n")
     return job, reset
 
@@ -930,11 +1005,14 @@ def run_sby(pr, a, pkg, files, props, ua):
 
 
 def run_jasper(pr, a, pkg, tcl, fl, clocks, rst):
-    """JasperGold on the fixed jg.tcl, with `tools.jasper_args` (a switch the host's OS needs). A run that ends on
-    a licence not available is started again every `--licence-poll` s until `--licence-wait` s have passed; then
-    formal is a broken tool (no licence), never a pass. A lock of a killed run (`jgproject`) is removed first."""
+    """JasperGold on the fixed jg.tcl, with `tools.jasper_args` (a switch the host's OS needs) and `-no_wait`, so that
+    a missing licence ends the run instead of a wait inside JasperGold. A run that ends on a licence not available is
+    started again every `--licence-poll` s until `--licence-wait` s have passed; a run stopped at `--timeout` while its
+    log says it waits for a licence counts the same; then NoLicence (formal on SymbiYosys, D-18), never a pass. A
+    lock of a killed run (`jgproject`) is removed first."""
     import time
     jargs = str((pr.cfg.get("tools") or {}).get("jasper_args", "")).split()
+    jargs += [] if "-no_wait" in jargs else ["-no_wait"]
     exe = None if a.dry_run else pr.tool("jasper", "jg")
     t0 = time.monotonic()
     while True:
@@ -947,7 +1025,8 @@ def run_jasper(pr, a, pkg, tcl, fl, clocks, rst):
         if rc is None:
             return None
         log = (pkg / "jg.log").read_text(errors="replace") if (pkg / "jg.log").exists() else ""
-        no_lic = rc not in (0, 124) and not (pkg / "results" / "jg.csv").is_file() and LICENCE_RE.search(log)
+        no_lic = not (pkg / "results" / "jg.csv").is_file() and (
+            (rc not in (0, 124) and LICENCE_RE.search(log)) or (rc == 124 and WAITING_RE.search(log)))
         if not no_lic:
             break
         waited = time.monotonic() - t0
@@ -961,18 +1040,19 @@ def run_jasper(pr, a, pkg, tcl, fl, clocks, rst):
 
 
 # ---------------------------------------------------------------- §4.3 negative control
-def variant_files(pr, ua):
+def variant_files(pr, ua, insts=None):
     """One file per control row: every flag of its control decisions stuck at its reset value, each forced at
     `<dut_path>.<path>.<name>` (`path`: the flag's instance below the DUT); a decision with no flag gives
-    its variant by its `override` (`defparam <dut_path>.<path>.<parameter> = <value>`)."""
+    its variant by its `override` (`defparam <dut_path>.<path>.<parameter> = <value>`). With the RTL's hierarchy
+    (`insts`, from slang), a path is resolved through generate scopes: a path that names several instances (one
+    per generate entry) forces or overrides each; a path that names none makes the row broken (its reason)."""
     dut = pr.mcfg.get("dut_path")
     if not dut:
         raise C.Broken("no dut_path (hierarchical path of the DUT in the testbench) in pl/config.yaml")
     rows = [r["id"] for r in (pr.controls() or {}).get("rows", [])]
-    out, missing = {}, []
+    out, missing, broken = {}, [], {}
     d = pr.checks / "variants"
     d.mkdir(exist_ok=True)
-    at = lambda x: ".".join([dut] + ([x["path"]] if x.get("path") else []))
     for row in rows:
         ctls = [c for c in ua.get("controls") or [] if row in c["rows"]]
         flags = [f for c in ctls for f in c["flags"]]
@@ -982,34 +1062,66 @@ def variant_files(pr, ua):
             continue
         names = ", ".join([f"{(f['path'] + '.') if f.get('path') else ''}{f['name']}" for f in flags] +
                           [f"{o['parameter']}={o['value']}" for o in ovs])
+        lost = [x["path"] for x in flags + ovs if x.get("path") and insts is not None and not resolve(x["path"], insts)]
+        if lost:
+            broken[row] = (names, f"instance path {', '.join(sorted(set(lost)))} not in the RTL's hierarchy (generate scopes included)")
+            continue
+        at = lambda x: [".".join([dut, q]) for q in resolve(x["path"], insts)] if x.get("path") and insts is not None \
+            else [".".join([dut] + ([x["path"]] if x.get("path") else []))]  # noqa: E731
         name = re.sub(r"\W", "_", row)
-        forces = "".join(f"    force {at(f)}.{f['name']} = {f['reset']};\n" for f in flags)
-        params = "".join(f"  defparam {at(o)}.{o['parameter']} = {o['value']};\n" for o in ovs)
+        forces = "".join(f"    force {q}.{f['name']} = {f['reset']};\n" for f in flags for q in at(f))
+        params = "".join(f"  defparam {q}.{o['parameter']} = {o['value']};\n" for o in ovs for q in at(o))
         body = (f"// Faulty variant of {row}: {names}; generated by rtl.py variants.\n"
                 f"module variant_{name};\n{params}" + (f"  initial begin\n    #0;\n{forces}  end\n" if forces else "") + "endmodule\n")
         p = d / f"variant_{name}.sv"
         p.write_text(body)
         out[row] = (p, names)
-    return out, missing
+    return out, missing, broken
+
+
+def row_tests(pr, row):
+    """The tests of the testpoints that show a control row: its id or one of its requirements in `shows`."""
+    r = next((x for x in (pr.controls() or {}).get("rows", []) if x["id"] == row), {})
+    keys = {row, *r.get("requirement", [])}
+    return {t["test"] for t in (pr.testplan() or {}).get("testpoints", []) if t.get("test") and keys & set(t.get("shows", []))}
 
 
 def cmd_variants(pr, a):
+    """RTL §4.3: every row run, also after a broken one; a variant is caught only at its row: a failing test of a
+    testpoint that shows the row, or its property `a_<row>` among the failed assertions (`assertion_failures`
+    as a list of labels). The result names every row: caught, not caught, broken."""
     ua = pr.uarch()
-    vs, missing = variant_files(pr, ua)
+    ast = None if a.dry_run else slang_ast(pr, a)
+    insts = ast_instances(ast, pr.module) if ast and "error" not in ast else None
+    vs, missing, broken = variant_files(pr, ua, insts)
     fails = [f"control row {r}: no flag and no override in its control decisions to make a faulty variant" for r in missing]
-    rows = []
+    rows = [{"row": r, "flag": n, "verdict": "broken", "reason": why} for r, (n, why) in broken.items()]
+    rows += [{"row": r, "flag": "", "verdict": "not caught", "reason": "no flag and no override"} for r in missing]
     for row, (p, flag) in vs.items():
-        res = run_sim(pr, a, a.seed or 1, pr.checks / "variants" / re.sub(r"\W", "_", row), extra=[p])
+        try:
+            res = run_sim(pr, a, a.seed or 1, pr.checks / "variants" / re.sub(r"\W", "_", row), extra=[p])
+        except C.Broken as ex:  # no result file (elaboration, compile): this row broken, the next rows still run
+            rows.append({"row": row, "flag": flag, "verdict": "broken", "reason": str(ex)})
+            continue
         if res is None:
             continue
         if res.get("tool_errors"):
-            raise C.Broken(f"faulty variant of {row}: the run reports {res['tool_errors']} tool errors, not a caught variant")
+            rows.append({"row": row, "flag": flag, "verdict": "broken", "reason": f"{res['tool_errors']} tool errors in the run"})
+            continue
         ok, bad = plm.sim_verdict(res)
-        rows.append({"row": row, "flag": flag, "caught": not ok, "failing_tests": bad})
-        if ok:
-            fails.append(f"faulty variant of {row} ({flag}) not caught by the testbench: a testpoint for PLM activity 3")
+        props = res.get("assertion_failures") if isinstance(res.get("assertion_failures"), list) else []
+        own = sorted(set(bad) & row_tests(pr, row)) + [x for x in props if str(x).split(".")[-1] == f"a_{plm.label(row)}"]
+        rows.append({"row": row, "flag": flag, "verdict": "caught" if own else "not caught", "failing_tests": bad, "at_row": own})
+        if not own:
+            fails.append(f"faulty variant of {row} ({flag}) not caught at its row" + (f" (other tests fail: {', '.join(bad)})" if bad else "")
+                         + ": a testpoint for PLM activity 3")
     if a.dry_run:
         return 0
+    rows.sort(key=lambda x: [int(n) if n.isdigit() else n for n in re.split(r"(\d+)", x["row"])])
+    bad_rows = [x for x in rows if x["verdict"] == "broken"]
+    if bad_rows:
+        fails += [f"faulty variant of {x['row']}: broken tool: {x['reason']}" for x in bad_rows]
+        return C.write_result(pr, "variants", "broken", fails, {"variants": rows})
     return C.write_result(pr, "variants", "pass" if not fails else "fail", fails, {"variants": rows})
 
 
@@ -1112,8 +1224,8 @@ def cmd_report(pr, a):
     out += ["", "## Testbench additions after its freeze", ""]
     out += [f"- {e['file']}: {e['note']} ({e['by']}, {e['frozen_at']})" for e in fz["entries"] if "earlier hash" in (e.get("note") or "")] or ["- none"]
     v, m = load("variants") or {}, load("mutants") or {}
-    out += ["", "## Faulty variants", "", "| Control row | Flag | Caught |", "|---|---|---|"]
-    out += [f"| {r['row']} | {r['flag']} | {'yes' if r['caught'] else 'no'} |" for r in v.get("variants", [])]
+    out += ["", "## Faulty variants", "", "| Control row | Flag | Verdict at its row |", "|---|---|---|"]
+    out += [f"| {r['row']} | {r['flag']} | {r.get('verdict', 'caught' if r.get('caught') else 'not caught')} |" for r in v.get("variants", [])]
     out += ["", f"## Mutants: {m.get('count', '-')} run, {m.get('killed', '-')} killed, kill rate {m.get('kill_rate_pct', '-')} %", ""]
     out += [f"- {s['id']} {s['file']}:{s['line']}: `{s['before']}` → `{s['after']}`" for s in m.get("survivors", [])] or ["- no survivor"]
     conv = pr.wp("reports", "conventions.md")

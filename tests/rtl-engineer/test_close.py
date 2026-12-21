@@ -7,14 +7,15 @@ from rtle_support import edit_yaml, result, run
 from test_fixes_part2 import M, jasper_env, ready, script
 
 V = "pl/qgain/checks/variants/variant_{}.sv"
+SUB = {"FAKE_SUB": "1"}  # the stand-in slang writes a hierarchy below the top
 
 
 def test_variant_flag_forced_at_its_instance_path(proj):
     ready(proj)
-    edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d["controls"][0]["flags"][0].update(path="u_lane.g[0]"))
-    rc, out = run("rtl.py", proj, M, "variants")
+    edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d["controls"][0]["flags"][0].update(path="u_lane0.g_k[1].u_sat"))
+    rc, out = run("rtl.py", proj, M, "variants", env=SUB)
     assert rc == 0, out
-    assert "force tb_top.dut.u_lane.g[0].s1_v = 0;" in (proj / V.format("C_1")).read_text()
+    assert "force tb_top.dut.u_lane0.g_k[1].u_sat.s1_v = 0;" in (proj / V.format("C_1")).read_text()
     assert "force tb_top.dut.gain_q = 0;" in (proj / V.format("C_2")).read_text()
 
 
@@ -28,15 +29,15 @@ def test_variant_flag_path_refused_by_schema(proj):
 def test_variant_row_without_flag_by_parameter_override(proj):
     ready(proj)
     edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d["controls"][1].update(
-        flags=[], override={"parameter": "SATURATE", "value": 0, "path": "u_sat"}))
-    rc, out = run("rtl.py", proj, M, "variants")
+        flags=[], override={"parameter": "SATURATE", "value": 0, "path": "u_sync"}))
+    rc, out = run("rtl.py", proj, M, "variants", env=SUB)
     assert rc == 0, out
     v = (proj / V.format("C_2")).read_text()
-    assert "defparam tb_top.dut.u_sat.SATURATE = 0;" in v and "force" not in v
+    assert "defparam tb_top.dut.u_sync.SATURATE = 0;" in v and "force" not in v
     r = result(proj, "variants")
     assert {x["row"]: x["flag"] for x in r["variants"]}["C-2"] == "SATURATE=0"
     edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d["controls"][1].pop("override"))
-    rc, _ = run("rtl.py", proj, M, "variants")
+    rc, _ = run("rtl.py", proj, M, "variants", env=SUB)
     assert rc == 2 and any("C-2: no flag and no override" in x for x in result(proj, "variants")["failures"])
 
 
@@ -81,7 +82,7 @@ def test_d18_symbiyosys_when_jaspergold_has_no_licence(proj, tmp_path):
     assert "no JasperGold licence" in r["figures"]["formal_no_licence"]
     job = (proj / "pl/qgain/checks/impl/sby/formal.sby").read_text()
     assert "prove: mode prove" in job and "cover: mode cover" in job and "prep -top qgain" in job
-    assert "sim -clock clk -reset rst -rstlen 2 -n 2 -w" in job
+    assert "sim -clock clk -clock clk_ctl -reset rst -rstlen 2 -n 2 -w" in job and "multiclock on" in job
 
 
 def test_d18_same_pass_rule_on_symbiyosys(proj, tmp_path):

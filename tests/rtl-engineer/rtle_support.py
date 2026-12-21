@@ -65,14 +65,17 @@ UARCH_MD = """# qgain µarch (test fixture)
 """ + "".join(f"\n## {t}\n\n<!-- gen:{t} -->\n<!-- /gen:{t} -->\n" for t in
                 ("elements", "stages", "latency", "nodes", "stall", "crossings", "resets", "controls", "open_cases", "resources", "modules", "registers"))
 
-PROPS = """// properties of qgain, ports only (test fixture)
+PROPS = """// properties of qgain, ports only, in the D-15 subset (test fixture)
 module qgain_props (input logic clk, input logic rst, input logic s_axis_tvalid, input logic m_axis_tvalid);
-  a_C_1: assert property (@(posedge clk) disable iff (rst) !s_axis_tvalid |-> ##3 !m_axis_tvalid);
+  logic [2:0] v_q;  // helper register: s_axis_tvalid 1 to 3 cycles back
+  logic rst_q;
+  always_ff @(posedge clk) begin v_q <= {v_q[1:0], s_axis_tvalid}; rst_q <= rst; end
+  a_C_1: assert property (@(posedge clk) disable iff (rst) v_q[2] || !m_axis_tvalid);
   c_C_1: cover property (@(posedge clk) !s_axis_tvalid);
-  a_C_2: assert property (@(posedge clk) rst |=> !m_axis_tvalid);
+  a_C_2: assert property (@(posedge clk) !rst_q || !m_axis_tvalid);
   c_C_2: cover property (@(posedge clk) rst);
-  a_latency: assert property (@(posedge clk) disable iff (rst) s_axis_tvalid |-> ##3 m_axis_tvalid);
-  c_latency: cover property (@(posedge clk) s_axis_tvalid ##3 m_axis_tvalid);
+  a_latency: assert property (@(posedge clk) disable iff (rst) !v_q[2] || m_axis_tvalid);
+  c_latency: cover property (@(posedge clk) v_q[2] && m_axis_tvalid);
 endmodule
 bind qgain qgain_props u_props (.*);
 """

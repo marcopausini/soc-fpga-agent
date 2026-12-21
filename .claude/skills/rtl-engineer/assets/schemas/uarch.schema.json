@@ -533,6 +533,14 @@
      },
      "top": {
       "type": "boolean"
+     },
+     "instances": {
+      "type": "array",
+      "items": {
+       "type": "string",
+       "pattern": "^[A-Za-z_][A-Za-z0-9_$]*(\\[[0-9]+\\])?(\\.[A-Za-z_][A-Za-z0-9_$]*(\\[[0-9]+\\])?)*$"
+      },
+      "description": "instance paths of this module below the top (e.g. u_ch0, u_ch0.u_sat: a path that leaves out generate scopes names every instance under them); RTL 1 uses them (rtl.py check, hierarchy)"
      }
     },
     "additionalProperties": false

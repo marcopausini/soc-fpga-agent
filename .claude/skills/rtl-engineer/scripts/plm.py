@@ -449,6 +449,29 @@ def check_unique(ua):
     return fails
 
 
+def check_instances(ua):
+    """PLM 2 states each instance path below the top: every module but the top gives its
+    `instances`; every flag `path` and override `path` is one of them."""
+    mods = ua.get("modules") or []
+    fails = [f"module {m['name']}: no instances (its instance paths below the top)" for m in mods if not m.get("top") and not m.get("instances")]
+    stated = {i for m in mods for i in m.get("instances") or []}
+    for c in ua.get("controls") or []:
+        for x in c.get("flags", []) + ([c["override"]] if c.get("override") else []):
+            if x.get("path") and not any(within(x["path"], i) for i in stated):
+                fails.append(f"control {c['id']}: path {x['path']} is not an instance path of modules[].instances")
+    return fails
+
+
+def within(path, stated):
+    """A path names a stated instance path: equal, or the stated one with scopes added (`u_ch0.g_k[0].u_sat` within
+    `u_ch0.u_sat`); RTL 1 checks it against the RTL's hierarchy."""
+    p, s = path.split("."), stated.split(".")
+    if p == s:
+        return True
+    it = iter(p)
+    return p[0] == s[0] and p[-1] == s[-1] and all(x in it for x in s)
+
+
 def budget_value(spec, bid):
     for b in spec.get("budgets") or []:
         if b["id"].upper() == bid and isinstance(b.get("value"), (int, float)):
@@ -506,7 +529,19 @@ def check_properties(pr, ua, ctl, dry):
         rc = C.run([slang, "--top", pr.module, str(stub), str(p)], log=pr.checks / "props-compile.log", dry=dry)
         if rc not in (0, None):
             fails.append(f"properties do not compile against the stub (slang exit {rc}, checks/props-compile.log)")
+        # D-15: the subset both formal engines read, decided by the SymbiYosys front end
+        script = "; ".join(C.formal_read(pr, [str(stub), str(p)], pr.module) + [f"prep -top {pr.module}"])
+        rc = C.run([pr.tool("yosys_suite", "yosys"), "-q", "-p", script], log=pr.checks / "props-formal.log", dry=dry)
+        if rc not in (0, None):
+            fails.append(f"properties not read by the SymbiYosys front end (D-15; yosys exit {rc}, checks/props-formal.log)")
+    fails += [f"D-15: {why} ({m.group(0).strip()[:40]})" for rx, why in D15 for m in re.finditer(rx, code)]
     return fails
+
+
+# D-15: what the SymbiYosys front end refuses, named for the author (the front end decides)
+D15 = [(r"\$past\s*\((?:[^()]|\([^()]*\))*@", "no clocking argument to $past"),
+       (r"\[\s*(\*|=|->)", "no repetition"), (r"##", "no sequence delay"), (r"\|[-=]>", "no implication: !a || b on a helper register"),
+       (r"\b(sequence|throughout|within|intersect|first_match)\b", "no sequence operator")]
 
 
 DOC_TABLES = ["elements", "stages", "latency", "nodes", "stall", "crossings", "resets", "controls", "open_cases",
@@ -608,7 +643,7 @@ def uarch_results(pr, ua, dry):
     res = {"schema": C.validate(ua, "uarch")}
     if res["schema"]:
         return res
-    res["schema"] += check_unique(ua)
+    res["schema"] += check_unique(ua) + check_instances(ua)
     res["arithmetic"] = check_arith(ua, facts) if facts else ["no checks/refmodel-facts.json: run readiness"]
     res["trace"] = check_trace(md, ua, ctl, tp)
     doc = pr.wp("uarch", "UARCH.md")

@@ -5,7 +5,14 @@ issues:
   file: <issues list, e.g. syr/issues.md>
   owners_from: <YAML with issues.owners, e.g. syr/config.yaml>
   range: <first>-<last>          # the run's issue numbers
-  kinds: {}                      # kind: default owner role, where owners_from maps role -> holder
+  kinds:                         # kind -> default owner role; required where owners_from maps role -> holder (issue.py refuses every kind without it)
+    architecture: <role>
+    input: <role>
+    method: <role>
+    microarchitecture: <role>
+    oracle: <role>
+    tool: <role>
+    verification: <role>
 company:
   common: {path: <checkout of the company common repository>, commit: <rev>}
   plugin: {path: <checkout of the company plugin repository>, commit: <rev>}

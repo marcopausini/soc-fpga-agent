@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Stand-in for slang in the tests: --ast-json writes the ports of FAKE_PORTS (JSON file) as the top's ports.
 FAKE_SUB adds a hierarchy below the top as slang writes it: two instances of a submodule `qgain_lane` (the second with
-its body as the string "<address> <definition>"), an interface instance `qgain_bus_if` and a block `qgain_sync` with
+its body as the string "<address> <definition>"), each with a generate loop `g_k` of two `qgain_sat` instances `u_sat`, an interface instance `qgain_bus_if` and a block `qgain_sync` with
 its own sub-block `qgain_bit`, each with ports of its own."""
 import json, os, sys
 a = sys.argv[1:]
@@ -16,7 +16,12 @@ if "--ast-json" in a:
         port = lambda n, d, w=1: {"kind": "Port", "name": n, "direction": d, "type": f"logic[{w - 1}:0]" if w > 1 else "logic"}  # noqa: E731
         body = lambda name, *m: {"kind": "InstanceBody", "name": name, "members": list(m)}  # noqa: E731
         members += [
-            {"kind": "Instance", "name": "u_lane0", "body": body("qgain_lane", port("lane_x", "In", 16), port("lane_y", "Out", 16))},
+            {"kind": "Instance", "name": "u_lane0", "body": body("qgain_lane", port("lane_x", "In", 16), port("lane_y", "Out", 16), {
+                "kind": "GenerateBlockArray", "name": "g_k", "members": [
+                    {"kind": "GenerateBlock", "name": "", "isUninstantiated": False, "members": [
+                        {"kind": "Parameter", "name": "k", "value": str(k)},
+                        {"kind": "Instance", "name": "u_sat", "body": body("qgain_sat") if k == 0 else "140000000002 qgain_sat"}]}
+                    for k in (0, 1)]})},
             {"kind": "Instance", "name": "u_lane1", "body": "140000000001 qgain_lane", "connections": [port("lane_x", "In", 16)]},
             {"kind": "Instance", "name": "u_bus", "body": body("qgain_bus_if")},
             {"kind": "Instance", "name": "u_sync", "body": body("qgain_sync", port("sync_d", "In"), {

@@ -303,6 +303,14 @@ def issue_status(project, iss):
 
 # ---- results -------------------------------------------------------------------------------------------
 
+def formal_read(pr, names, top):
+    """The script lines of the Yosys front end that SymbiYosys runs (`tools.yosys_reader`: `slang`, the default, or
+    `verilog`): the same in the D-15 check of PLM 2 and in the formal job of RTL 2."""
+    if (pr.cfg.get("tools") or {}).get("yosys_reader", "slang") == "slang":
+        return [f"plugin -i slang", f"read_slang {' '.join(names)} --top {top}"]
+    return [f"read -formal {' '.join(names)}"]
+
+
 def now():
     return dt.datetime.now().astimezone().isoformat(timespec="seconds")
 

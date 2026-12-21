@@ -184,6 +184,7 @@ def start(project, module, activity):
          "frozen": frozen, "tb_dir": pr.mcfg.get("tb_dir", f"pl/{module}/tb"), "cwd": str(cwd)}
     write_marker(pr.root, cwd if outside else None, m)
     print(f"activity {activity} of {module} marked; guard active"
+          + ("; probe it now, before any other read: a Read of pl/<m>/rtl/x.sv must be refused as kept from every RTL file; any other result: stop" if activity == "plm-3" else "")
           + ("" if installed(pr.root) else "; hook not in the project's settings: it runs only if the skill was invoked "
              "through the Skill tool (probe it, plm-3: a Read of pl/<m>/rtl/ must be denied)"))
     return 0
