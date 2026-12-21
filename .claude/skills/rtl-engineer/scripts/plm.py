@@ -22,6 +22,7 @@ from pathlib import Path
 import yaml
 
 import common as C
+import regs
 
 DIMS = ["reset", "gap", "reg_write", "frame_end", "saturation"]
 SPEC_KEYS = ["parameters", "clocks", "resets", "interfaces", "budgets"]
@@ -96,7 +97,7 @@ def check_config(pr, spec, prov):
         p = Path(os.path.expandvars(str(jg)))
         if p.is_dir() and not any((p / s / "jg").exists() for s in ("bin", "tools/bin")):
             fails.append(f"tools.jasper: {jg} is a folder of releases; name one release")
-    return fails
+    return fails + regs.config_fails(pr)
 
 
 def check_spec(pr, spec, md, tp):
@@ -643,7 +644,7 @@ def uarch_results(pr, ua, dry):
     res = {"schema": C.validate(ua, "uarch")}
     if res["schema"]:
         return res
-    res["schema"] += check_unique(ua) + check_instances(ua)
+    res["schema"] += check_unique(ua) + check_instances(ua) + regs.uarch_fails(pr, ua)
     res["arithmetic"] = check_arith(ua, facts) if facts else ["no checks/refmodel-facts.json: run readiness"]
     res["trace"] = check_trace(md, ua, ctl, tp)
     doc = pr.wp("uarch", "UARCH.md")

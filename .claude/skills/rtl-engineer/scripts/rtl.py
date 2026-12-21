@@ -2,8 +2,10 @@
 """Exit-criteria checks and generators of RTL (rtl-coding/process.md) for one module.
 
 Usage: python3 rtl.py <project> <module> <command> [options]
-  gen                    generated files (RTL §1): gen/<module>_pkg.sv, checks/gen/ooc.xdc, checks/gen/tb_config.json
-  check [--seed N] [--only a,b]   activity 1, §4.1: frozen, lint, latch, ports, simulation, coverage, trace;
+  gen [--regs]           generated files (RTL §1): gen/<module>_pkg.sv, the register block gen/regs/ (regs.py;
+                         --regs: it alone, PLM 2), checks/gen/ooc.xdc, checks/gen/tb_config.json
+  check [--seed N] [--only a,b]   activity 1, §4.1: frozen, lint, latch, ports, hierarchy, registers,
+                         simulation, coverage, trace;
                          a line in the check log; stops (exit 3) after 5 runs in a row without a failure
                          count below the lowest so far
   impl                   activity 2, §4.2: timing, structure, resources, methodology, CDC, formal; at most 3 rounds
@@ -26,6 +28,7 @@ import yaml
 
 import common as C
 import plm
+import regs
 
 LOOP_LIMIT, ROUND_LIMIT = 5, 3
 FACTOR = 1.15
@@ -41,6 +44,8 @@ def period_ns(text):
 
 
 def cmd_gen(pr, a):
+    if a.regs:
+        return regs.cmd(pr, a)
     spec, ua = pr.spec(), pr.uarch()
     if ua is None:
         raise C.Broken("uarch.yaml missing")
@@ -63,7 +68,7 @@ def cmd_gen(pr, a):
     lines.append("endpackage")
     txt = "\n".join(lines) + "\n"
     (g / f"{pr.module}_pkg.sv").write_text(txt)
-    gen_regs(pr, a)
+    rc = regs.cmd(pr, a)
     cg = pr.checks / "gen"
     cg.mkdir(exist_ok=True)
     (cg / "ooc.xdc").write_text(xdc(pr, spec, ua))
@@ -71,47 +76,7 @@ def cmd_gen(pr, a):
                                                    "latency": ua["latency"]["cycles"],
                                                    "write_pickup": ua["latency"].get("write_pickup")}, indent=1) + "\n")
     print(f"written gen/{pr.module}_pkg.sv, checks/gen/ooc.xdc, checks/gen/tb_config.json")
-    return 0
-
-
-def gen_regs(pr, a):
-    """The company register generation (RTL §1: generated, never edited): `modules.<m>.regs.generate`, a command
-    template with `{regs}` (the specification's register folder) and `{out}` (`pl/<m>/gen/regs`), run when the
-    configuration names it; the generator is the one the company plugin's register-management skill names, by path
-    (`tools.reg_generator`, `{tools[reg_generator]}` in the template). Its SystemVerilog files join the RTL file list."""
-    rg = pr.mcfg.get("regs") or {}
-    if not rg.get("generate"):
-        return []
-    out = pr.wp("gen", "regs")
-    if not getattr(a, "dry_run", False):
-        shutil.rmtree(out, ignore_errors=True)
-    out.mkdir(parents=True, exist_ok=True)
-    src = pr.checks / "gen" / "regs-src"
-    shutil.rmtree(src, ignore_errors=True)
-    src.mkdir(parents=True, exist_ok=True)
-    for name in pr.spec_list("regs"):
-        if not name.endswith((".yaml", ".yml")):
-            continue
-        txt = pr.spec_file(f"regs/{name}")
-        if txt is not None:
-            (src / name).write_text(txt)
-    rc = C.run(pr.fill(rg["generate"], regs=src, out=out), cwd=pr.root, log=pr.checks / "gen" / "regs.log",
-               dry=getattr(a, "dry_run", False))
-    if rc not in (0, None):
-        raise C.Broken(f"register generation exit {rc} (checks/gen/regs.log)")
-    files = gen_reg_files(pr)
-    if rc is not None and not files:
-        raise C.Broken(f"register generation wrote no file matching {rg.get('files') or ['*.sv']} under gen/regs")
-    print(f"register generation: {len(files)} files under gen/regs")
-    return files
-
-
-def gen_reg_files(pr):
-    rg = pr.mcfg.get("regs") or {}
-    out = pr.wp("gen", "regs")
-    if not rg.get("generate") or not out.is_dir():
-        return []
-    return sorted({p for pat in rg.get("files") or ["*.sv"] for p in out.rglob(pat) if p.is_file()})
+    return rc
 
 
 def pkg_const(name, expr, params, note=None):
@@ -170,7 +135,7 @@ def rtl_files(pr):
     rtl = sorted(d.glob("*.sv"))
     if not rtl:
         raise C.Broken(f"no RTL in pl/{pr.module}/rtl/")
-    files = sorted(pr.wp("gen").glob("*_pkg.sv")) + gen_reg_files(pr) + rtl + extra_files(pr)
+    files = sorted(pr.wp("gen").glob("*_pkg.sv")) + regs.files(pr) + rtl + extra_files(pr)
     f = pr.checks / "rtl-files.f"
     f.write_text("\n".join(str(p) for p in files) + "\n")
     return files, f
@@ -422,7 +387,7 @@ def extra_defined(pr):
     """Modules and interfaces defined in the files of `rtl_extra` (company shared blocks, PLM 3): not modules of the
     µarch, nor are the blocks they contain. A file that cannot be read is a broken input."""
     out = set()
-    for f in extra_files(pr) + gen_reg_files(pr):
+    for f in extra_files(pr) + regs.files(pr):
         if not f.is_file():
             raise C.Broken(f"rtl_extra file {f} missing")
         txt = re.sub(r"//[^\n]*|/\*.*?\*/", "", f.read_text(errors="replace"), flags=re.S)
@@ -633,6 +598,8 @@ def cmd_check(pr, a):
         res["ports"] = chk_ports(pr, ast, ua)
     if want("hierarchy"):
         res["hierarchy"] = chk_hierarchy(pr, ast, ua)
+    if want("registers"):
+        res["registers"] = regs.check_fails(pr)
     if want("simulation"):
         res["simulation"], sim_res = chk_sim(pr, a, seed)
     if want("coverage"):
@@ -1254,6 +1221,7 @@ def main():
     ap.add_argument("--licence-wait", type=int, default=3600, dest="licence_wait", help="bound of the wait for a JasperGold licence, s")
     ap.add_argument("--licence-poll", type=int, default=120, dest="licence_poll", help="interval of the licence retries, s")
     ap.add_argument("--records", nargs="*")
+    ap.add_argument("--regs", action="store_true", help="gen: the register block only (PLM 2)")
     a = ap.parse_args()
 
     def go():

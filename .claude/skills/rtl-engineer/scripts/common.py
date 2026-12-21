@@ -156,11 +156,37 @@ class Project:
             raise Broken(f"tool {name}: {t} not found")
         return found
 
+    def _role(self, name):
+        v = (self.cfg.get("rules") or {}).get(name)
+        if not v:
+            raise Broken(f"rules.{name}: not in pl/config.yaml")
+        entry, _, path = (v[0] if isinstance(v, list) else v).partition(":")
+        c = (self.cfg.get("company") or {}).get(entry)
+        if not c:
+            raise Broken(f"rules.{name}: company entry {entry} not in pl/config.yaml")
+        return Path(os.path.expandvars(c["path"])), path
+
+    def role(self, name):
+        """Path of a company role (`rules.<name>`: `<company entry>:<path>`; a list gives its first item)."""
+        root, path = self._role(name)
+        return root / path
+
+    def role_root(self, name):
+        """The checkout a role lies in."""
+        return self._role(name)[0]
+
     def fill(self, template, **kw):
-        """A command template of the configuration with {module}, {project}, {pl} and the given fields."""
+        """A command template of the configuration with {module}, {project}, {pl}, {tools[<name>]}, {rules[<role>]}
+        and the given fields."""
         base = {"module": self.module, "project": str(self.root), "pl": str(self.dir)}
         base.update({k: str(v) for k, v in kw.items()})
         base["tools"] = {k: os.path.expandvars(str(v)) for k, v in (self.cfg.get("tools") or {}).items()}
+        base["rules"] = {}
+        for k in self.cfg.get("rules") or {}:
+            try:
+                base["rules"][k] = str(self.role(k))
+            except Broken:
+                pass
         try:
             return template.format(**base)
         except (KeyError, IndexError) as ex:

@@ -197,20 +197,6 @@ def test_sg80_5_tb_runs_the_coverage_command(proj):
 
 
 # ---------------------------------------------------------------- RTL 1
-def test_sg32_register_generation_joins_the_rtl(proj):
-    gen = script(proj.parent / "reggen", 'mkdir -p "$2"; for f in "$1"/*.yaml; do echo "module qgain_regs; endmodule" > "$2/qgain_regs.sv"; done\n')
-    edit_yaml(proj / CFG, lambda d: (d["tools"].update(reg_generator=str(gen)),
-                                     d["modules"][M].update(regs={"generate": "{tools[reg_generator]} {regs} {out}", "files": ["*.sv"]})))
-    rc, out = run("rtl.py", proj, M, "gen")
-    assert rc == 0, out
-    pr = C.Project(proj, M)
-    assert (proj / "pl/qgain/gen/regs/qgain_regs.sv").is_file()
-    files, _ = R.rtl_files(pr)
-    assert any(f.name == "qgain_regs.sv" for f in files) and "qgain_regs" in R.extra_defined(pr)
-    edit_yaml(proj / CFG, lambda d: d["modules"][M]["regs"].update(generate="false"))
-    assert run("rtl.py", proj, M, "gen")[0] == 1
-
-
 def test_sg81_1_open_issue_is_a_stop_not_a_broken_tool(proj):
     ready(proj)
     edit_yaml(proj / "pl/qgain/uarch/uarch.yaml", lambda d: d.update(issues=["ISS-11"]))

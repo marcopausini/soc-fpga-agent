@@ -42,7 +42,7 @@ def test_check_passes(proj):
     rc, out = run("rtl.py", proj, M, "check", "--seed", "7")
     assert rc == 0, out
     r = result(proj, "rtl-check")
-    assert r["seed"] == 7 and set(r["checks"]) == {"frozen", "lint", "latch", "ports", "hierarchy", "simulation", "coverage", "trace"}
+    assert r["seed"] == 7 and set(r["checks"]) == {"frozen", "lint", "latch", "ports", "hierarchy", "registers", "simulation", "coverage", "trace"}
     assert "rtl-1" in (proj / "pl/qgain/checks/check-log.md").read_text()
 
 

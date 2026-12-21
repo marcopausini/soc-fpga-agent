@@ -137,7 +137,8 @@ def proj(tmp_path, monkeypatch):
             "sim": {"command": f"{py} {tools / 'sim.py'} {{rtl}} {{out}} {{extra}} {{seed}}", "result": "{out}/results.json",
                     "coverage": "true"},
             "tb_compile": "true",
-            "cdc": {"script": "lint/cdc/check.tcl", "waivers": "lint/cdc/waivers.tcl"}}},
+            "cdc": {"script": "lint/cdc/check.tcl", "waivers": "lint/cdc/waivers.tcl"},
+            "regs": {"hand_written": {"basis": "fixture: register block written in the fixture RTL (test_regs.py drops it)"}}}},
     }
     (root / "pl" / "config.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
     pr = C.Project(root, "qgain")
